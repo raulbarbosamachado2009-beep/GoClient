@@ -10,3 +10,5 @@ overrides:
 # Dependências autorizadas a executar scripts de instalação.
 onlyBuiltDependencies:
   - esbuild
+  # llama.rn baixa as bibliotecas nativas do llama.cpp já compiladas (releases do projeto).
+  - llama.rn

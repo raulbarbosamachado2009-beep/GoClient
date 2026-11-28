@@ -5,11 +5,13 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-11-28 19:48 — Sons dos botões removidos e APK enxuto (R8, .so compactadas, módulos nativos sem uso fora)._
+_Última atualização: 2026-11-28 20:40 — Lucas sem internet: IA que conversa (Qwen 0,5B) dentro do APK + IA de comandos, ligam sozinhas quando a internet cai._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
-  Não há mais Música/Spotify; no lugar entrou a aba **WhatsApp** (WhatsApp Web dentro do
+  **Lucas sem internet:** quando a internet cai, o app troca sozinho para a IA do aparelho
+  (IA de comandos + Qwen 0,5B que conversa, dentro do APK) e volta para a nuvem quando a
+  internet volta. O APK ficou bem maior por causa do modelo (~400 MB). Não há mais Música/Spotify; no lugar entrou a aba **WhatsApp** (WhatsApp Web dentro do
   app, número da equipe). O Lucas (a nuvenzinha do logo) avisa o próximo cliente da rota pelo WhatsApp. Roda no carro (paisagem) e no celular (em pé, com aba puxável estilo Apple Maps).
 - **Kyte → Vender** tem o fluxo de vendas inteiro do Kyte em telas próprias (Vender, cliente,
   carrinho, pagamento, dinheiro, venda concluída, recibo); ao concluir, a venda é registrada no
@@ -26,6 +28,40 @@ _Última atualização: 2026-11-28 19:48 — Sons dos botões removidos e APK en
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-11-28 20:40 — Lucas sem internet (IA que conversa dentro do APK)
+
+Pedido do usuário: uma IA offline dentro do app, que liga sozinha quando o app percebe que
+ficou sem internet. O pedido era o APK em ~100 MB, mas um modelo que conversa em português não
+cabe nisso; entre as opções, a escolhida foi a **IA que conversa, com o APK em ~450 MB**.
+
+- **IA que conversa** (`havena/local-llm.ts`): Qwen 2.5 0,5B Instruct (Q4_K_M, ~400 MB) com o
+  llama.cpp (`llama.rn` 0.12.9), usando as ferramentas do app (cliente, rota, rota do dia,
+  avisar chegada, abrir tela). Só em Android 64 bits com 3,4 GB+ de RAM; carrega quando a
+  internet cai e solta a memória 3 min depois que ela volta.
+- **Modelo dentro do APK:** o workflow do APK baixa o modelo do Hugging Face (com cache) e
+  `plugins/with-offline-llm.js` põe em `assets/models/` (o arquivo não fica no git). O módulo
+  local `modules/llm-model` copia o modelo para a pasta do app na primeira vez (e a cada versão
+  nova) e informa a RAM do aparelho. A variante Hexagon/OpenCL do llama.cpp fica fora (~12 MB).
+- **Ordem sem internet:** hora/data e avisos de chegada → comandos fixos → IA de comandos (na
+  hora) → IA que conversa → "não entendi". Aparelhos sem RAM (ou 32 bits) ficam com a IA de
+  comandos.
+- **IA de comandos** (`packages/core/src/offline-brain.ts`, com testes): classificador de
+  intenções (Naive Bayes sobre palavras e pedaços de 3 letras, treinado com frases de exemplo ao
+  abrir o app), tolerante a palavras mal ouvidas. Entende: me leva até/vamos para (cliente),
+  coloca na rota, rota do dia, abrir telas, quanto vendi, cadastrar cliente/produto, mandar
+  mensagem, obrigado, ajuda e tchau. Hora/data e "avisa o próximo cliente" já funcionavam
+  offline. O que muda algo continua pedindo confirmação; nome mal ouvido vira "Você quis dizer…?".
+- **Troca automática** (`havena/connectivity.ts`, `expo-network`): sem rede, ou quando a nuvem
+  não responde, o Lucas usa a IA do aparelho (por 45 s depois de uma falha da nuvem, e tenta de
+  novo); com a internet de volta, volta para a nuvem. Sem a chave da NVIDIA, usa sempre a offline.
+- **Voz sem internet** (`havena/offline-voice.ts`): se o pacote de voz pt-BR do Google estiver no
+  aparelho, sem internet o reconhecimento é forçado no aparelho (`requiresOnDeviceRecognition`).
+  Com internet, o app pede o pacote sozinho no Android 14+; em Ajustes → Lucas → "Lucas sem
+  internet" dá para baixar.
+- Sem internet não dá para procurar endereços novos no mapa; clientes do Kyte funcionam pela
+  lista salva no aparelho.
+- Ainda não testado num aparelho de verdade: a IA que conversa (velocidade e qualidade), a voz offline e a troca ao perder a internet.
 
 ### 2026-11-28 19:48 — Sons dos botões removidos e APK bem mais leve
 

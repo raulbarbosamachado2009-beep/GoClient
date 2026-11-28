@@ -16,6 +16,9 @@ module.exports = ({ config }) => {
       ...config.plugins,
       // APK enxuto: R8, recursos não usados fora e .so compactadas (ver o arquivo).
       './plugins/with-lean-android',
+      // IA offline do Lucas (llama.cpp) com o modelo dentro do APK (ver o arquivo).
+      ['llama.rn', { enableOpenCLAndHexagon: false }],
+      './plugins/with-offline-llm',
       // Barra de botões do Android (fica na lateral com o aparelho deitado): sem a faixa
       // clara que o sistema põe por padrão; o fundo escuro do app aparece por trás dela.
       ['expo-navigation-bar', { style: 'dark', enforceContrast: false }],

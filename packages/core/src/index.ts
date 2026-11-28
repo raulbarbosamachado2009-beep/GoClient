@@ -2,6 +2,7 @@ export * from './arrival';
 export * from './assistant';
 export * from './entities';
 export * from './havena';
+export * from './offline-brain';
 export * from './permissions';
 export * from './platform';
 export * from './route-order';

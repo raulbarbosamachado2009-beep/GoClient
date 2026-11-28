@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useOfflineVoice } from '../../havena/offline-voice';
 import { useWakeEnabled } from '../../havena/settings';
 import { MAPS_ENABLED } from '../../integrations/env';
 import { kyteAgent, noteKyteLogged, reloadKyteAgent } from '../../kyte/agent';
@@ -32,6 +33,7 @@ export default function SettingsScreen() {
   const { preference, setPreference } = useTheme();
   const router = useRouter();
   const [wakeWord, setWakeWord] = useWakeEnabled();
+  const offlineVoice = useOfflineVoice();
   const [voiceReplies, setVoiceReplies] = useState(true);
   const [offline, setOffline] = useState(true);
   const { kyteOpen, setKyteOpen } = usePrototype();
@@ -94,6 +96,21 @@ export default function SettingsScreen() {
           leading={<AppIcon icon="volume-high" color="#FF9F0A" size={ic} />}
           title="Respostas por voz"
           trailing={<Switch value={voiceReplies} onChange={setVoiceReplies} />}
+        />
+        <Row
+          leading={<AppIcon icon="cloud-offline" color="#64D2FF" glyph="#003A55" size={ic} />}
+          title="Lucas sem internet"
+          subtitle={
+            offlineVoice.state === 'ready'
+              ? 'Liga sozinho quando a internet cai. Voz offline pronta.'
+              : offlineVoice.state === 'missing'
+                ? 'Liga sozinho quando a internet cai. Toque para baixar a voz offline.'
+                : 'Liga sozinho quando a internet cai.'
+          }
+          value={offlineVoice.state === 'missing' ? 'Baixar' : undefined}
+          onPress={
+            offlineVoice.state === 'missing' ? () => void offlineVoice.download() : undefined
+          }
         />
       </Group>
     </View>,
