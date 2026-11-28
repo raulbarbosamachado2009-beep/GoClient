@@ -33,7 +33,8 @@ module.exports = function withOfflineLlm(config) {
       const rules = path.join(c.modRequest.platformProjectRoot, 'app/proguard-rules.pro');
       const keep = '-keep class com.rnllama.** { *; }';
       const cur = fs.existsSync(rules) ? fs.readFileSync(rules, 'utf8') : '';
-      if (!cur.includes(keep)) fs.writeFileSync(rules, `${cur}\n# llama.rn (IA offline)\n${keep}\n`);
+      if (!cur.includes(keep))
+        fs.writeFileSync(rules, `${cur}\n# llama.rn (IA offline)\n${keep}\n`);
       return c;
     },
   ]);
