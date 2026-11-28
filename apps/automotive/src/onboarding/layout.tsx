@@ -320,7 +320,6 @@ export function PillButton({
     <Touchable
       accessibilityRole="button"
       onPress={onPress}
-      sound={variant === 'primary'}
       scaleTo={0.97}
       style={[styles.pill, { height, borderRadius: height / 2, backgroundColor: bg }]}
     >

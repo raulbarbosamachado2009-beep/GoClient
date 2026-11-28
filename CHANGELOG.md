@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-11-28 15:03 — Fundo da multimídia é um desfoque da própria página._
+_Última atualização: 2026-11-28 19:48 — Sons dos botões removidos e APK enxuto (R8, .so compactadas, módulos nativos sem uso fora)._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -19,13 +19,37 @@ _Última atualização: 2026-11-28 15:03 — Fundo da multimídia é um desfoque
 - **Mapa:** a rota ou o cliente escolhido continua no Mapa ao ir para outra aba e voltar.
   Chegada/min/km vêm da rota real no app; no Preview são números de exemplo.
 - **Bolinha de novidade** nos ícones do Kyte e do WhatsApp no menu (celular e multimídia), só
-  quando há venda nova ou mensagem não lida; abrir o app limpa. Botões importantes tocam um
-  som curto (`assets/sounds/tap.wav`).
+  quando há venda nova ou mensagem não lida; abrir o app limpa. Os botões não tocam mais som
+  (removido em 28/11).
 - **Modo claro é o padrão** (o escuro continua em Ajustes → Tema). Login com fundo "aurora" em azuis.
 - **Mobile e Web** ainda são telas de diagnóstico; **API** (`apps/api`) com Hono + Drizzle.
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-11-28 19:48 — Sons dos botões removidos e APK bem mais leve
+
+Pedido do usuário: tirar os efeitos sonoros e deixar o app leve (~35 MB) e fluido numa
+multimídia de 4 GB, sem mudar funcionalidade, design, transições ou efeitos.
+
+- **Sons:** saíram o som dos botões (`ui/sound.ts`, `assets/sounds/tap.wav`) e a opção
+  `sound` do `Touchable`. A voz do Lucas não mudou.
+- **Dependências sem uso removidas:** `react-native-maps` (nunca usado; o mapa é o MapLibre
+  na WebView; era ele que trazia o WorkManager que o R8 quebrava), `expo-crypto` e
+  `expo-audio` (o pedido do microfone agora usa o `expo-speech-recognition`, que o Lucas já
+  usa; no Preview, o pedido do navegador).
+- **Módulos nativos fora do APK:** `react-native-reanimated`, `react-native-worklets` e
+  `react-native-gesture-handler` vinham como opcionais do expo-router, mas nenhum código do
+  app chega neles (conferido no mapa do pacote Android). Ficam fora em
+  `apps/automotive/react-native.config.js`.
+- **APK enxuto** (`apps/automotive/plugins/with-lean-android.js`): R8 ligado, recursos não
+  usados fora (shrinkResources) e bibliotecas `.so` compactadas dentro do APK. O APK
+  continua com arm64-v8a e armeabi-v7a.
+- **Fluidez:** o fundo desfocado da multimídia não troca a foto quando a página não mudou
+  (antes decodificava, desfocava e esmaecia de novo a cada 3 s); o desfoque que entra atrás
+  das janelas (`BlurBackdrop`) anima sozinho, sem redesenhar a janela inteira a cada quadro.
+- **Workflow do APK:** `workflow_dispatch` com `smoke = true` compila para x86_64 e abre o
+  app num emulador para conferir que ele não fecha sozinho.
 
 ### 2026-11-28 15:03 — Fundo da multimídia é um desfoque da própria página
 

@@ -74,7 +74,6 @@ export function KyteButton({
   return (
     <Touchable
       onPress={disabled ? undefined : onPress}
-      sound={!outline && !disabled}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       style={{

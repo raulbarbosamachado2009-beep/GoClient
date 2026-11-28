@@ -15,6 +15,11 @@ on:
       - "pnpm-lock.yaml"
       - ".github/workflows/android-apk.yml"
   workflow_dispatch:
+    inputs:
+      smoke:
+        description: "Teste rápido: compila para x86_64 e abre o app num emulador Android"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -70,14 +75,13 @@ jobs:
           [ -n "$EXPO_PUBLIC_NVIDIA_API_KEY" ] && echo "Havena (NVIDIA): com chave" || echo "Havena: só comandos fixos (sem segredo NVIDIA_API_KEY)"
 
       # Tenta até 3 vezes: às vezes o portal de plugins do Gradle falha no download.
-      # R8 (encolher/ofuscar o código) desligado: no modelo do Expo 58 ele vem ligado e
-      # quebrava o banco interno do WorkManager (usado pelo react-native-maps), fechando
-      # o app logo ao abrir. Para um app de uso familiar o ganho de tamanho não compensa.
+      # R8, recursos enxutos e .so compactadas vêm de plugins/with-lean-android.js (o
+      # WorkManager que o R8 quebrava era do react-native-maps, que saiu do app).
       - name: Compilar APK
         working-directory: apps/automotive/android
         run: |
           for i in 1 2 3; do
-            ./gradlew assembleRelease -Pandroid.enableMinifyInReleaseBuilds=false -PreactNativeArchitectures=${{ startsWith(github.ref, 'refs/heads/debug/') && 'x86_64' || 'arm64-v8a,armeabi-v7a' }} && exit 0
+            ./gradlew assembleRelease -PreactNativeArchitectures=${{ (startsWith(github.ref, 'refs/heads/debug/') || inputs.smoke) && 'x86_64' || 'arm64-v8a,armeabi-v7a' }} && exit 0
             echo "Tentativa $i falhou; tentando de novo em 20 s"; sleep 20
           done
           exit 1
@@ -92,14 +96,49 @@ jobs:
           name: GoClient-Automotive-${{ github.run_number }}
           path: out/GoClient-Automotive.apk
 
+      # Abre o APK num emulador e confere que o app não fecha sozinho (ex.: algo que o R8
+      # tirou por engano). Só quando pedido no workflow_dispatch (smoke = true).
+      - name: Liberar KVM para o emulador
+        if: inputs.smoke
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Abrir o app no emulador
+        if: inputs.smoke
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb install -r out/GoClient-Automotive.apk
+            adb logcat -c
+            adb shell monkey -p com.goclient.automotive -c android.intent.category.LAUNCHER 1
+            sleep 45
+            adb logcat -d > out/logcat.txt || true
+            adb shell screencap -p /sdcard/s.png && adb pull /sdcard/s.png out/tela.png || true
+            grep -E "FATAL EXCEPTION|AndroidRuntime" out/logcat.txt | head -40 || true
+            adb shell pidof com.goclient.automotive || (echo "O app fechou sozinho"; grep -A40 "FATAL EXCEPTION" out/logcat.txt; exit 1)
+            echo "O app continua aberto depois de 45 s"
+
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.smoke
+        with:
+          name: smoke-${{ github.run_number }}
+          path: |
+            out/logcat.txt
+            out/tela.png
+
       - name: Mover a etiqueta automotive-latest para este commit
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && !inputs.smoke
         run: |
           git tag -f automotive-latest
           git push -f origin automotive-latest
 
       - uses: softprops/action-gh-release@v2
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && !inputs.smoke
         with:
           tag_name: automotive-latest
           name: GoClient Automotive (mais recente)

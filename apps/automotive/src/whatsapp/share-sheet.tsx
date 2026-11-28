@@ -274,7 +274,6 @@ export function SendToSheet({
             <Touchable
               accessibilityRole="button"
               accessibilityLabel="Enviar"
-              sound
               onPress={() => {
                 const ids = picked;
                 const text = caption.trim();
