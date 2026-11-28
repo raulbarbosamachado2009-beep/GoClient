@@ -10,7 +10,6 @@ import {
 import { Animated, Easing, StyleSheet, View, type ViewStyle } from 'react-native';
 import { usePhone } from '../layout/form-factor';
 import { nativeDriver, useColors } from '../theme';
-import { useTween } from '../ui/motion';
 import { BlurBackdrop } from '../ui/primitives';
 
 const DURATION = 340;
@@ -36,7 +35,6 @@ export function Sheet({
   const c = useColors();
   const phone = usePhone();
   const [open, setOpen] = useState(true);
-  const blur = useTween(open ? 1 : 0, DURATION);
   const rise = useRef(new Animated.Value(0)).current;
   const closing = useRef(false);
 
@@ -70,7 +68,7 @@ export function Sheet({
   return (
     <SheetCloseContext.Provider value={close}>
       <View style={[styles.root, phone && { justifyContent: 'flex-end' }]}>
-        <BlurBackdrop progress={blur} onPress={() => close()} />
+        <BlurBackdrop to={open ? 1 : 0} duration={DURATION} onPress={() => close()} />
         <Animated.View
           style={[
             styles.sheet,

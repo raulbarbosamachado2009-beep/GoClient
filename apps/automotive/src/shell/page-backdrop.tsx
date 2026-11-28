@@ -20,6 +20,7 @@ export function PageBackdrop({ target, page }: { target: () => Node | null; page
   const [shots, setShots] = useState<{ a: string | null; b: string | null }>({ a: null, b: null });
   const fade = useRef(new Animated.Value(1)).current;
   const busy = useRef(false);
+  const lastShot = useRef<string | null>(null);
   const latest = useRef(target);
   latest.current = target;
 
@@ -32,7 +33,10 @@ export function PageBackdrop({ target, page }: { target: () => Node | null; page
       busy.current = true;
       try {
         const uri = await capturePage(node, W, H);
-        if (alive && uri) {
+        // Página parada: a foto sai igual à anterior. Não troca nada (evita decodificar,
+        // desfocar e esmaecer de novo a cada 3 s sem mudança visível).
+        if (alive && uri && uri !== lastShot.current) {
+          lastShot.current = uri;
           // A nova entra por cima da anterior, devagar (sem piscar).
           setShots((s) => ({ a: s.b ?? s.a, b: uri }));
           fade.setValue(0);

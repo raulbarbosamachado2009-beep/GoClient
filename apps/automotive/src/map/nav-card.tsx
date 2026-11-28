@@ -271,7 +271,6 @@ export function NavCard({
             accessibilityRole="button"
             accessibilityLabel="Encerrar navegação"
             onPress={onStop}
-            sound
             scaleTo={0.95}
             style={[styles.stopInner, { backgroundColor: c.danger }]}
           >

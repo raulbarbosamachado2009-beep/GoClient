@@ -26,8 +26,7 @@ import {
 import { usePhone } from '../layout/form-factor';
 import { layout, nativeDriver, spacing, type TypeVariant, type, useColors } from '../theme';
 import { LIVE_BLUR, useBlurTarget } from './blur-target';
-import { useSpring } from './motion';
-import { playTap } from './sound';
+import { useSpring, useTween } from './motion';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -77,14 +76,11 @@ export function Touchable({
   style,
   children,
   scaleTo = 0.96,
-  sound = false,
   ...rest
 }: PressableProps & {
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
   scaleTo?: number;
-  /** Botão importante: toca o som curto do GoClient ao tocar (ver ui/sound.ts). */
-  sound?: boolean;
 }) {
   const s = useRef(new Animated.Value(1)).current;
   const to = (v: number) =>
@@ -104,10 +100,6 @@ export function Touchable({
       onPressOut={(e) => {
         to(1);
         rest.onPressOut?.(e);
-      }}
-      onPress={(e) => {
-        if (sound && !rest.disabled) playTap();
-        rest.onPress?.(e);
       }}
       style={[style, { transform: [{ scale: s }] }]}
     >
@@ -155,7 +147,6 @@ export function Button({
   return (
     <Touchable
       accessibilityRole="button"
-      sound={variant === 'filled' || variant === 'destructive'}
       {...rest}
       style={[
         styles.button,
@@ -674,12 +665,18 @@ export function Material({
  */
 export function BlurBackdrop({
   onPress,
-  progress = 1,
+  to = 1,
+  duration = 340,
 }: {
   onPress?: () => void;
-  progress?: number;
+  /** Para onde o desfoque caminha (1 = aberto, 0 = fechando), com a curva de `useTween`. */
+  to?: number;
+  duration?: number;
 }) {
   const c = useColors();
+  // O passo a passo do desfoque fica só aqui dentro: a janela por cima não é redesenhada
+  // a cada quadro (importante na multimídia, que tem pouco processador).
+  const progress = useTween(to, duration);
   const tint =
     c.mode === 'dark' ? `rgba(0,0,0,${0.35 * progress})` : `rgba(200,200,206,${0.35 * progress})`;
   return (

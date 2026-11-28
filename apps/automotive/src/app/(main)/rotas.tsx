@@ -6,7 +6,7 @@ import { useMapNav } from '../../map/map-nav';
 import { CLIENTS, REGIONS } from '../../mocks/data';
 import { usePrototype } from '../../prototype/state';
 import { layout, nativeDriver, spacing, useColors } from '../../theme';
-import { Appear, useTween } from '../../ui/motion';
+import { Appear } from '../../ui/motion';
 import {
   Avatar,
   BlurBackdrop,
@@ -207,7 +207,6 @@ export default function RoutesScreen() {
  */
 function Calculating({ count, onDone }: { count: number; onDone: () => void }) {
   const c = useColors();
-  const blur = useTween(1, 360);
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.spring(v, {
@@ -222,7 +221,7 @@ function Calculating({ count, onDone }: { count: number; onDone: () => void }) {
 
   return (
     <View style={styles.hudRoot}>
-      <BlurBackdrop progress={blur} />
+      <BlurBackdrop duration={360} />
       <Animated.View
         style={{
           transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }],
