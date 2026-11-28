@@ -25,7 +25,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: android-apk-${{ github.ref }}
+  group: android-apk-${{ github.ref }}-${{ inputs.smoke || false }}
   cancel-in-progress: true
 
 jobs:
