@@ -146,6 +146,16 @@ export const TOOL_SPECS: ToolSpec[] = [
   },
 ];
 
+/** Ferramentas para a IA do aparelho (sem internet): menos opções, para o modelo pequeno acertar. */
+const LOCAL_TOOLS = [
+  'cliente_buscar',
+  'rota_colocar',
+  'rota_do_dia',
+  'avisar_chegada',
+  'abrir_tela',
+];
+export const LOCAL_TOOL_SPECS = TOOL_SPECS.filter((t) => LOCAL_TOOLS.includes(t.name));
+
 const kyteOn = () => kyteAgentAvailable() && kyteLogged();
 
 async function carPosition(): Promise<LatLng | null> {

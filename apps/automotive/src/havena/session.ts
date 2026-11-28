@@ -10,14 +10,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { useStops } from '../map/stops';
 import { usePrototype } from '../prototype/state';
-import { ask, BRAIN_ENABLED, type Message } from './brain';
+import { ask, BRAIN_ENABLED, type Message, type ModelReply, type ToolSpec } from './brain';
 import { cloudUsable, markCloudDown } from './connectivity';
 import { useContinuousListener } from './listener';
+import { askLocal, localLlmSupported, warmLocalLlm } from './local-llm';
 import { isJoke, laughLine, type Mood, sorry } from './mood';
 import { planNotify } from './notify';
 import { fixedCommand, yesNo } from './offline';
 import { answerOffline } from './offline-brain';
-import { type Done, type HavenaDeps, runTool, TOOL_SPECS } from './tools';
+import { type Done, type HavenaDeps, LOCAL_TOOL_SPECS, runTool, TOOL_SPECS } from './tools';
 import { say, stopVoice, warmVoice } from './voice';
 
 /**
@@ -49,6 +50,12 @@ Avisos de chegada ("avisa o próximo cliente que estamos indo", "avisa o Adão d
 Se a pessoa contar uma piada, ria ("kkkk") e responda com bom humor em uma frase. Se uma ferramenta der erro, comece pedindo desculpas ("Desculpa, …") e diga o que deu errado em poucas palavras.
 
 Para pôr um cliente na rota ou mandar WhatsApp, use o endereço/telefone que cliente_buscar devolver; nunca invente endereço nem telefone. Se vierem vários, pergunte qual. Se o cliente não tiver endereço, diga que é preciso cadastrar o endereço no Kyte.`;
+
+/** Instruções curtas para o modelo pequeno do aparelho (sem internet). */
+const LOCAL_SYSTEM = `Você é o Lucas, assistente de voz (homem) do app GoClient, usado dirigindo por vendedores de cosméticos que visitam barbearias. O aparelho está sem internet.
+Responda sempre em português do Brasil, em uma ou duas frases curtas, sem listas.
+Para ir até um cliente ou pô-lo na rota: primeiro cliente_buscar, depois rota_colocar com o endereço devolvido (agora=true para ir já). Para avisar um cliente que estamos chegando: avisar_chegada. Para abrir uma tela: abrir_tela.
+Nunca invente endereço nem telefone. Sem internet não dá para buscar endereços novos no mapa.`;
 
 type Pending = { summary: string; run: () => Promise<Done> };
 
@@ -239,37 +246,27 @@ export function useHavenaSession(open: boolean, wakeStart?: WakeStart) {
       // Piada: ele ri junto (com a nuvem, responde à piada; sem ela, só ri).
       const joke = isJoke(text);
       const cloud = BRAIN_ENABLED && cloudUsable();
-      // Sem internet (ou sem a chave da nuvem): o cérebro offline, dentro do aparelho.
-      const offline = async () => {
-        if (joke) return speak(laughLine(), undefined, 'joke');
-        const a = await answerOffline(text, deps.current).catch(() => null);
-        if (!alive.current) return;
-        if (!a)
-          return speak(
-            BRAIN_ENABLED
-              ? 'Estou sem internet, então entendo pedidos mais simples. Tente: me leva até um cliente, mostra a rota do dia ou abre o mapa.'
-              : 'Não entendi. Tente: me leva até um cliente, mostra a rota do dia ou abre o mapa.',
-          );
-        if ('confirm' in a) return confirmFlow(a.confirm);
-        return speak(a.say, a.after);
-      };
-      if (!cloud) return offline();
 
-      think('Pensando…');
-      const msgs: Message[] = [
-        { role: 'system', content: `${SYSTEM}\n\n${nowContext(new Date())}` },
-        ...history.current.slice(-8),
-        {
-          role: 'user',
-          content: alternatives.length
-            ? `${text}\n(o reconhecimento de voz também entendeu: ${alternatives.map((a) => `"${stripWakePhrase(a)}"`).join(', ')})`
-            : text,
-        },
-      ];
-      let toolFailed = false;
-      try {
+      /** Conversa com um modelo (nuvem ou aparelho), usando as ferramentas do app. */
+      const agent = async (
+        model: (m: Message[], t: ToolSpec[]) => Promise<ModelReply>,
+        tools: ToolSpec[],
+        system: string,
+      ) => {
+        const msgs: Message[] = [
+          { role: 'system', content: `${system}\n\n${nowContext(new Date())}` },
+          ...history.current.slice(-8),
+          {
+            role: 'user',
+            content: alternatives.length
+              ? `${text}\n(o reconhecimento de voz também entendeu: ${alternatives.map((a) => `"${stripWakePhrase(a)}"`).join(', ')})`
+              : text,
+          },
+        ];
+        let toolFailed = false;
         for (let round = 0; round < 4; round++) {
-          const r = await ask(msgs, TOOL_SPECS);
+          const r = await model(msgs, tools);
+          if (!alive.current) return;
           if (!r.calls.length) {
             history.current = [...msgs.slice(1), r.raw];
             const feeling: Mood = toolFailed ? 'sad' : joke ? 'joke' : null;
@@ -295,9 +292,37 @@ export function useHavenaSession(open: boolean, wakeStart?: WakeStart) {
           }
         }
         return speak('Pronto.');
+      };
+
+      // Sem internet (ou sem a chave da nuvem): tudo dentro do aparelho. Primeiro a IA de
+      // comandos (na hora); o que ela não entende vai para a IA que conversa (Qwen no
+      // aparelho), se o aparelho tiver memória para ela.
+      const offline = async () => {
+        if (joke && !localLlmSupported()) return speak(laughLine(), undefined, 'joke');
+        const a = joke ? null : await answerOffline(text, deps.current).catch(() => null);
+        if (!alive.current) return;
+        if (a) return 'confirm' in a ? confirmFlow(a.confirm) : speak(a.say, a.after);
+        if (localLlmSupported()) {
+          think('Pensando…');
+          try {
+            return await agent(askLocal, LOCAL_TOOL_SPECS, LOCAL_SYSTEM);
+          } catch {
+            if (!alive.current) return;
+          }
+        }
+        return speak(
+          'Estou sem internet, então entendo pedidos mais simples. Tente: me leva até um cliente, mostra a rota do dia ou abre o mapa.',
+        );
+      };
+      if (!cloud) return offline();
+
+      think('Pensando…');
+      try {
+        return await agent(ask, TOOL_SPECS, SYSTEM);
       } catch {
         // A nuvem não respondeu (internet caiu ou está fraca): segue offline por um tempo.
         markCloudDown();
+        warmLocalLlm();
         if (!alive.current) return;
         return offline();
       }
