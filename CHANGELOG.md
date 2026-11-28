@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-11-28 20:40 — Lucas sem internet: IA que conversa (Qwen 0,5B) dentro do APK + IA de comandos, ligam sozinhas quando a internet cai._
+_Última atualização: 2026-11-28 21:00 — WhatsApp: gravar e mandar áudio funciona no app (celular e multimídia)._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -28,6 +28,22 @@ _Última atualização: 2026-11-28 20:40 — Lucas sem internet: IA que conversa
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-11-28 21:00 — Áudio no WhatsApp (mensagem de voz) no celular e na multimídia
+
+Pedido do usuário: a opção de mandar áudio no WhatsApp tem que funcionar.
+
+- **Causa:** a WebView do Android (Chromium) só deixa uma página gravar o microfone se o app
+  tiver `RECORD_AUDIO` **e** `MODIFY_AUDIO_SETTINGS`. O APK só tinha a primeira (vinda do
+  reconhecimento de voz do Lucas), então o WhatsApp Web não conseguia abrir o microfone.
+- **Correção:** plugin `apps/automotive/plugins/with-webview-mic.js` põe as duas permissões no
+  APK (`MODIFY_AUDIO_SETTINGS` não abre pop-up). Na primeira gravação o Android pergunta se
+  pode usar o microfone; se a pessoa já tinha negado de vez, o app abre os ajustes dele.
+- **Lucas e WhatsApp não disputam mais o microfone:** a escuta do "Lucas" fica ligada o tempo
+  todo e segurava o microfone. Agora, ao tocar em gravar, a página avisa o app
+  (`WHATSAPP_MIC_SCRIPT` em `whatsapp/bridge.ts`), o Lucas para de ouvir e volta quando o
+  áudio termina (novo usuário `web` em `havena/mic.ts`, com testes em `mic.test.ts`).
+- O Preview não muda (lá o WhatsApp é simulado). Falta testar num Android de verdade.
 
 ### 2026-11-28 20:40 — Lucas sem internet (IA que conversa dentro do APK)
 
