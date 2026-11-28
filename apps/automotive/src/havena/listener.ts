@@ -1,7 +1,9 @@
 import { commitSegment, joinTranscript } from '@goclient/core';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { useCallback, useEffect, useRef } from 'react';
+import { isOnline } from './connectivity';
 import { type MicUser, mic } from './mic';
+import { offlineVoiceReady, prepareOfflineVoice } from './offline-voice';
 
 /**
  * Escuta contínua com o reconhecimento de voz do aparelho, usada pela conversa com o Lucas
@@ -79,9 +81,13 @@ export function useContinuousListener(
       running.current = false;
       return;
     }
+    // Sem internet e com o pacote pt-BR no aparelho: reconhece no próprio aparelho.
+    const onDevice = !isOnline() && offlineVoiceReady();
+    prepareOfflineVoice(isOnline());
     try {
       ExpoSpeechRecognitionModule.start({
         lang: 'pt-BR',
+        requiresOnDeviceRecognition: onDevice,
         interimResults: true,
         continuous: true,
         addsPunctuation: true,

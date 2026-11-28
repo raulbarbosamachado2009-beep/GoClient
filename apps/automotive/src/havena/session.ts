@@ -11,10 +11,12 @@ import { Platform } from 'react-native';
 import { useStops } from '../map/stops';
 import { usePrototype } from '../prototype/state';
 import { ask, BRAIN_ENABLED, type Message } from './brain';
+import { cloudUsable, markCloudDown } from './connectivity';
 import { useContinuousListener } from './listener';
 import { isJoke, laughLine, type Mood, sorry } from './mood';
 import { planNotify } from './notify';
 import { fixedCommand, yesNo } from './offline';
+import { answerOffline } from './offline-brain';
 import { type Done, type HavenaDeps, runTool, TOOL_SPECS } from './tools';
 import { say, stopVoice, warmVoice } from './voice';
 
@@ -236,11 +238,22 @@ export function useHavenaSession(open: boolean, wakeStart?: WakeStart) {
       if (quick) return speak(quick);
       // Piada: ele ri junto (com a nuvem, responde à piada; sem ela, só ri).
       const joke = isJoke(text);
-      if (joke && !BRAIN_ENABLED) return speak(laughLine(), undefined, 'joke');
-      if (!BRAIN_ENABLED)
-        return speak(
-          'Sem a inteligência na nuvem, eu só entendo comandos simples, como abrir o mapa, mostrar a rota do dia ou dizer as horas.',
-        );
+      const cloud = BRAIN_ENABLED && cloudUsable();
+      // Sem internet (ou sem a chave da nuvem): o cérebro offline, dentro do aparelho.
+      const offline = async () => {
+        if (joke) return speak(laughLine(), undefined, 'joke');
+        const a = await answerOffline(text, deps.current).catch(() => null);
+        if (!alive.current) return;
+        if (!a)
+          return speak(
+            BRAIN_ENABLED
+              ? 'Estou sem internet, então entendo pedidos mais simples. Tente: me leva até um cliente, mostra a rota do dia ou abre o mapa.'
+              : 'Não entendi. Tente: me leva até um cliente, mostra a rota do dia ou abre o mapa.',
+          );
+        if ('confirm' in a) return confirmFlow(a.confirm);
+        return speak(a.say, a.after);
+      };
+      if (!cloud) return offline();
 
       think('Pensando…');
       const msgs: Message[] = [
@@ -283,11 +296,10 @@ export function useHavenaSession(open: boolean, wakeStart?: WakeStart) {
         }
         return speak('Pronto.');
       } catch {
-        return speak(
-          'Desculpa, estou sem conexão com a inteligência agora. Tente um comando simples.',
-          undefined,
-          'sad',
-        );
+        // A nuvem não respondeu (internet caiu ou está fraca): segue offline por um tempo.
+        markCloudDown();
+        if (!alive.current) return;
+        return offline();
       }
     },
     [speak, think, confirmFlow, sayAndWait],
