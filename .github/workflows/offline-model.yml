@@ -1,0 +1,67 @@
+# Publica o modelo da IA offline do Lucas (Qwen 2.5 0,5B Instruct, Q4_K_M, ~390 MB) na página
+# de Releases do repositório, versão "lucas-offline-v1". Desde 29/11/2026 o modelo não vai mais
+# dentro do APK: o app baixa daqui depois de instalar (Ajustes → Lucas → "Lucas sem internet").
+#
+# Junto vai lucas-offline.json (tamanho, SHA-256 e endereços), que o app lê para conferir o
+# arquivo no fim do download. O Hugging Face fica como segundo endereço, caso o GitHub falhe.
+name: Modelo da IA offline
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/offline-model.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: offline-model
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TAG: lucas-offline-v1
+      HF_URL: https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Baixar o modelo do Hugging Face
+        run: |
+          mkdir -p out
+          curl -fL --retry 4 -o out/lucas-offline.gguf "$HF_URL"
+          size=$(stat -c %s out/lucas-offline.gguf)
+          echo "Modelo: $((size / 1048576)) MB"
+          [ "$size" -gt 300000000 ]
+
+      - name: Manifesto (tamanho e SHA-256)
+        run: |
+          size=$(stat -c %s out/lucas-offline.gguf)
+          sha=$(sha256sum out/lucas-offline.gguf | cut -d' ' -f1)
+          gh_url="https://github.com/${{ github.repository }}/releases/download/$TAG/lucas-offline.gguf"
+          cat > out/lucas-offline.json <<JSON
+          {
+            "file": "lucas-offline.gguf",
+            "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+            "size": $size,
+            "sha256": "$sha",
+            "urls": ["$gh_url", "$HF_URL"]
+          }
+          JSON
+          cat out/lucas-offline.json
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: lucas-offline-v1
+          name: IA offline do Lucas (modelo)
+          body: |
+            Modelo da IA offline do Lucas (Qwen 2.5 0,5B Instruct, Q4_K_M). Não precisa baixar à
+            mão: o app baixa sozinho em Ajustes → Lucas → "Lucas sem internet".
+          files: |
+            out/lucas-offline.gguf
+            out/lucas-offline.json
+          make_latest: false

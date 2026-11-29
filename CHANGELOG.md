@@ -5,13 +5,14 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-11-28 23:24 — Mapa da multimídia: "Histórico" do cliente no lugar de "Ligar", cartão do WhatsApp com letras maiores e fundo desfocado mais rápido e sempre escuro no tema escuro._
+_Última atualização: 2026-11-29 12:17 — IA offline do Lucas sai do APK (volta a ~25 MB) e é baixada depois de instalar, em Ajustes → Lucas → "Lucas sem internet"._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
   **Lucas sem internet:** quando a internet cai, o app troca sozinho para a IA do aparelho
-  (IA de comandos + Qwen 0,5B que conversa, dentro do APK) e volta para a nuvem quando a
-  internet volta. O APK ficou bem maior por causa do modelo (~400 MB). Não há mais Música/Spotify; no lugar entrou a aba **WhatsApp** (WhatsApp Web dentro do
+  (IA de comandos + Qwen 0,5B que conversa) e volta para a nuvem quando a internet volta.
+  Desde 29/11 o modelo (~390 MB) não vem no APK (~25 MB): é baixado em Ajustes → Lucas →
+  "Lucas sem internet" (ou sozinho no Wi‑Fi). Sem ele, sem internet fica só a IA de comandos. Não há mais Música/Spotify; no lugar entrou a aba **WhatsApp** (WhatsApp Web dentro do
   app, número da equipe). O Lucas (a nuvenzinha do logo) avisa o próximo cliente da rota pelo WhatsApp. Roda no carro (paisagem) e no celular (em pé, com aba puxável estilo Apple Maps).
 - **Kyte → Vender** tem o fluxo de vendas inteiro do Kyte em telas próprias (Vender, cliente,
   carrinho, pagamento, dinheiro, venda concluída, recibo); ao concluir, a venda é registrada no
@@ -28,6 +29,34 @@ _Última atualização: 2026-11-28 23:24 — Mapa da multimídia: "Histórico" d
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-11-29 12:17 — IA offline baixada depois de instalar (APK volta a ~25 MB)
+
+Pedido do usuário: o APK estava com 416 MB por causa da IA offline. O modelo sai do APK e é
+baixado depois, dentro do app.
+
+- **APK:** o workflow não baixa mais o modelo e `plugins/with-offline-llm.js` não o coloca nos
+  assets (continua a regra do R8 do llama.rn e a remoção da variante Hexagon).
+- **Onde fica o modelo:** página de Releases do repositório, versão `lucas-offline-v1`
+  (`lucas-offline.gguf` + `lucas-offline.json` com tamanho e SHA-256), publicada pelo workflow
+  novo `.github/workflows/offline-model.yml` a partir do Hugging Face. O Hugging Face fica como
+  segundo endereço.
+- **Ajustes → Lucas → "Lucas sem internet":** botão "Baixar IA offline" com barra de progresso
+  (porcentagem e MB), "Pausar"/"Continuar", "Tentar de novo" se der erro, e a opção "Baixar
+  sozinho no Wi‑Fi" (ligada por padrão). Se começou sozinho e o Wi‑Fi cai, pausa para não gastar
+  os dados móveis. A linha da voz offline do Google virou "Voz sem internet" (só aparece se faltar).
+- **Download nativo** (`modules/llm-model`): continua de onde parou (Range) mesmo se a internet
+  cair ou o app fechar, tenta de novo sozinho, confere o espaço livre e confere o arquivo inteiro
+  pelo SHA-256 antes de usar. O modelo fica na pasta interna do app (sai ao desinstalar). Quem já
+  tinha o APK grande aproveita a cópia que já está no aparelho (conferida pelo SHA-256, sem
+  baixar de novo).
+- **Lucas:** com o modelo baixado, a troca automática sem internet é igual a antes; sem ele, usa
+  a IA de comandos. Aparelhos 32 bits ou com pouca RAM não veem o botão ("Este aparelho usa a IA
+  de comandos").
+- Código: `havena/offline-model.ts` (+ `.web.ts` com download simulado no Preview),
+  `havena/offline-model-rules.ts` (+ testes), `havena/local-llm.ts`, `ProgressBar` e `footer` do
+  `Row` em `ui/primitives.tsx`, `app/(main)/configuracoes.tsx`.
+- Ainda não testado num aparelho de verdade: o download inteiro e a retomada.
 
 ### 2026-11-28 23:24 — Histórico do cliente no Mapa, WhatsApp maior e fundo mais rápido
 

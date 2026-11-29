@@ -494,10 +494,13 @@ export function Row({
   chevron,
   onPress,
   titleColor,
+  footer,
 }: {
   leading?: ReactNode;
   title: string;
   subtitle?: string;
+  /** Abaixo do subtítulo (ex.: barra de progresso de um download). */
+  footer?: ReactNode;
   value?: string;
   trailing?: ReactNode;
   chevron?: boolean;
@@ -520,6 +523,7 @@ export function Row({
             {subtitle}
           </Text>
         )}
+        {footer}
       </View>
       {value && (
         <Text
@@ -549,6 +553,35 @@ export function Row({
     >
       {content}
     </Pressable>
+  );
+}
+
+/** Barra de progresso fina e arredondada (download da IA offline). */
+export function ProgressBar({ value }: { value: number }) {
+  const c = useColors();
+  const phone = usePhone();
+  const h = phone ? 6 : 10;
+  return (
+    <View
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100) }}
+      style={{
+        height: h,
+        borderRadius: h / 2,
+        backgroundColor: c.fillStrong,
+        overflow: 'hidden',
+        marginTop: phone ? 6 : 10,
+      }}
+    >
+      <View
+        style={{
+          width: `${Math.max(0, Math.min(1, value)) * 100}%`,
+          height: h,
+          borderRadius: h / 2,
+          backgroundColor: c.accent,
+        }}
+      />
+    </View>
   );
 }
 

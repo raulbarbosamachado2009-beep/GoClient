@@ -16,7 +16,7 @@ module.exports = ({ config }) => {
       ...config.plugins,
       // APK enxuto: R8, recursos não usados fora e .so compactadas (ver o arquivo).
       './plugins/with-lean-android',
-      // IA offline do Lucas (llama.cpp) com o modelo dentro do APK (ver o arquivo).
+      // IA offline do Lucas (llama.cpp); o modelo é baixado depois de instalar (ver o arquivo).
       ['llama.rn', { enableOpenCLAndHexagon: false }],
       './plugins/with-offline-llm',
       // Gravar áudio no WhatsApp Web (WebView): microfone + MODIFY_AUDIO_SETTINGS.

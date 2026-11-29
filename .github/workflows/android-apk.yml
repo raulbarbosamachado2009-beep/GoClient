@@ -61,29 +61,6 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # IA offline do Lucas: Qwen 2.5 0,5B Instruct (Q4_K_M, ~400 MB) vai dentro do APK
-      # (plugins/with-offline-llm.js). Fica em cache entre as compilações.
-      - name: Modelo da IA offline (cache)
-        id: llm-cache
-        uses: actions/cache@v4
-        with:
-          path: apps/automotive/models/lucas-offline.gguf
-          key: lucas-offline-qwen2.5-0.5b-instruct-q4_k_m-v1
-
-      - name: Baixar o modelo da IA offline
-        if: steps.llm-cache.outputs.cache-hit != 'true'
-        working-directory: apps/automotive
-        run: |
-          mkdir -p models
-          for url in \
-            https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf \
-            https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf; do
-            curl -fL --retry 4 -o models/lucas-offline.gguf "$url" && break
-          done
-          size=$(stat -c %s models/lucas-offline.gguf)
-          echo "Modelo: $((size / 1048576)) MB"
-          [ "$size" -gt 300000000 ]
-
       - name: Gerar projeto Android (Expo prebuild)
         working-directory: apps/automotive
         run: pnpm exec expo prebuild --platform android --no-install --clean

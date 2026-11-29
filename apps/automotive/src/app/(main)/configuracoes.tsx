@@ -1,6 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useOfflineModel } from '../../havena/offline-model';
+import { describeModel, modelFraction } from '../../havena/offline-model-rules';
 import { useOfflineVoice } from '../../havena/offline-voice';
 import { useWakeEnabled } from '../../havena/settings';
 import { MAPS_ENABLED } from '../../integrations/env';
@@ -18,6 +20,7 @@ import {
   Avatar,
   Group,
   PageHeader,
+  ProgressBar,
   Row,
   SectionHeader,
   Segmented,
@@ -34,6 +37,9 @@ export default function SettingsScreen() {
   const router = useRouter();
   const [wakeWord, setWakeWord] = useWakeEnabled();
   const offlineVoice = useOfflineVoice();
+  const model = useOfflineModel();
+  const ms = model.state.status;
+  const busy = ms === 'downloading' || ms === 'verifying';
   const [voiceReplies, setVoiceReplies] = useState(true);
   const [offline, setOffline] = useState(true);
   const { kyteOpen, setKyteOpen } = usePrototype();
@@ -100,18 +106,44 @@ export default function SettingsScreen() {
         <Row
           leading={<AppIcon icon="cloud-offline" color="#64D2FF" glyph="#003A55" size={ic} />}
           title="Lucas sem internet"
-          subtitle={
-            offlineVoice.state === 'ready'
-              ? 'Liga sozinho quando a internet cai. Voz offline pronta.'
-              : offlineVoice.state === 'missing'
-                ? 'Liga sozinho quando a internet cai. Toque para baixar a voz offline.'
-                : 'Liga sozinho quando a internet cai.'
+          subtitle={describeModel(model.state)}
+          value={
+            ms === 'missing'
+              ? 'Baixar IA offline'
+              : ms === 'downloading'
+                ? 'Pausar'
+                : ms === 'paused'
+                  ? 'Continuar'
+                  : ms === 'error'
+                    ? 'Tentar de novo'
+                    : undefined
           }
-          value={offlineVoice.state === 'missing' ? 'Baixar' : undefined}
           onPress={
-            offlineVoice.state === 'missing' ? () => void offlineVoice.download() : undefined
+            ms === 'downloading'
+              ? model.pause
+              : ms === 'missing' || ms === 'paused' || ms === 'error'
+                ? () => void model.download()
+                : undefined
+          }
+          footer={
+            busy || ms === 'paused' ? <ProgressBar value={modelFraction(model.state)} /> : undefined
           }
         />
+        {ms !== 'unsupported' && ms !== 'ready' && (
+          <Row
+            title="Baixar sozinho no Wi‑Fi"
+            subtitle="Começa assim que a multimídia pegar um Wi‑Fi"
+            trailing={<Switch value={model.auto} onChange={model.setAuto} />}
+          />
+        )}
+        {offlineVoice.state === 'missing' && (
+          <Row
+            title="Voz sem internet"
+            subtitle="Pacote de voz do Google para entender sem internet"
+            value="Baixar"
+            onPress={() => void offlineVoice.download()}
+          />
+        )}
       </Group>
     </View>,
 
