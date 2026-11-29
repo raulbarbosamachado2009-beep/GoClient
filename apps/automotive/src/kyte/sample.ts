@@ -1,5 +1,5 @@
 import { CLIENTS } from '../mocks/data';
-import type { KyteCustomer, KyteProduct, KyteSale } from './model';
+import type { AccountPayment, KyteCustomer, KyteProduct, KyteSale } from './model';
 
 /**
  * Dados de exemplo do Kyte, só para o Preview (navegador), onde o Kyte não abre. Nomes e
@@ -88,10 +88,19 @@ const s = (
 });
 
 const sales: KyteSale[] = [
-  s(14160, at(0, 10, 12), 50, 'Claudio Barbeiro', [
-    ['Fixador', 1, 18],
-    ['Lâmina Inox', 1, 32],
-  ]),
+  s(
+    14160,
+    at(0, 10, 12),
+    50,
+    'Claudio Barbeiro',
+    [
+      ['Fixador', 1, 18],
+      ['Lâmina Inox', 1, 32],
+    ],
+    'Venda Fiado',
+  ),
+  s(14120, at(9, 15, 40), 150, 'Claudio Barbeiro', [['Alisante Premium', 1, 150]], 'Venda Fiado'),
+  s(14090, at(16, 11, 5), 90, 'Claudio Barbeiro', [['Pomada DANONINHO 150 gm', 10, 9]], 'Pix'),
   s(14159, at(1, 21, 50), 160, 'Edson Barbeiro Jd. Orly', [
     ['Alisante Premium', 1, 90],
     ['Pomada DANONINHO 150 gm', 10, 7],
@@ -171,6 +180,11 @@ const clientSales: KyteSale[] = CLIENTS.flatMap((cl) =>
     };
   }),
 );
+
+/** Recebimento de exemplo (fictício) na CONTA do Claudio: devia 150, pagou 50, comprou 50. */
+export const SAMPLE_PAYMENTS: AccountPayment[] = [
+  { customer: 'Claudio Barbeiro', cents: 5000, method: 'Dinheiro', at: at(4, 9, 30) },
+];
 
 export const SAMPLE = { product: products, customer: customers, sale: [...sales, ...clientSales] };
 

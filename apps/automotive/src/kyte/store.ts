@@ -4,8 +4,15 @@ import { Platform } from 'react-native';
 import { perfStart } from '../perf';
 import { bumpBadge } from '../shell/badges';
 import { kyteAgent, kyteAgentAvailable, kyteLogged } from './agent';
-import { brl, type KyteCustomer, type KyteProduct, type KyteSale, summarize } from './model';
-import { SAMPLE, SAMPLE_STORE } from './sample';
+import {
+  type AccountPayment,
+  brl,
+  type KyteCustomer,
+  type KyteProduct,
+  type KyteSale,
+  summarize,
+} from './model';
+import { SAMPLE, SAMPLE_PAYMENTS, SAMPLE_STORE } from './sample';
 
 /**
  * Dados do Kyte para as telas: lidos pela janela invisível, guardados na memória e num
@@ -159,6 +166,54 @@ export function setCustomerBalance(name: string, balance: number) {
     persist();
   }
   emit();
+}
+
+/**
+ * Recebimentos registrados pelo GoClient na CONTA (para a linha do tempo da aba Conta). O
+ * Kyte não entrega o extrato da CONTA à página, então guardamos os que o Lucas registrou.
+ */
+const paymentsFile = () => new File(Paths.document, 'kyte-recebimentos.json');
+let payments: AccountPayment[] | null = null;
+function loadPayments(): AccountPayment[] {
+  if (payments) return payments;
+  const list: AccountPayment[] = PREVIEW ? [...SAMPLE_PAYMENTS] : [];
+  payments = list;
+  if (!PREVIEW)
+    (async () => {
+      try {
+        const f = paymentsFile();
+        if (!f.exists) return;
+        const saved = JSON.parse(await f.text()) as AccountPayment[];
+        // Junta com o que foi registrado enquanto o arquivo abria.
+        payments = [...(payments ?? []).filter((p) => !saved.some((q) => q.at === p.at)), ...saved];
+        emit();
+      } catch {}
+    })();
+  return list;
+}
+
+/** Guarda um recebimento registrado na CONTA (depois de conferido no Kyte). */
+export function rememberAccountPayment(p: AccountPayment) {
+  const list = [p, ...loadPayments()].slice(0, 500);
+  payments = list;
+  if (!PREVIEW)
+    try {
+      paymentsFile().write(JSON.stringify(list));
+    } catch {}
+  emit();
+}
+
+/** Recebimentos guardados (todos os clientes; a tela filtra). */
+export function useAccountPayments(): AccountPayment[] {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const l = () => tick((n) => n + 1);
+    listeners.add(l);
+    return () => {
+      listeners.delete(l);
+    };
+  }, []);
+  return loadPayments();
 }
 
 /** Vendas já lidas (no Preview, as de exemplo). */

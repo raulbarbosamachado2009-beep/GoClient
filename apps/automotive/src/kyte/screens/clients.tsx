@@ -22,6 +22,7 @@ import {
   Text,
   useKySize,
 } from '../ui';
+import { AccountTab } from './account';
 import { useCanCreate } from './create';
 import { SaleRow } from './history';
 import { useKyteNav } from './nav';
@@ -296,6 +297,8 @@ export function ClientDetail({ id }: { id: string }) {
               ) : undefined
             }
           />
+        ) : tab === 'conta' ? (
+          <AccountTab c={c} sales={sales.list ?? []} field={field} />
         ) : (
           <ScrollView
             contentContainerStyle={{
@@ -379,14 +382,6 @@ export function ClientDetail({ id }: { id: string }) {
               </>
             )}
             {tab === 'pedidos' && <State empty="Nenhum pedido em aberto deste cliente." />}
-            {tab === 'conta' && (
-              <View style={{ gap: 14 }}>
-                {field('Saldo', c.balance == null ? '—' : brl(c.balance))}
-                <Text size={s.small} color={KY.sub}>
-                  Saldo negativo = o cliente deve; positivo = crédito com a loja.
-                </Text>
-              </View>
-            )}
           </ScrollView>
         )}
       </Swap>

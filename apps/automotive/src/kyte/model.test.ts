@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { comandaDate, type KyteSale, paymentKind, salesForCustomer } from './model';
+import {
+  accountTimeline,
+  comandaDate,
+  type KyteSale,
+  paymentKind,
+  salesForCustomer,
+} from './model';
 
 const sale = (id: string, date: number, name: string, phone = '', canceled = false): KyteSale => ({
   id,
@@ -54,5 +60,29 @@ describe('comanda da Última venda', () => {
     expect(paymentKind('Débito')).toBe('card');
     expect(paymentKind('Fiado')).toBe('credit');
     expect(paymentKind('Vale')).toBe('other');
+  });
+});
+
+describe('accountTimeline (aba Conta)', () => {
+  const fiado = { ...sale('10', 100, 'Claudio Barbeiro'), total: 100, payment: 'Venda Fiado' };
+  const pix = { ...sale('11', 300, 'Claudio Barbeiro'), total: 50, payment: 'Pix' };
+  const other = { ...sale('12', 400, 'Fernando'), total: 80 };
+  it('junta vendas e recebimentos do cliente, mais novos primeiro', () => {
+    const t = accountTimeline(
+      [fiado, pix, other],
+      [
+        { customer: 'claudio barbeiro', cents: 7500, method: 'Dinheiro', at: 200 },
+        { customer: 'Fernando', cents: 100, method: '', at: 500 },
+      ],
+      { name: 'Claudio Barbeiro' },
+    );
+    expect(t.map((m) => [m.kind, m.cents])).toEqual([
+      ['paid-sale', 0],
+      ['payment', 7500],
+      ['fiado', -10000],
+    ]);
+    expect(t[0]?.title).toBe('Venda #11 · Pix');
+    expect(t[1]?.title).toBe('Recebimento · Dinheiro');
+    expect(t[2]?.title).toBe('Venda #10 · fiado');
   });
 });
