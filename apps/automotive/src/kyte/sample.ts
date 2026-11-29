@@ -1,3 +1,4 @@
+import { CLIENTS } from '../mocks/data';
 import type { KyteCustomer, KyteProduct, KyteSale } from './model';
 
 /**
@@ -117,7 +118,55 @@ const sales: KyteSale[] = [
   s(14150, at(3, 16, 5), 270, 'Adriana Distribuidora SBC', [['Aloka café', 2, 135]], 'Cartão'),
 ];
 
-export const SAMPLE = { product: products, customer: customers, sale: sales };
+/**
+ * Vendas de exemplo dos clientes do Mapa (fictícios), para o Histórico do cartão de destino no
+ * Preview: saem das compras de exemplo de cada cliente, com os itens do pedido dele.
+ */
+const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const money = (t: string) => Number(t.replace(/[^\d,]/g, '').replace(',', '.')) || 0;
+function mockDate(label: string, h: number): number {
+  const [dd, mon] = label.split(' ');
+  const now = new Date();
+  const d = new Date(now.getFullYear(), Math.max(0, MONTHS.indexOf(mon ?? '')), Number(dd) || 1, h);
+  if (d.getTime() > now.getTime()) d.setFullYear(d.getFullYear() - 1);
+  return d.getTime();
+}
+let seq = 13900;
+const clientSales: KyteSale[] = CLIENTS.flatMap((cl) =>
+  cl.purchases.map((pu, i): KyteSale => {
+    const lines = cl.order.map((o) => {
+      const m = /^(\d+)x\s+(.+)$/.exec(o);
+      return { qty: Number(m?.[1] ?? 1), name: m?.[2] ?? o };
+    });
+    const total = money(pu.total);
+    const units = lines.reduce((n, l) => n + l.qty, 0) || 1;
+    const unit = Math.round((total / units) * 100) / 100;
+    let rest = total;
+    const items = lines.map((l, k) => {
+      const t = k === lines.length - 1 ? Math.round(rest * 100) / 100 : unit * l.qty;
+      rest -= t;
+      return { name: l.name, qty: l.qty, unitPrice: unit, total: t };
+    });
+    seq += 1;
+    return {
+      id: `m${cl.id}-${i}`,
+      number: String(seq),
+      date: mockDate(pu.date, 10 + ((i * 3) % 7)),
+      total,
+      payment: ['Pix', 'Cartão', 'Dinheiro'][i % 3] ?? 'Pix',
+      seller: 'Raul',
+      canceled: false,
+      customer: {
+        name: cl.tradeName,
+        phone: cl.phone,
+        district: cl.district.split(' · ')[0] ?? '',
+      },
+      items,
+    };
+  }),
+);
+
+export const SAMPLE = { product: products, customer: customers, sale: [...sales, ...clientSales] };
 
 export const SAMPLE_STORE = {
   name: 'Brasil Cosméticos',

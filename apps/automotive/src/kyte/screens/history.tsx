@@ -27,12 +27,12 @@ export const payIcon = (p: string): IconName =>
         : 'cash-outline';
 
 /** Histórico (prints 4 e 8): vendas por dia, busca, vendedores e o total dos 30 dias. */
-export function HistoryScreen() {
+export function HistoryScreen({ initialQuery = '' }: { initialQuery?: string }) {
   const s = useKySize();
   const nav = useKyteNav();
   const data = useKyteList('sale');
   const sum = useKyteSummary(data.list);
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(initialQuery);
   const [seller, setSeller] = useState<string | null>(null);
   const [pickSeller, setPickSeller] = useState(false);
 

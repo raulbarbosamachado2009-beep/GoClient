@@ -105,3 +105,29 @@ export const onlyDigits = (t: string) => t.replace(/\D/g, '');
 
 /** Texto para busca: sem acentos e em minúsculas. */
 export const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/**
+ * Últimas vendas de um cliente (Histórico do cartão de destino no Mapa). Casa pelo nome do
+ * cliente no Kyte (nome ou nome fantasia, sem acentos) ou pelo telefone (ao menos 8 dígitos).
+ * Mais novas primeiro; vendas canceladas ficam de fora.
+ */
+export function salesForCustomer(
+  sales: KyteSale[],
+  who: { name: string; tradeName?: string; phone?: string },
+  limit = 5,
+): KyteSale[] {
+  const names = [who.name, who.tradeName ?? '']
+    .map((n) => norm(n).replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+  const tail = (t: string) => onlyDigits(t).slice(-8);
+  const phone = who.phone ? tail(who.phone) : '';
+  return sales
+    .filter((s) => {
+      if (s.canceled || !s.customer) return false;
+      const n = norm(s.customer.name).replace(/\s+/g, ' ').trim();
+      if (n && names.includes(n)) return true;
+      return phone.length === 8 && tail(s.customer.phone) === phone;
+    })
+    .sort((a, b) => (b.date ?? 0) - (a.date ?? 0))
+    .slice(0, limit);
+}

@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-11-28 21:24 — WhatsApp do Preview grava e toca mensagens de voz; no app, o áudio do WhatsApp Web funciona (PR #28)._
+_Última atualização: 2026-11-28 23:24 — Mapa da multimídia: "Histórico" do cliente no lugar de "Ligar", cartão do WhatsApp com letras maiores e fundo desfocado mais rápido e sempre escuro no tema escuro._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -28,6 +28,27 @@ _Última atualização: 2026-11-28 21:24 — WhatsApp do Preview grava e toca me
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-11-28 23:24 — Histórico do cliente no Mapa, WhatsApp maior e fundo mais rápido
+
+Pedidos do usuário (multimídia):
+
+- **Histórico no cartão de destino:** o botão "Ligar" virou "Histórico" (também no cartão da
+  rota do dia). Ao tocar, o cartão mostra as últimas vendas do Kyte daquele cliente (data,
+  hora, itens, pagamento e total); tocar numa venda mostra os detalhes (itens, valores e
+  total). "Ver mais no Kyte" abre o Histórico do Kyte já filtrado no cliente (e, a partir de
+  uma venda, já com a venda aberta). As vendas casam pelo nome do cliente no Kyte (sem
+  acentos) ou pelo telefone (`salesForCustomer` em `kyte/model.ts`, com testes). No Preview,
+  os clientes do Mapa ganharam vendas de exemplo fictícias. Código: `map/client-history.tsx`.
+- **Cartão do WhatsApp no Mapa:** o cartão continua do mesmo tamanho, mas o logo, o título,
+  os nomes, as mensagens e os horários ficaram maiores.
+- **Fundo desfocado atrás da moldura:** acompanha a página quase na hora. A última foto de
+  cada página fica na memória e aparece assim que se troca de página; a foto nova sai em
+  ~0,1 s (antes 0,45 s) e entra em 0,22 s (antes 0,6 s). Página sem foto ainda: o fundo vai
+  para a cor de fundo em vez de ficar com as cores da página anterior.
+- **Tema escuro:** o fundo continua com as cores da página desfocadas, mas escurecido, também
+  atrás de páginas claras como o Kyte. A barra lateral fica escura no Kyte também (antes ficava
+  clara e destoava).
 
 ### 2026-11-28 21:24 — Mensagem de voz no WhatsApp do Preview
 
