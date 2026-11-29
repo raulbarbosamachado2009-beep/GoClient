@@ -1,9 +1,13 @@
 import { can } from '@goclient/core';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { usePhone } from '../layout/form-factor';
+import type { MockClient } from '../mocks/data';
 import { concentric, spacing, useColors } from '../theme';
-import { Icon, type IconName, Text, Touchable } from '../ui/primitives';
-import { useStops } from './stops';
+import { Swap } from '../ui/motion';
+import { Button, Icon, type IconName, Text, Touchable } from '../ui/primitives';
+import { RouteQueue } from './route-queue';
+import { type SavedRoute, savedRouteIds, useStops } from './stops';
 
 /**
  * Regra 3 (`can()` em `@goclient/core`): rotas são montadas só no celular. A multimídia só
@@ -127,15 +131,164 @@ export function OptionGroup({
 
 /**
  * "Rotas": no celular, "Montar nova rota" + as rotas montadas; na multimídia, só as rotas
- * montadas (tocar começa a rota).
+ * montadas. Tocar numa rota abre "Começar rota?" (a fila de destinos, que pode mudar de
+ * ordem) e "Ir" começa a rota (pedido de 29/11/2026).
  */
 export function SavedRoutes({
   onBuild,
+  onStart,
+  initialPick,
+  onPickChange,
   outerRadius,
   outerPadding,
 }: {
   /** Só no celular (Regra 3). */
   onBuild?: () => void;
+  /** Chamado depois de "Ir" (ex.: a busca da multimídia se fecha). */
+  onStart?: () => void;
+  /** Abre já em "Começar rota?" desta rota. */
+  initialPick?: string;
+  /** Avisa quando "Começar rota?" abre ou fecha (a busca esconde o próprio "Voltar"). */
+  onPickChange?: (picked: boolean) => void;
+  outerRadius: number;
+  outerPadding: number;
+}) {
+  const stops = useStops();
+  const [pick, setPick] = useState<string | null>(initialPick ?? null);
+  const route = pick ? stops.saved.find((r) => r.id === pick) : undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: avisa só quando a escolha muda
+  useEffect(() => onPickChange?.(!!route), [!!route]);
+  return (
+    <Swap id={route ? route.id : 'list'} dir={route ? 1 : -1} style={{ gap: spacing[5] }}>
+      {route ? (
+        <StartRoute
+          route={route}
+          outerRadius={outerRadius}
+          outerPadding={outerPadding}
+          onBack={() => setPick(null)}
+          onGo={(order) => {
+            setPick(null);
+            stops.startSaved(route.id, { order, go: true });
+            onStart?.();
+          }}
+        />
+      ) : (
+        <RouteList
+          onBuild={onBuild}
+          onPick={setPick}
+          outerRadius={outerRadius}
+          outerPadding={outerPadding}
+        />
+      )}
+    </Swap>
+  );
+}
+
+/**
+ * "Começar rota?": os destinos da rota montada, na ordem da visita. Na multimídia e no
+ * celular a fila pode mudar de ordem pela alça (≡), mas não ganha nem perde paradas (Regra 3,
+ * ação `reorder` de `can()`). "Ir" abre o "Calculando a melhor rota" e começa a navegação.
+ */
+function StartRoute({
+  route,
+  outerRadius,
+  outerPadding,
+  onBack,
+  onGo,
+}: {
+  route: SavedRoute;
+  outerRadius: number;
+  outerPadding: number;
+  onBack: () => void;
+  onGo: (order: string[]) => void;
+}) {
+  const c = useColors();
+  const t = useTint();
+  const stops = useStops();
+  const phone = usePhone();
+  const big = !phone;
+  const canReorder = can(
+    { role: 'seller', platform: phone ? 'mobile' : 'automotive', channel: 'manual' },
+    'route',
+    'reorder',
+  ).allowed;
+  const all = savedRouteIds(route)
+    .map((id) => stops.find(id))
+    .filter((x): x is MockClient => x !== null);
+  const [ids, setIds] = useState(() => all.map((x) => x.id));
+  const queue = ids.map((id) => all.find((x) => x.id === id)).filter((x): x is MockClient => !!x);
+  const inner = concentric(outerRadius, outerPadding);
+  const count = queue.length === 1 ? '1 parada' : `${queue.length} paradas`;
+  return (
+    <>
+      <Touchable accessibilityRole="button" onPress={onBack} style={styles.back}>
+        <Icon name="chevron-back" size={big ? 32 : 28} color={c.accent} />
+        <Text variant="headline" tone="accent" style={{ fontSize: big ? 28 : 26 }}>
+          Rotas montadas
+        </Text>
+      </Touchable>
+      {/* Título e "Ir" na mesma linha: o botão fica sempre à vista, mesmo com a fila longa. */}
+      <View style={styles.head}>
+        <View style={{ flex: 1, minWidth: 0, gap: spacing[1] }}>
+          <Text
+            variant="largeTitle"
+            numberOfLines={1}
+            style={big ? { fontSize: 44, lineHeight: 52 } : { fontSize: 38, lineHeight: 46 }}
+          >
+            Começar rota?
+          </Text>
+          <Text
+            variant="callout"
+            tone="secondary"
+            numberOfLines={1}
+            style={big ? { fontSize: 28, lineHeight: 34 } : { fontSize: 25, lineHeight: 31 }}
+          >
+            {route.name} · {count}
+          </Text>
+        </View>
+        <Button
+          label="Ir"
+          icon="navigate"
+          size={big ? 'xl' : 'lg'}
+          accessibilityLabel={`Ir: começar ${route.name}`}
+          style={[styles.go, big ? { height: 104, width: 200 } : { width: 150 }]}
+          onPress={() => onGo(ids)}
+        />
+      </View>
+      <View style={{ backgroundColor: t.group, borderRadius: inner, overflow: 'hidden' }}>
+        <RouteQueue
+          car={big}
+          clients={queue}
+          radius={inner}
+          background={t.group}
+          onReorder={canReorder ? setIds : undefined}
+          onPick={() => {}}
+        />
+      </View>
+      {canReorder && queue.length > 1 && (
+        <View style={styles.note}>
+          <Icon name="reorder-three" size={big ? 34 : 30} color={c.textSecondary} />
+          <Text
+            variant="callout"
+            tone="secondary"
+            style={[{ flex: 1 }, big && { fontSize: 26, lineHeight: 32 }]}
+          >
+            Arraste pela alça para mudar a ordem da fila.
+          </Text>
+        </View>
+      )}
+    </>
+  );
+}
+
+function RouteList({
+  onBuild,
+  onPick,
+  outerRadius,
+  outerPadding,
+}: {
+  onBuild?: () => void;
+  onPick: (id: string) => void;
   outerRadius: number;
   outerPadding: number;
 }) {
@@ -146,7 +299,7 @@ export function SavedRoutes({
   const big = !phone;
   const name = (id: string) => stops.find(id)?.tradeName ?? '';
   return (
-    <View style={{ gap: spacing[5] }}>
+    <>
       {canBuild && onBuild && (
         <OptionGroup outerRadius={outerRadius} outerPadding={outerPadding}>
           <OptionRow
@@ -185,7 +338,7 @@ export function SavedRoutes({
                 icon="trail-sign"
                 title={r.name}
                 sub={`${count === 1 ? '1 parada' : `${count} paradas`} · ${r.when}${first ? ` · ${first}` : ''}`}
-                onPress={() => stops.startSaved(r.id)}
+                onPress={() => onPick(r.id)}
               />
             );
           })}
@@ -199,7 +352,7 @@ export function SavedRoutes({
           </Text>
         </View>
       )}
-    </View>
+    </>
   );
 }
 
@@ -214,4 +367,8 @@ const styles = StyleSheet.create({
   dot: { alignItems: 'center', justifyContent: 'center' },
   group: { paddingLeft: spacing[5], overflow: 'hidden' },
   note: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  head: { flexDirection: 'row', alignItems: 'center', gap: spacing[4] },
+  // Pílula: raio = metade da altura (concêntrica com qualquer cartão em volta).
+  go: { borderRadius: 999 },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', height: 64 },
 });
