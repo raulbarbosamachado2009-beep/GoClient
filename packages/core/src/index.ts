@@ -6,6 +6,7 @@ export * from './havena';
 export * from './offline-brain';
 export * from './permissions';
 export * from './platform';
+export * from './pricing';
 export * from './route-order';
 export * from './sync';
 export * from './whatsapp';

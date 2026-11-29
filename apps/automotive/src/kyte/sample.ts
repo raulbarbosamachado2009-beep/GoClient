@@ -88,9 +88,12 @@ const s = (
 });
 
 const sales: KyteSale[] = [
+  // Diferencial (fictício): o Claudio paga R$ 16 no Fixador (cadastro R$ 18) e R$ 5,50 na
+  // Pomada (cadastro R$ 7); a Lâmina sai pelo preço do cadastro.
   s(14160, at(0, 10, 12), 50, 'Claudio Barbeiro', [
-    ['Fixador', 1, 18],
-    ['Lâmina Inox', 1, 32],
+    ['Fixador', 1, 16],
+    ['Lâmina Inox', 1, 12],
+    ['Pomada DANONINHO 150 gm', 4, 5.5],
   ]),
   s(14159, at(1, 21, 50), 160, 'Edson Barbeiro Jd. Orly', [
     ['Alisante Premium', 1, 90],
@@ -121,6 +124,7 @@ const sales: KyteSale[] = [
     ['Lâmina Inox', 1, 12],
     ['Alisante Premium', 1, 83],
   ]),
+  s(14149, at(8, 15, 40), 22, 'Claudio Barbeiro', [['Pomada DANONINHO 150 gm', 4, 5.5]]),
   s(14150, at(3, 16, 5), 270, 'Adriana Distribuidora SBC', [['Aloka café', 2, 135]], 'Cartão'),
 ];
 
