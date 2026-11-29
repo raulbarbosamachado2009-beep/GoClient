@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-11-29 15:05 — Diferencial no Kyte → Vender: ao vender para um cliente, o app avisa os produtos em que ele paga um preço diferente do cadastrado (valor da última compra) e pergunta se quer usar esse valor na venda._
+_Última atualização: 2026-11-29 15:10 — Aba Conta do cliente (Kyte) com linha do tempo das movimentações e card "Situação atual" com "Atualizar cliente" pelo WhatsApp._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -36,6 +36,27 @@ _Última atualização: 2026-11-29 15:05 — Diferencial no Kyte → Vender: ao 
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-11-29 15:10 — Aba Conta: linha do tempo e "Situação atual"
+
+Pedido do usuário: manter os cards da aba Conta da ficha do cliente (Kyte → Clientes →
+cliente → CONTA), acrescentar as movimentações em forma de linha do tempo e, no rodapé, um
+card "Situação atual" com o valor e um botão para atualizar o cliente pelo WhatsApp.
+
+- **Linha do tempo** (mais novas em cima): vendas do cliente lidas do Kyte (fiado em vermelho,
+  "Foi para a conta"; pagas na hora em cinza) e recebimentos registrados pelo Lucas (em verde,
+  "Abateu da conta"), com data, itens e valor. O Kyte não entrega o extrato da CONTA à página,
+  então os recebimentos vêm do registro do próprio app (`kyte-recebimentos.json` no aparelho).
+- **Rodapé "Situação atual"**: "Em débito"/"Em crédito"/"Em dia" e o valor à direita
+  (vermelho no débito, verde no crédito); botão verde "Atualizar cliente" com o ícone do
+  WhatsApp, que abre a conversa do cliente com a mensagem pronta (a pessoa toca em enviar). Se
+  o cliente comprou hoje, a mensagem é a mesma do Lucas ("Após a sua compra de hoje…"); senão
+  sai "Sua situação atual é de R$ …".
+- Código: `kyte/screens/account.tsx`, `accountTimeline` em `kyte/model.ts` (+ teste),
+  `rememberAccountPayment`/`useAccountPayments` em `kyte/store.ts`, `afterPurchase` em
+  `composeBalanceMessage` (`packages/core/src/account.ts`, + teste). Preview: Claudio Barbeiro
+  (fictício) com duas vendas fiado, uma paga na hora e um recebimento de exemplo; no Preview o botão
+  abre o WhatsApp simulado, que não tem conversa com esse cliente.
 
 ### 2026-11-29 15:05 — Diferencial: preço diferenciado por cliente na venda
 

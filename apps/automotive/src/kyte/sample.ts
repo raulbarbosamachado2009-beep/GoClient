@@ -1,5 +1,5 @@
 import { CLIENTS } from '../mocks/data';
-import type { KyteCustomer, KyteProduct, KyteSale } from './model';
+import type { AccountPayment, KyteCustomer, KyteProduct, KyteSale } from './model';
 
 /**
  * Dados de exemplo do Kyte, só para o Preview (navegador), onde o Kyte não abre. Nomes e
@@ -90,11 +90,30 @@ const s = (
 const sales: KyteSale[] = [
   // Diferencial (fictício): o Claudio paga R$ 16 no Fixador (cadastro R$ 18) e R$ 5,50 na
   // Pomada (cadastro R$ 7); a Lâmina sai pelo preço do cadastro.
-  s(14160, at(0, 10, 12), 50, 'Claudio Barbeiro', [
-    ['Fixador', 1, 16],
-    ['Lâmina Inox', 1, 12],
-    ['Pomada DANONINHO 150 gm', 4, 5.5],
-  ]),
+  s(
+    14160,
+    at(0, 10, 12),
+    50,
+    'Claudio Barbeiro',
+    [
+      ['Fixador', 1, 16],
+      ['Lâmina Inox', 1, 12],
+      ['Pomada DANONINHO 150 gm', 4, 5.5],
+    ],
+    'Venda Fiado',
+  ),
+  // Conta do Claudio (fictício): fiado de R$ 150, recebimento de R$ 50 e o fiado de hoje.
+  s(
+    14120,
+    at(9, 15, 40),
+    150,
+    'Claudio Barbeiro',
+    [
+      ['Shaving', 2, 40],
+      ['Óleo de Barba', 2, 35],
+    ],
+    'Venda Fiado',
+  ),
   s(14159, at(1, 21, 50), 160, 'Edson Barbeiro Jd. Orly', [
     ['Alisante Premium', 1, 90],
     ['Pomada DANONINHO 150 gm', 10, 7],
@@ -175,6 +194,11 @@ const clientSales: KyteSale[] = CLIENTS.flatMap((cl) =>
     };
   }),
 );
+
+/** Recebimento de exemplo (fictício) na CONTA do Claudio: devia 150, pagou 50, comprou 50. */
+export const SAMPLE_PAYMENTS: AccountPayment[] = [
+  { customer: 'Claudio Barbeiro', cents: 5000, method: 'Dinheiro', at: at(4, 9, 30) },
+];
 
 export const SAMPLE = { product: products, customer: customers, sale: [...sales, ...clientSales] };
 

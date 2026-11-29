@@ -127,6 +127,16 @@ describe('saldo', () => {
     expect(
       composeBalanceMessage({ name: 'Ana', balanceCents: 2000, now: new Date(2026, 10, 29, 9) }),
     ).toContain('bom dia');
+    expect(
+      composeBalanceMessage({
+        name: 'Ana',
+        balanceCents: -1000,
+        afterPurchase: false,
+        now: new Date(2026, 10, 29, 20),
+      }),
+    ).toBe(
+      'Olá, Ana, boa noite, tudo bem? Sua situação atual é de R$ 10,00. Muito obrigado pela preferência e tenha um ótimo dia!',
+    );
     expect(composeBalanceMessage({ name: 'Ana', balanceCents: 2000 })).toContain(
       'R$ 20,00 de crédito',
     );

@@ -299,10 +299,19 @@ export function composeBalanceMessage(opts: {
   name: string;
   balanceCents: number;
   now?: Date;
+  /**
+   * Sem compra hoje (botão "Atualizar cliente" da aba Conta): sai o "Após a sua compra de
+   * hoje" e fica "Sua situação atual é de…". Padrão: com compra.
+   */
+  afterPurchase?: boolean;
 }): string {
   const now = opts.now ?? new Date();
   const name = opts.name.trim().replace(/\s+/g, ' ');
-  return `Olá, ${name}, ${hello(now.getHours())}, tudo bem? Após a sua compra de hoje, sua situação atual é de ${balanceForMessage(opts.balanceCents)}. Muito obrigado pela preferência e tenha um ótimo dia!`;
+  const situation =
+    opts.afterPurchase === false
+      ? 'Sua situação atual é de'
+      : 'Após a sua compra de hoje, sua situação atual é de';
+  return `Olá, ${name}, ${hello(now.getHours())}, tudo bem? ${situation} ${balanceForMessage(opts.balanceCents)}. Muito obrigado pela preferência e tenha um ótimo dia!`;
 }
 
 /** "em dinheiro", "no Pix", "no cartão" (para a pergunta de confirmação). */

@@ -149,3 +149,69 @@ export function paymentKind(payment: string): 'cash' | 'card' | 'pix' | 'credit'
   if (p.includes('cartao') || p.includes('credito') || p.includes('debito')) return 'card';
   return 'other';
 }
+
+/** Recebimento registrado na CONTA pelo GoClient (Lucas), guardado no aparelho. */
+export interface AccountPayment {
+  customer: string;
+  /** Valor recebido, em centavos. */
+  cents: number;
+  method: string;
+  /** Quando foi registrado (ms). */
+  at: number;
+}
+
+/** Uma linha da linha do tempo da CONTA. */
+export interface AccountMove {
+  id: string;
+  date: number;
+  kind: 'fiado' | 'paid-sale' | 'payment';
+  /** "Venda #14160 · fiado", "Recebimento · Dinheiro". */
+  title: string;
+  /** Itens da venda, numa linha. */
+  detail: string;
+  /** Efeito na CONTA em centavos: negativo = virou dívida, positivo = abateu. 0 = pago na hora. */
+  cents: number;
+  /** Valor da venda ou do recebimento (centavos, sem sinal). */
+  amount: number;
+}
+
+/**
+ * Linha do tempo da CONTA de um cliente (aba Conta da ficha): as vendas dele lidas do Kyte
+ * (fiado vira dívida; as outras foram pagas na hora) e os recebimentos registrados pelo
+ * GoClient. Mais novas primeiro. O saldo oficial continua sendo o da CONTA do Kyte.
+ */
+export function accountTimeline(
+  sales: KyteSale[],
+  payments: AccountPayment[],
+  who: { name: string; phone?: string },
+  limit = 30,
+): AccountMove[] {
+  const toCents = (v: number | null) => Math.round((v ?? 0) * 100);
+  const moves: AccountMove[] = salesForCustomer(sales, who, limit).map((s) => {
+    const fiado = paymentKind(s.payment) === 'credit';
+    const amount = toCents(s.total);
+    return {
+      id: `s-${s.id || s.number}`,
+      date: s.date ?? 0,
+      kind: fiado ? 'fiado' : 'paid-sale',
+      title: `Venda${s.number ? ` #${s.number}` : ''} · ${fiado ? 'fiado' : s.payment || 'paga'}`,
+      detail: itemsLine(s.items),
+      cents: fiado ? -amount : 0,
+      amount,
+    };
+  });
+  const name = norm(who.name).replace(/\s+/g, ' ').trim();
+  for (const p of payments) {
+    if (norm(p.customer).replace(/\s+/g, ' ').trim() !== name) continue;
+    moves.push({
+      id: `p-${p.at}`,
+      date: p.at,
+      kind: 'payment',
+      title: `Recebimento${p.method ? ` · ${p.method}` : ''}`,
+      detail: 'Registrado pelo Lucas na Conta do Kyte',
+      cents: p.cents,
+      amount: p.cents,
+    });
+  }
+  return moves.sort((a, b) => b.date - a.date).slice(0, limit);
+}

@@ -21,6 +21,7 @@ import {
   knownCustomers,
   knownSales,
   PREVIEW,
+  rememberAccountPayment,
   restoreKyteCache,
   setCustomerBalance,
 } from '../kyte/store';
@@ -167,6 +168,12 @@ function confirmPayment(
         after = await readBalance(c);
       }
       setCustomerBalance(c.name, after / 100);
+      rememberAccountPayment({
+        customer: c.name,
+        cents,
+        method: method ? METHOD_LABEL[method] : '',
+        at: Date.now(),
+      });
       if (!balanceMatches(expected, after))
         return `Registrei, mas a Conta no Kyte mostra ${brlCents(after)}${after < 0 ? ' devendo' : ''}, e eu esperava ${balanceSpoken(expected).replace(/^deve /, '')}. Confira no Kyte antes de avisar o cliente.`;
       const sim = live() ? '' : ' (no Preview, nada foi gravado no Kyte)';

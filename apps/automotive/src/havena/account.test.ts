@@ -39,6 +39,7 @@ vi.mock('../kyte/store', () => ({
   knownCustomers: () => [customer],
   knownSales: () => [],
   setCustomerBalance: () => {},
+  rememberAccountPayment: () => {},
 }));
 vi.mock('../integrations/contact', () => ({
   composeWhatsApp: (m: { phone: string; text: string }) => {
