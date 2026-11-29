@@ -62,6 +62,8 @@ export function TabBar() {
     }).start();
   }, [immersive, hide]);
   const lift = useTabBarLift();
+  // DEPURAÇÃO (temporário): barra de abas sumida no celular.
+  console.log('[gc-tabbar]', JSON.stringify({ immersive, covered, inChat, lift, pathname }));
   const dark = c.mode === 'dark';
   const ink = dark ? '#F2F2F7' : '#1C1C1E';
   const muted = dark ? '#9A9AA0' : '#6C6C70';
@@ -218,7 +220,10 @@ export function TabBar() {
       <View
         ref={bar}
         collapsable={false}
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width - 16)}
+        onLayout={(e) => {
+          console.log('[gc-tabbar] layout', JSON.stringify(e.nativeEvent.layout));
+          setWidth(e.nativeEvent.layout.width - 16);
+        }}
         style={[
           styles.bar,
           {

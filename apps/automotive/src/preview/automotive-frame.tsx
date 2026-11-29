@@ -57,6 +57,11 @@ export function AutomotiveFrame({
     : Math.min(availW / BASE_W, availH / BASE_H, 1);
   const width = availW / scale;
   const height = availH / scale;
+  if (!web)
+    console.log(
+      '[gc-frame]',
+      JSON.stringify({ window, insets, phone, scale, width, height, availW, availH, navButtons }),
+    );
   const system = useMemo(
     () => ({
       top: web ? 0 : insets.top / scale,
