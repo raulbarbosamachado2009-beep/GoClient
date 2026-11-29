@@ -1,11 +1,13 @@
 import { WHATSAPP_WEB_URL } from '@goclient/core';
+import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { mic } from '../havena/mic';
 import { DESKTOP_USER_AGENT } from '../kyte/config';
 import { perfRecord } from '../perf';
 import { Spinner } from '../ui/spinner';
-import { WHATSAPP_SCRIPT, type WhatsAppMessage } from './bridge';
+import { WHATSAPP_MIC_SCRIPT, WHATSAPP_SCRIPT, type WhatsAppMessage } from './bridge';
 
 /**
  * WhatsApp Web dentro do GoClient (Android: WebView do sistema), como o Kyte. A pessoa usa o
@@ -13,6 +15,11 @@ import { WHATSAPP_SCRIPT, type WhatsAppMessage } from './bridge';
  * celular dono do número em Aparelhos conectados. Cookies e dados ficam salvos no aparelho,
  * então o vínculo continua valendo. O WhatsApp só mostra a versão web a navegadores de
  * computador, por isso a janela se apresenta como Chrome de desktop.
+ *
+ * Áudio (mensagem de voz): o Android só deixa a página gravar se o app tiver RECORD_AUDIO e
+ * MODIFY_AUDIO_SETTINGS (plugin `with-webview-mic`); o pedido de microfone da página vira o
+ * pop-up do sistema na primeira vez (react-native-webview). Enquanto a página grava, a escuta
+ * do Lucas fica desligada (`mic`, usuário `web`), senão os dois disputam o microfone.
  *
  * `url` troca a página (ex.: a conversa com a mensagem pronta, `/send?phone=…&text=…`).
  */
@@ -37,6 +44,8 @@ export function WhatsAppWindow({
     started.current = Date.now();
     timed.current = false;
   }, [url, gen]);
+  // Saiu do WhatsApp no meio de uma gravação: devolve o microfone ao Lucas.
+  useEffect(() => () => mic.release('web'), []);
   useEffect(() => {
     if (watchSend)
       web.current?.injectJavaScript('window.__gcWatchSend && window.__gcWatchSend(); true;');
@@ -46,7 +55,10 @@ export function WhatsAppWindow({
       key={gen}
       ref={web}
       source={{ uri: url ?? WHATSAPP_WEB_URL }}
-      onRenderProcessGone={() => setGen((g) => g + 1)}
+      onRenderProcessGone={() => {
+        mic.release('web');
+        setGen((g) => g + 1);
+      }}
       userAgent={DESKTOP_USER_AGENT}
       domStorageEnabled
       javaScriptEnabled
@@ -57,8 +69,11 @@ export function WhatsAppWindow({
       sharedCookiesEnabled
       thirdPartyCookiesEnabled
       setSupportMultipleWindows={false}
-      // Microfone e câmera para áudios e fotos, quando a pessoa usar.
+      // Áudios recebidos tocam ao toque, sem pedir mais nada.
       mediaPlaybackRequiresUserAction={false}
+      // Microfone (gravar áudio) e câmera: o pedido da página passa pelo do sistema.
+      mediaCapturePermissionGrantType="grant"
+      injectedJavaScriptBeforeContentLoaded={WHATSAPP_MIC_SCRIPT}
       injectedJavaScript={WHATSAPP_SCRIPT}
       onLoadEnd={() => {
         if (watchSend)
@@ -67,6 +82,12 @@ export function WhatsAppWindow({
       onMessage={(e) => {
         try {
           const m = JSON.parse(e.nativeEvent.data) as WhatsAppMessage;
+          if (m.type === 'wa-mic') {
+            if (m.on) mic.claim('web');
+            else mic.release('web');
+            if (m.denied) void askMicrophone();
+            return;
+          }
           if (m.type === 'wa' && m.logged && !timed.current) {
             timed.current = true;
             perfRecord(
@@ -88,6 +109,20 @@ export function WhatsAppWindow({
       style={styles.web}
     />
   );
+}
+
+/**
+ * O WhatsApp não conseguiu o microfone porque o Android não deixou: pede de novo (pop-up do
+ * sistema) ou, se a pessoa marcou "não perguntar de novo", abre os ajustes do app.
+ */
+async function askMicrophone() {
+  try {
+    // O mesmo módulo que o Lucas usa para ouvir (RECORD_AUDIO no Android).
+    const r = await ExpoSpeechRecognitionModule.requestMicrophonePermissionsAsync();
+    if (!r.granted && !r.canAskAgain) await Linking.openSettings();
+  } catch {
+    // Sem como pedir agora: a pessoa pode permitir em Ajustes do aparelho.
+  }
 }
 
 const styles = StyleSheet.create({

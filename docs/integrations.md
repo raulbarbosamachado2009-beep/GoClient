@@ -157,6 +157,13 @@ compartilhado pela equipe.
   (`whatsapp/bridge.ts`) só observa: se a conta está vinculada e quando sai uma mensagem nova
   na conversa aberta, para o Lucas dizer "Enviado!". Não há caminho oficial e gratuito para
   enviar sem o toque (Android Auto só responde notificações; a API oficial é paga).
+- **Áudio (mensagem de voz)** (28/11/2026): a WebView do Android só grava o microfone de uma
+  página se o app tiver `RECORD_AUDIO` **e** `MODIFY_AUDIO_SETTINGS`; a segunda faltava no APK
+  e a gravação falhava. Agora entra pelo plugin `plugins/with-webview-mic.js`. O pedido de
+  microfone da página vira o pop-up do sistema (react-native-webview, `onPermissionRequest`);
+  se a pessoa negou de vez, o app abre os ajustes. Enquanto a página grava, a escuta do Lucas
+  (reconhecimento de voz do aparelho, que segura o microfone) fica desligada: o script
+  `WHATSAPP_MIC_SCRIPT` avisa o app e o microfone passa para o usuário `web` em `havena/mic.ts`.
 - **Preview (web):** o WhatsApp Web não abre dentro de outra página; a aba mostra um aviso com
   link para abrir em outra aba.
 

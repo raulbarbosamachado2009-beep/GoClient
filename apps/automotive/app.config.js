@@ -19,6 +19,8 @@ module.exports = ({ config }) => {
       // IA offline do Lucas (llama.cpp) com o modelo dentro do APK (ver o arquivo).
       ['llama.rn', { enableOpenCLAndHexagon: false }],
       './plugins/with-offline-llm',
+      // Gravar áudio no WhatsApp Web (WebView): microfone + MODIFY_AUDIO_SETTINGS.
+      './plugins/with-webview-mic',
       // Barra de botões do Android (fica na lateral com o aparelho deitado): sem a faixa
       // clara que o sistema põe por padrão; o fundo escuro do app aparece por trás dela.
       ['expo-navigation-bar', { style: 'dark', enforceContrast: false }],
