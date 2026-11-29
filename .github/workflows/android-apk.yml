@@ -113,24 +113,16 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: |
-            adb install -r out/GoClient-Automotive.apk
-            adb logcat -c
-            adb shell monkey -p com.goclient.automotive -c android.intent.category.LAUNCHER 1
-            sleep 45
-            adb logcat -d > out/logcat.txt || true
-            adb shell screencap -p /sdcard/s.png && adb pull /sdcard/s.png out/tela.png || true
-            grep -E "FATAL EXCEPTION|AndroidRuntime" out/logcat.txt | head -40 || true
-            adb shell pidof com.goclient.automotive || (echo "O app fechou sozinho"; grep -A40 "FATAL EXCEPTION" out/logcat.txt; exit 1)
-            echo "O app continua aberto depois de 45 s"
+          script: sh apps/automotive/scripts/smoke-phone.sh
 
       - uses: actions/upload-artifact@v4
         if: always() && inputs.smoke
         with:
           name: smoke-${{ github.run_number }}
           path: |
-            out/logcat.txt
-            out/tela.png
+            out/*.txt
+            out/*.png
+            out/*.xml
 
       - name: Mover a etiqueta automotive-latest para este commit
         if: github.ref == 'refs/heads/main' && !inputs.smoke
