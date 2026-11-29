@@ -169,6 +169,15 @@ export const kyteAgent = {
     run<{ name: string; header: string; footer: string; logo: string } | null>(JOBS.readStore()),
   diagnose: () => run<KyteDiagnosis>(JOBS.diagnose(), 40000),
   cancelSale: (number: string) => run<{ canceled: boolean }>(JOBS.cancelSale(number), 40000),
+  /** CONTA do cliente: saldo como o Kyte mostra (ver JOBS.readAccount). */
+  readAccount: (name: string) =>
+    run<{ client: KyteClient; balanceText: string; context: string }>(
+      JOBS.readAccount(name),
+      40000,
+    ),
+  /** Registra um recebimento na CONTA (só depois do "sim" da pessoa). */
+  addAccountPayment: (p: { name: string; cents: number; method: string }) =>
+    run<{ done: boolean }>(JOBS.addAccountPayment(p), 60000),
   /** Registra no Kyte a venda montada nas telas do GoClient (ver JOBS.registerSale). */
   registerSale: (plan: SalePlan) =>
     run<{ concluded: boolean; number: string; missing: string[] }>(JOBS.registerSale(plan), 90000),

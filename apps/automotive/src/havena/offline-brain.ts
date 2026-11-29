@@ -43,7 +43,7 @@ const orList = (names: string[]) => {
 };
 
 const asAnswer = (o: ToolOutcome, fallback: string): OfflineAnswer =>
-  'confirm' in o ? o : { say: typeof o.result === 'string' ? o.result : fallback };
+  'confirm' in o ? o : { say: 'result' in o && typeof o.result === 'string' ? o.result : fallback };
 
 async function routeTo(target: string, now: boolean, d: HavenaDeps): Promise<OfflineAnswer> {
   const f = await findClient(target, d);

@@ -134,6 +134,21 @@ export const AGENT_HELPERS = `(function(){
       address: [addr, comp].filter(Boolean).join(', '),
     };
   };
+  /**
+   * Campo "Conta" (saldo) da ficha aberta: acha o rótulo "Conta"/"Saldo" e o valor em R$ mais
+   * perto dele. Devolve o texto e a caixa (para achar o botão "Adicionar" dela).
+   */
+  A.account = async function(){
+    var label = await A.waitFor(function(){
+      return A.leaves(/^(conta|saldo|saldo da conta|conta do cliente)$/i).filter(A.visible)[0];
+    }, 6000, 'a Conta do cliente');
+    for (var box = label.parentElement, k = 0; box && k < 5; box = box.parentElement, k++) {
+      var tx = (box.innerText || '').replace(/\\s+/g, ' ');
+      var m = /[-−]?\\s*R\\$\\s*[-−]?\\s*[\\d.]+(?:,\\d{1,2})?/.exec(tx);
+      if (m) return { text: m[0], context: tx.slice(0, 160), box: box };
+    }
+    throw new Error('Não achei o saldo na Conta do cliente no Kyte.');
+  };
   A.job = function(id, fn){
     var send = function(m){ try { window.ReactNativeWebView.postMessage(JSON.stringify(m)); } catch (e) {} };
     Promise.resolve().then(fn).then(function(data){ send({ type: 'job', id: id, ok: true, data: data }); },
@@ -188,6 +203,22 @@ const fillCart = (plan: { items: { name: string; qty: number }[]; customer: stri
         if (row) A.click(row.closest('tr,li,[role=row],[role=button],a,button') || row); else miss.push('cliente ' + cust);
       } else miss.push('cliente ' + cust);
     }
+`;
+
+/** Abre a ficha do cliente pelo nome (exato, ou o único da busca) e espera os campos. */
+const openClientBody = (name: string) => `
+    await A.menu('Clientes');
+    var box = await A.waitFor(function(){ return A.field(/procure|busc|nome/i); }, 9000, 'a lista de clientes');
+    var before = A.sig(A.clientNames().map(function(c){ return c.name; }));
+    A.set(box, ${JSON.stringify(name)});
+    await A.afterChange(function(){ return A.clientNames().map(function(c){ return c.name; }); }, before);
+    var q = A.norm(${JSON.stringify(name)});
+    var names = A.clientNames();
+    var hit = names.find(function(c){ return A.norm(c.name) === q; }) || (names.length === 1 ? names[0] : null);
+    if (!hit) throw new Error('Não achei o cliente ' + ${JSON.stringify(name)} + ' no Kyte.');
+    A.click(hit.el.closest('tr,li,[role=row]') || hit.el);
+    await A.waitFor(function(){ return A.field(/endere[cç]o/i); }, 9000, 'a ficha do cliente');
+    await A.afterChange(function(){ return A.readClient(); }, '', 600, 150);
 `;
 
 /** Corpo dos trabalhos (rodam com `A` = helpers acima). Cada um devolve dados simples. */
@@ -392,6 +423,43 @@ export const JOBS = {
     await A.waitFor(function(){ return /venda conclu[ií]da/i.test(document.body.innerText); }, 12000, 'a venda concluída');
     var num = /#\\s*(\\d{3,})/.exec(document.body.innerText);
     return { concluded: true, number: num ? num[1] : '', missing: miss };`,
+  /**
+   * Situação da CONTA do cliente (Kyte Web: Clientes → cliente → campo "Conta"). Devolve o
+   * texto do saldo como o Kyte mostra ("-R$ 150,00"); o app converte (parseBalanceText).
+   */
+  readAccount: (name: string) => `
+    ${openClientBody(name)}
+    var acc = await A.account();
+    return { client: A.readClient(), balanceText: acc.text, context: acc.context };`,
+  /**
+   * Registra um recebimento na CONTA do cliente, pelo caminho do próprio Kyte Web (Central de
+   * Ajuda, "Gerenciar Fiado"): Clientes → cliente → campo "Conta" → "Adicionar" → valor →
+   * "Adicionar crédito". Só roda depois de a pessoa confirmar o valor. Não registra venda.
+   */
+  addAccountPayment: (p: { name: string; cents: number; method: string }) => `
+    ${openClientBody(p.name)}
+    var acc = await A.account();
+    var add = (acc.box && Array.prototype.find.call(acc.box.querySelectorAll('button,a,[role=button]'), function(b){ return A.visible(b) && /^\\+?\\s*adicionar$/i.test((b.innerText || '').trim()); }))
+      || A.button(/^\\+?\\s*adicionar$/i);
+    if (!add) throw new Error('Não achei o botão "Adicionar" da Conta do cliente no Kyte.');
+    A.click(add);
+    var value = await A.waitFor(function(){
+      return A.field(/valor|quantia|montante|pago|recebido/i) || Array.prototype.find.call(document.querySelectorAll('[role=dialog] input, .modal input, input[inputmode=decimal], input[type=number]'), A.visible);
+    }, 9000, 'o campo do valor pago');
+    A.set(value, ${JSON.stringify((p.cents / 100).toFixed(2).replace('.', ','))});
+    await A.sleep(300);
+    // Forma de pagamento, se o Kyte perguntar (no celular ele pergunta; no Web, nem sempre).
+    var method = ${JSON.stringify(p.method)};
+    if (method) {
+      var opt = A.leaves(new RegExp('^' + method + '$', 'i')).filter(A.visible)[0];
+      if (opt) { A.click(opt.closest('[role=button],button,a,li,label') || opt); await A.sleep(300); }
+    }
+    var ok = await A.waitFor(function(){ return A.button(/adicionar cr[eé]dito|^pagar saldo|^confirmar$|^salvar$|^concluir$/i); }, 6000, 'o botão "Adicionar crédito"');
+    A.click(ok);
+    // Espera o formulário fechar (o Kyte grava e volta para a ficha).
+    await A.waitFor(function(){ return !document.body.contains(value) || !A.visible(value); }, 12000, 'a confirmação do recebimento');
+    await A.netQuiet(500, 4000);
+    return { done: true };`,
   /** Nome e textos da loja (para o recibo). */
   readStore: () => `return await A.store();`,
   /** Estrutura dos dados do Kyte (só nomes de campos e quantidades). */

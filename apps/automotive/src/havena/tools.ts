@@ -1,3 +1,4 @@
+import type { PaymentInfo } from '@goclient/core';
 import * as Location from 'expo-location';
 import type { useRouter } from 'expo-router';
 import { composeWhatsApp } from '../integrations/contact';
@@ -9,6 +10,7 @@ import type { useStops } from '../map/stops';
 import { getLastPosition } from '../map/use-live-map';
 import { CLIENTS } from '../mocks/data';
 import type { usePrototype } from '../prototype/state';
+import { planAccount } from './account';
 import type { ToolSpec } from './brain';
 import { closest } from './fuzzy';
 import { planNotify } from './notify';
@@ -28,7 +30,21 @@ export interface HavenaDeps {
 export type ToolOutcome =
   | { result: unknown }
   /** Precisa do "sim" da pessoa: `summary` é a pergunta; `run` faz e devolve a fala final. */
-  | { confirm: { summary: string; run: () => Promise<Done> } };
+  | { confirm: { summary: string; run: () => Promise<Done> } }
+  /** Pergunta à pessoa e continua com a resposta (ex.: "Ele fez algum pagamento?"). */
+  | { ask: Ask }
+  /** Ação já feita, com a fala final (e o que fazer depois dela). */
+  | { done: Done };
+
+/** Pergunta no meio de um fluxo; `reply` recebe a resposta falada (ou "sim"/"não" dos botões). */
+export interface Ask {
+  question: string;
+  /** Mostra os botões Sim/Não. */
+  yesNo?: boolean;
+  reply: (text: string) => Promise<Reply>;
+}
+
+export type Reply = Done | { ask: Ask };
 
 /** Fala final de uma ação; `after` roda quando a fala termina (ex.: fechar o Lucas). */
 export type Done = string | { say: string; after?: () => void };
@@ -103,6 +119,26 @@ export const TOOL_SPECS: ToolSpec[] = [
         bairro: { type: 'string' },
         minutos: { type: 'number', description: 'Só se a pessoa disse o tempo' },
       },
+    },
+  },
+  {
+    name: 'conta_cliente',
+    description:
+      'Comunicação financeira com a CONTA do cliente no Kyte (fonte oficial do saldo). Use quando a pessoa contar que um cliente comprou ("o Claudio comprou", "o Claudio comprou e pagou 75 em dinheiro"), que um cliente pagou ("o Claudio pagou 75"), ou perguntar o saldo. O app consulta a CONTA, pergunta se houve pagamento, confirma o valor antes de registrar o recebimento, confere o saldo e escreve a mensagem do WhatsApp. NUNCA registra venda: a venda é feita pela pessoa no Kyte.',
+    parameters: {
+      type: 'object',
+      properties: {
+        nome: { type: 'string' },
+        tipo: { type: 'string', enum: ['compra', 'pagamento', 'saldo'] },
+        pagamento: {
+          type: 'string',
+          enum: ['nao_disse', 'nao_pagou', 'pagou'],
+          description: 'O que a pessoa disse sobre pagamento',
+        },
+        valor_pago: { type: 'number', description: 'Em reais, só se a pessoa disse' },
+        forma: { type: 'string', enum: ['dinheiro', 'pix', 'cartao'] },
+      },
+      required: ['nome', 'tipo'],
     },
   },
   {
@@ -306,6 +342,30 @@ export async function runTool(
               minutes: minutos,
             }
           : { target: 'next', minutes: minutos },
+        d,
+      );
+    }
+    case 'conta_cliente': {
+      const nome = str(args.nome);
+      const tipo = str(args.tipo);
+      if (tipo === 'saldo') return planAccount({ kind: 'balance', name: nome }, d);
+      const valor =
+        typeof args.valor_pago === 'number' && args.valor_pago > 0 ? args.valor_pago : null;
+      const forma = str(args.forma);
+      const pg = str(args.pagamento);
+      const payment: PaymentInfo =
+        pg === 'nao_pagou'
+          ? { kind: 'none' }
+          : pg === 'pagou' || valor
+            ? {
+                kind: 'paid',
+                cents: valor ? Math.round(valor * 100) : null,
+                method:
+                  forma === 'dinheiro' || forma === 'pix' || forma === 'cartao' ? forma : null,
+              }
+            : { kind: 'unknown' };
+      return planAccount(
+        { kind: tipo === 'pagamento' ? 'payment' : 'purchase', name: nome, payment },
         d,
       );
     }

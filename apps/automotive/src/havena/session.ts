@@ -2,6 +2,7 @@ import {
   answerClock,
   matchWakePhrase,
   nowContext,
+  parseAccountRequest,
   parseNotifyRequest,
   stripWakePhrase,
 } from '@goclient/core';
@@ -10,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { useStops } from '../map/stops';
 import { usePrototype } from '../prototype/state';
+import { planAccount } from './account';
 import { ask, BRAIN_ENABLED, type Message, type ModelReply, type ToolSpec } from './brain';
 import { cloudUsable, markCloudDown } from './connectivity';
 import { useContinuousListener } from './listener';
@@ -18,7 +20,16 @@ import { isJoke, laughLine, type Mood, sorry } from './mood';
 import { planNotify } from './notify';
 import { fixedCommand, yesNo } from './offline';
 import { answerOffline } from './offline-brain';
-import { type Done, type HavenaDeps, LOCAL_TOOL_SPECS, runTool, TOOL_SPECS } from './tools';
+import {
+  type Ask,
+  type Done,
+  type HavenaDeps,
+  LOCAL_TOOL_SPECS,
+  type Reply,
+  runTool,
+  TOOL_SPECS,
+  type ToolOutcome,
+} from './tools';
 import { say, stopVoice, warmVoice } from './voice';
 
 /**
@@ -46,6 +57,8 @@ Destinos ("me leva até X", "vamos para X", "rota para X"):
 - Se cliente_buscar devolver "parecidos", pergunte se é um deles (ex.: "Você quis dizer Barbearia do Adilson?").
 
 Avisos de chegada ("avisa o próximo cliente que estamos indo", "avisa o Adão do Jardim Selma que chego em 10 minutos"): use avisar_chegada (sem nome = próximo da rota). Não escreva a mensagem você mesmo: o app escreve e pergunta antes.
+
+Contas dos clientes ("o Claudio comprou", "o Claudio comprou e pagou 75 em dinheiro", "o Claudio pagou 75", "qual o saldo do Claudio"): use conta_cliente. A CONTA do Kyte é a fonte oficial do saldo. Nunca registre venda por conta própria: a venda é feita pela pessoa no Kyte. Não invente valores: se a pessoa não disse se houve pagamento, use pagamento=nao_disse e o app pergunta.
 
 Se a pessoa contar uma piada, ria ("kkkk") e responda com bom humor em uma frase. Se uma ferramenta der erro, comece pedindo desculpas ("Desculpa, …") e diga o que deu errado em poucas palavras.
 
@@ -82,6 +95,8 @@ export function useHavenaSession(open: boolean, wakeStart?: WakeStart) {
   const [caption, setCaption] = useState('');
   const [heard, setHeard] = useState('');
   const pending = useRef<Pending | null>(null);
+  /** Pergunta aberta de um fluxo (ex.: "Ele fez algum pagamento?"). */
+  const asking = useRef<Ask | null>(null);
   const [awaiting, setAwaiting] = useState(false);
   const history = useRef<Message[]>([]);
   const alive = useRef(true);
@@ -197,6 +212,28 @@ export function useHavenaSession(open: boolean, wakeStart?: WakeStart) {
     [speak],
   );
 
+  const askFlow = useCallback(
+    (a: Ask) => {
+      asking.current = a;
+      setAwaiting(!!a.yesNo);
+      speak(a.question);
+    },
+    [speak],
+  );
+
+  /** Fala o resultado de um passo: pergunta de novo, ou a fala final. */
+  const deliver = useCallback(
+    (r: Reply | ToolOutcome) => {
+      if (typeof r === 'string') return speak(r);
+      if ('ask' in r) return askFlow(r.ask);
+      if ('confirm' in r) return confirmFlow(r.confirm);
+      if ('done' in r) return deliver(r.done);
+      if ('result' in r) return speak(String(r.result));
+      return speak(r.say, r.after);
+    },
+    [speak, askFlow, confirmFlow],
+  );
+
   const answer = useCallback(
     async (said: string, alternatives: string[] = []) => {
       // "Olá Lucas, ..." no meio da conversa: só o pedido importa.
@@ -220,6 +257,20 @@ export function useHavenaSession(open: boolean, wakeStart?: WakeStart) {
           return speak(sorry(e instanceof Error ? e.message : ''), undefined, 'sad');
         }
       }
+      // Pergunta aberta de um fluxo (conta do cliente): a fala é a resposta.
+      if (asking.current) {
+        const a = asking.current;
+        asking.current = null;
+        setAwaiting(false);
+        think('Fazendo…');
+        try {
+          const r = await a.reply(text);
+          if (!alive.current) return;
+          return deliver(r);
+        } catch (e) {
+          return speak(sorry(e instanceof Error ? e.message : ''), undefined, 'sad');
+        }
+      }
       // Hora e data: na hora, sem internet.
       const clock = answerClock(text, new Date());
       if (clock) return speak(clock);
@@ -235,10 +286,24 @@ export function useHavenaSession(open: boolean, wakeStart?: WakeStart) {
         });
         await wait;
         if (!alive.current) return;
-        if ('confirm' in plan) return confirmFlow(plan.confirm);
+        if (!('result' in plan)) return deliver(plan);
         return failed
           ? speak(sorry(String(plan.result)), undefined, 'sad')
           : speak(String(plan.result));
+      }
+      // "O Claudio comprou": consulta a CONTA no Kyte, pergunta do pagamento, registra o
+      // recebimento (com confirmação do valor), confere e escreve a mensagem do WhatsApp.
+      const account = parseAccountRequest(text);
+      if (account) {
+        const wait = sayAndWait('Só um segundo, vou ver a conta no Kyte.');
+        const plan = await planAccount(account, deps.current).catch(
+          (e: Error) => ({ error: e.message }) as const,
+        );
+        await wait;
+        if (!alive.current) return;
+        if ('error' in plan)
+          return speak(sorry(`não consegui ver a conta: ${plan.error}`), undefined, 'sad');
+        return deliver(plan);
       }
       // Comandos fixos (instantâneos e sem internet).
       const quick = fixedCommand(text, deps.current);
@@ -284,6 +349,10 @@ export function useHavenaSession(open: boolean, wakeStart?: WakeStart) {
               history.current = [...msgs.slice(1)];
               return confirmFlow(out.confirm);
             }
+            if ('ask' in out || 'done' in out) {
+              history.current = [...msgs.slice(1)];
+              return deliver(out);
+            }
             msgs.push({
               role: 'tool',
               tool_call_id: call.id,
@@ -327,7 +396,7 @@ export function useHavenaSession(open: boolean, wakeStart?: WakeStart) {
         return offline();
       }
     },
-    [speak, think, confirmFlow, sayAndWait],
+    [speak, think, confirmFlow, sayAndWait, deliver],
   );
   answerRef.current = answer;
 

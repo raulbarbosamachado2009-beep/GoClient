@@ -137,6 +137,34 @@ export function nextSaleNumber(): string {
   return max ? String(max + 1) : '';
 }
 
+/** Saldos mudados no Preview (lá a CONTA é de exemplo), por nome do cliente. */
+const previewBalances = new Map<string, number>();
+const previewCustomers = () =>
+  SAMPLE.customer.map((c) =>
+    previewBalances.has(c.name) ? { ...c, balance: previewBalances.get(c.name) ?? null } : c,
+  );
+
+/** Clientes como as telas veem (no Preview, os de exemplo com os saldos mudados). */
+export const knownCustomers = (): KyteCustomer[] | null =>
+  PREVIEW ? previewCustomers() : (cache.customer?.list ?? null);
+
+/**
+ * Saldo novo da CONTA de um cliente (depois de o Lucas registrar um recebimento e conferir no
+ * Kyte): a Ficha e a lista de Clientes mostram na hora, sem esperar ler o Kyte de novo.
+ */
+export function setCustomerBalance(name: string, balance: number) {
+  if (PREVIEW) previewBalances.set(name, balance);
+  else if (cache.customer) {
+    cache.customer.list = cache.customer.list.map((c) => (c.name === name ? { ...c, balance } : c));
+    persist();
+  }
+  emit();
+}
+
+/** Vendas já lidas (no Preview, as de exemplo). */
+export const knownSales = (): KyteSale[] | null =>
+  PREVIEW ? previewSaleList() : (cache.sale?.list ?? null);
+
 /** Leitura discreta das vendas, de tempos em tempos (para a bolinha de venda nova). */
 export function pollKyteSales() {
   if (PREVIEW || !kyteAgentAvailable() || !kyteLogged()) return;
@@ -199,7 +227,13 @@ export function useKyteList<K extends Kind>(kind: K, active = true) {
   }, [refresh, active]);
 
   const list = (
-    PREVIEW ? (kind === 'sale' ? previewSaleList() : SAMPLE[kind]) : (cache[kind]?.list ?? null)
+    PREVIEW
+      ? kind === 'sale'
+        ? previewSaleList()
+        : kind === 'customer'
+          ? previewCustomers()
+          : SAMPLE[kind]
+      : (cache[kind]?.list ?? null)
   ) as Row[K][] | null;
   return {
     list,

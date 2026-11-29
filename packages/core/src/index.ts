@@ -1,3 +1,4 @@
+export * from './account';
 export * from './arrival';
 export * from './assistant';
 export * from './entities';
