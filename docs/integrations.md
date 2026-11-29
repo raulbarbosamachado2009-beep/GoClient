@@ -97,6 +97,14 @@ Código: `apps/automotive/src/kyte/bridge.ts` (rotas e script injetado) e `src/a
   celular e endereço), no celular e na multimídia, e a janela invisível preenche o cadastro no
   Kyte (`kyte/screens/create.tsx`). O Lucas também cadastra, com confirmação. No Preview nada é
   gravado.
+- **Conta do cliente (29/11/2026):** o Lucas lê a **CONTA** do cliente (ficha → campo
+  "Conta", fonte oficial do saldo; negativo = deve) e registra **recebimentos** pelo caminho
+  do Kyte Web descrito na Central de Ajuda ("Gerenciar Fiado": "Conta" → "Adicionar" → valor →
+  "Adicionar crédito"), sempre depois de a pessoa confirmar o valor; depois lê a CONTA de novo
+  para conferir. O Kyte Web não pergunta a forma de pagamento nesse caminho (o app do celular
+  pergunta) e, segundo a Central de Ajuda, ajustes de saldo feitos no Web não entram no fluxo
+  de caixa do Kyte Control. **Não registra vendas.** Textos da página real a conferir no
+  primeiro uso (`JOBS.readAccount`/`addAccountPayment`).
 - **Limitações:** sem API pública e sem acesso a uma conta para testar ao vivo, os nomes dos
   campos do Kyte são presumidos; se o reconhecimento não achar algo, a tela diz isso e aponta
   o Diagnóstico. Listas muito longas dependem do Kyte entregá-las à página (a janela rola a
@@ -174,6 +182,7 @@ compartilhado pela equipe.
 - OpenFreeMap: https://openfreemap.org
 - Central de Ajuda Kyte — exportação de relatórios: https://docs.kyteapp.com/en/articles/7861123-export-your-business-reports
 - Central de Ajuda Kyte — produtos em massa: https://docs.kyteapp.com/en/articles/7861135-register-products-in-bulk-on-kyte-web
+- Central de Ajuda Kyte — fiado/conta do cliente: https://docs.kyteapp.com/en/articles/7861142-managing-pay-later e https://docs.kyteapp.com/en/articles/7861167-managing-your-customers-credits-and-debits
 - Central de Ajuda Kyte — clientes em massa: https://docs.kyteapp.com/en/articles/7915387-how-to-register-your-customers-in-bulk
 - Android for Cars: https://developer.android.com/cars
 

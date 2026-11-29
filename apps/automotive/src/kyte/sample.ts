@@ -58,6 +58,8 @@ const customers: KyteCustomer[] = [
   c('c6', 'Adriana Distribuidora SBC', '', -3050, 'Av. Kennedy, 1000', 'São Bernardo'),
   c('c7', 'Adriano', '', 0, '', ''),
   c('c8', 'Edson Barbeiro Jd. Orly', '11 90000-0002', 0, 'Rua Orly, 33', 'Jd. Orly'),
+  // Exemplo da comunicação financeira (fictício): devia R$ 100 e comprou R$ 50 hoje.
+  c('c9', 'Claudio Barbeiro', '11 90000-0003', -150, 'Rua Exemplo, 10', 'Vila Clara'),
 ];
 
 const day = 86_400_000;
@@ -86,6 +88,10 @@ const s = (
 });
 
 const sales: KyteSale[] = [
+  s(14160, at(0, 10, 12), 50, 'Claudio Barbeiro', [
+    ['Fixador', 1, 18],
+    ['Lâmina Inox', 1, 32],
+  ]),
   s(14159, at(1, 21, 50), 160, 'Edson Barbeiro Jd. Orly', [
     ['Alisante Premium', 1, 90],
     ['Pomada DANONINHO 150 gm', 10, 7],

@@ -11,6 +11,20 @@ describe('trabalhos na página do Kyte', () => {
       parses(JOBS.fillSale({ items: [{ name: 'Fixador', qty: 2 }], customer: 'Zé' })),
     ).not.toThrow();
     expect(parses(JOBS.cancelSale('14159'))).not.toThrow();
+    expect(parses(JOBS.readAccount("Cláudio D'Ávila"))).not.toThrow();
+  });
+
+  it('recebimento na CONTA: valor com vírgula e nomes escapados', () => {
+    const body = JOBS.addAccountPayment({
+      name: 'Claudio "Barbeiro"',
+      cents: 7550,
+      method: 'Dinheiro',
+    });
+    expect(parses(body)).not.toThrow();
+    expect(body).toContain('"75,50"');
+    expect(body).toContain('adicionar cr[eé]dito');
+    // As barras chegam à página (regex válida), não somem no texto do trabalho.
+    expect(body).toContain('/^\\+?\\s*adicionar$/i');
   });
 
   it('registrar venda: escapa nomes e formas de pagamento', () => {

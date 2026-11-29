@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-11-29 13:44 — Cartão do cliente no Mapa (multimídia): "Próxima parada" deu lugar a "Última venda", que mostra a comanda da última venda do cliente no Kyte, com "Ver no Kyte"._
+_Última atualização: 2026-11-29 14:40 — Lucas cuida da conta do cliente: "o Claudio comprou" → consulta a CONTA no Kyte, pergunta do pagamento, registra o recebimento (com confirmação do valor), confere o saldo e escreve a mensagem do WhatsApp com o saldo._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -19,6 +19,10 @@ _Última atualização: 2026-11-29 13:44 — Cartão do cliente no Mapa (multim�
   Kyte por trás. **Imprimir** manda a comanda para a impressora térmica Bluetooth pareada.
   **Compartilhar** abre o "Enviar para" do WhatsApp (no app: clientes do Kyte com telefone,
   a conversa abre com o recibo escrito e a pessoa toca em enviar).
+- **Lucas e a conta do cliente (29/11):** "o Claudio comprou (e pagou 75 em dinheiro)",
+  "o Claudio pagou 75", "qual o saldo do Claudio". A CONTA do Kyte é a fonte oficial; o
+  Lucas nunca registra venda, só recebimento, e sempre confirma o valor antes. Falta testar
+  com a conta real do Kyte na multimídia.
 - **Mapa:** a rota ou o cliente escolhido continua no Mapa ao ir para outra aba e voltar.
   Chegada/min/km vêm da rota real no app; no Preview são números de exemplo.
 - **Bolinha de novidade** nos ícones do Kyte e do WhatsApp no menu (celular e multimídia), só
@@ -29,6 +33,41 @@ _Última atualização: 2026-11-29 13:44 — Cartão do cliente no Mapa (multim�
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-11-29 14:40 — Lucas: comunicação financeira com a CONTA do Kyte
+
+Pedido do usuário: quando ele conta que um cliente comprou, o Lucas consulta a situação
+financeira na CONTA do Kyte, registra o pagamento recebido, confere o saldo e avisa o
+cliente pelo WhatsApp. Sem integrações novas: usa a janela invisível do Kyte, o WhatsApp Web
+do app e o Lucas que já existiam.
+
+- **Como fala:** "Lucas, o Claudio comprou" → "Só um segundo, vou ver a conta no Kyte." →
+  "Na conta do Kyte, Claudio deve R$ 150,00. A última compra foi hoje, de R$ 50,00. Claudio
+  fez algum pagamento?" → "Pagou 75 em dinheiro" → "Registro o recebimento de R$ 75,00 em
+  dinheiro na conta de Claudio?" → "Sim" → registra, lê a CONTA de novo e confere →
+  "Recebimento registrado e conferido: Claudio agora deve R$ 75,00. A mensagem está escrita
+  no WhatsApp, é só tocar em enviar."
+- Também entende tudo numa frase ("o Claudio comprou 50 e pagou 75 no pix"), só o pagamento
+  ("o Claudio pagou 75", "recebi 75 do Claudio"), sem pagamento ("comprou e ficou fiado": vai
+  direto à mensagem com o saldo) e a consulta ("qual o saldo do Claudio?", "quanto o Claudio
+  deve?"). Valores em número ou falados ("setenta e cinco reais", "cem conto").
+- **Mensagem** (modelo do usuário, com o cumprimento do horário): "Olá, Claudio, boa tarde,
+  tudo bem? Após a sua compra de hoje, sua situação atual é de R$ 75,00. Muito obrigado pela
+  preferência e tenha um ótimo dia!" (crédito sai como "R$ 20,00 de crédito"). O app abre a
+  conversa com o texto e a pessoa toca em enviar (sem envio automático).
+- **Segurança do dinheiro:** nada é gravado sem o "sim" do valor; o Lucas **não registra
+  venda** (a venda é feita pela pessoa no Kyte). Se o saldo lido de novo não for o esperado, ele
+  avisa ("Confira no Kyte") e não escreve a mensagem.
+- **No Kyte:** caminho do próprio Kyte Web (Central de Ajuda, "Gerenciar Fiado"): Clientes →
+  cliente → campo "Conta" → "Adicionar" → valor → "Adicionar crédito". Testado numa página
+  simulada (saldo −150 → recebe 75 → −75); os textos da página real ainda precisam ser
+  conferidos com a conta do Kyte na multimídia.
+- Código: `packages/core/src/account.ts` (+ testes: valor falado, pedido, saldo, mensagem),
+  `havena/account.ts` (+ teste do fluxo do exemplo), ferramenta `conta_cliente`,
+  perguntas no meio do fluxo (`ask` em `havena/tools.ts` e `session.ts`), trabalhos
+  `readAccount`/`addAccountPayment` em `kyte/agent-page.ts`, saldo novo na ficha na hora
+  (`setCustomerBalance` em `kyte/store.ts`). Preview: cliente de exemplo "Claudio Barbeiro"
+  (fictício), devendo R$ 150,00, sem gravar nada.
 
 ### 2026-11-29 13:44 — "Última venda" no lugar de "Próxima parada" no cartão do cliente
 
