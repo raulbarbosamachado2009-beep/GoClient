@@ -17,6 +17,8 @@ export interface MapState {
   pins: { id: string; lat: number; lng: number; label: string; stop: boolean }[];
   follow: boolean;
   padding: { top: number; right: number; bottom: number; left: number };
+  /** Botões + e − (multimídia). No celular fica só o de centralizar (pedido de 29/11/2026). */
+  zoomButtons: boolean;
 }
 
 /** Cores do mapa (controles, fundo) para o tema claro ou escuro. */
@@ -44,6 +46,7 @@ function themeCss(dark: boolean): string {
   #ctl button:active { background: ${dark ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,.06)'}; }
   #ctl .sep { height: 1px; margin: 0 10px; background: ${dark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.08)'}; }
   #ctl svg { width: 24px; height: 24px; }
+  #ctl.nozoom .zoom { display: none; }
   #ctl .on svg { fill: #0A84FF; }
 `;
 }
@@ -152,8 +155,8 @@ export function mapHtml(dark: boolean): string {
 </head><body><div id="map"></div>
 <div id="ctl">
   <div class="grp">
-    <button id="zin" aria-label="Aproximar">+</button><div class="sep"></div>
-    <button id="zout" aria-label="Afastar">&minus;</button><div class="sep"></div>
+    <button id="zin" class="zoom" aria-label="Aproximar">+</button><div class="sep zoom"></div>
+    <button id="zout" class="zoom" aria-label="Afastar">&minus;</button><div class="sep zoom"></div>
     <button id="loc" aria-label="Minha localização">
     <svg viewBox="0 0 24 24" fill="none" stroke="#0A84FF" stroke-width="2" stroke-linejoin="round"><path d="M21 3 3 10.5l7.5 3L13.5 21z"/></svg>
   </button></div>
@@ -270,8 +273,9 @@ ${NIGHT_STYLE}
     map.easeTo({ zoom: z, duration: 300 });
   }
   function mark() { document.getElementById('loc').className = paused ? '' : 'on'; }
-  function place(p) {
+  function place(p, zoom) {
     var c = document.getElementById('ctl'); c.style.display = 'flex';
+    c.className = zoom ? '' : 'nozoom';
     c.style.right = (p.right > 120 ? p.right + 16 : 16) + 'px';
     c.style.top = Math.max(p.top, 16) + 'px';
   }
@@ -282,7 +286,7 @@ ${NIGHT_STYLE}
 
   function apply() {
     var s = state;
-    place(s.padding);
+    place(s.padding, s.zoomButtons);
     var src = map.getSource('route');
     if (src) src.setData(line(s.path));
 
