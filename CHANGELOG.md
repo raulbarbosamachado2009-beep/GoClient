@@ -5,13 +5,13 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-11-29 12:17 — IA offline do Lucas sai do APK (volta a ~25 MB) e é baixada depois de instalar, em Ajustes → Lucas → "Lucas sem internet"._
+_Última atualização: 2026-11-29 12:17 — IA offline do Lucas sai do APK (416 MB → 48,7 MB) e é baixada depois de instalar, em Ajustes → Lucas → "Lucas sem internet"._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
   **Lucas sem internet:** quando a internet cai, o app troca sozinho para a IA do aparelho
   (IA de comandos + Qwen 0,5B que conversa) e volta para a nuvem quando a internet volta.
-  Desde 29/11 o modelo (~390 MB) não vem no APK (~25 MB): é baixado em Ajustes → Lucas →
+  Desde 29/11 o modelo (~390 MB) não vem no APK (48,7 MB): é baixado em Ajustes → Lucas →
   "Lucas sem internet" (ou sozinho no Wi‑Fi). Sem ele, sem internet fica só a IA de comandos. Não há mais Música/Spotify; no lugar entrou a aba **WhatsApp** (WhatsApp Web dentro do
   app, número da equipe). O Lucas (a nuvenzinha do logo) avisa o próximo cliente da rota pelo WhatsApp. Roda no carro (paisagem) e no celular (em pé, com aba puxável estilo Apple Maps).
 - **Kyte → Vender** tem o fluxo de vendas inteiro do Kyte em telas próprias (Vender, cliente,
@@ -30,12 +30,14 @@ _Última atualização: 2026-11-29 12:17 — IA offline do Lucas sai do APK (vol
 
 ## Mudanças
 
-### 2026-11-29 12:17 — IA offline baixada depois de instalar (APK volta a ~25 MB)
+### 2026-11-29 12:17 — IA offline baixada depois de instalar (APK de 416 MB para 48,7 MB)
 
 Pedido do usuário: o APK estava com 416 MB por causa da IA offline. O modelo sai do APK e é
 baixado depois, dentro do app.
 
-- **APK:** o workflow não baixa mais o modelo e `plugins/with-offline-llm.js` não o coloca nos
+- **APK:** 48,7 MB (versão 65; antes 416 MB). Não volta aos ~25 MB de antes da IA offline
+  porque o motor do llama.cpp (`llama.rn`, ~24 MB de bibliotecas nativas) continua no APK
+  para rodar o modelo baixado. O workflow não baixa mais o modelo e `plugins/with-offline-llm.js` não o coloca nos
   assets (continua a regra do R8 do llama.rn e a remoção da variante Hexagon).
 - **Onde fica o modelo:** página de Releases do repositório, versão `lucas-offline-v1`
   (`lucas-offline.gguf` + `lucas-offline.json` com tamanho e SHA-256), publicada pelo workflow
