@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-11-29 15:10 — Aba Conta do cliente (Kyte) com linha do tempo das movimentações e card "Situação atual" com "Atualizar cliente" pelo WhatsApp._
+_Última atualização: 2026-11-29 17:30 — App destravado no celular (pedido de permissão em laço) e mapa do celular só com o botão de centralizar. Pendente: barra de abas não aparece no celular (APK do Automotive)._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -36,6 +36,25 @@ _Última atualização: 2026-11-29 15:10 — Aba Conta do cliente (Kyte) com lin
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-11-29 17:30 — App destravado no celular e mapa sem + e −
+
+Pedido do usuário: o APK do Automotive num celular Android ficava congelado no Mapa.
+
+- **Causa (reproduzida num emulador Pixel 6):** a escuta de ativação do Lucas pedia a
+  permissão do microfone toda vez que o app voltava ao primeiro plano. O pedido abre uma
+  janela do sistema por cima do app (mesmo com a permissão já dada), o app pausa, volta e pede
+  de novo: 82 janelas em 2 minutos, e os toques não chegavam ao app.
+- **Correção:** `havena/listener.ts` confere a permissão antes; só o Lucas aberto pela pessoa
+  pede. O GPS do Mapa (`map/use-live-map.ts`) também confere antes de pedir. No emulador: 0
+  pedidos.
+- **Mapa no celular:** sem os botões + e −; fica só o de centralizar (`zoomButtons` em
+  `map/map-html.ts`). A multimídia continua com os três.
+- **Teste no emulador:** `android-apk.yml` com `smoke` abre o app num Pixel 6, vai ao Mapa,
+  toca nas abas e publica prints e logcat no ramo `smoke/<número>`
+  (`apps/automotive/scripts/smoke-phone.sh`).
+- **Pendente:** no emulador a barra de abas do celular não aparece (o Mapa abre sem o menu de
+  baixo). Ainda em investigação.
 
 ### 2026-11-29 15:10 — Aba Conta: linha do tempo e "Situação atual"
 
