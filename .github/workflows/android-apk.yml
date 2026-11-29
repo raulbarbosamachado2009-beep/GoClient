@@ -112,8 +112,19 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
+          profile: pixel_6
           disable-animations: true
           script: sh apps/automotive/scripts/smoke-phone.sh
+
+      # Prints e registros do emulador num ramo `smoke/<número>` (dá para ver sem baixar o zip).
+      - name: Publicar prints do teste num ramo
+        if: always() && inputs.smoke
+        run: |
+          mkdir -p /tmp/smoke && cp out/*.png out/*.txt out/*.xml /tmp/smoke/ 2>/dev/null || true
+          cd /tmp/smoke && git init -q && git checkout -q -b r
+          git -c user.name=ci -c user.email=ci@localhost add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "smoke ${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" r:refs/heads/smoke/${{ github.run_number }}
 
       - uses: actions/upload-artifact@v4
         if: always() && inputs.smoke
