@@ -1,0 +1,14 @@
+200%cpu  39%user  18%nice  68%sys   7%idle   4%iow   0%irq   4%sirq  61%host
+  TID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ THREAD          PROCESS
+ 3803 u0_a192      10 -10  34G 211M 117M R 35.7   8.5   0:22.23 RenderThread    com.goclient.automotive
+ 3763 u0_a192      29   9  34G 211M 117M S  3.5   8.5   0:00.14 Jit thread pool com.goclient.automotive
+ 3736 u0_a192      10 -10  34G 211M 117M S  3.5   8.5   0:01.68 ient.automotive com.goclient.automotive
+ 5514 u0_a192      20   0  34G 211M 117M S  0.0   8.5   0:00.00 binder:3736_C   com.goclient.automotive
+ 5023 u0_a192      20   0  34G 211M 117M S  0.0   8.5   0:00.00 binder:3736_B   com.goclient.automotive
+ 5019 u0_a192      20   0  34G 211M 117M S  0.0   8.5   0:00.00 binder:3736_A   com.goclient.automotive
+ 5016 u0_a192      20   0  34G 211M 117M S  0.0   8.5   0:00.01 binder:3736_9   com.goclient.automotive
+ 4987 u0_a192      20   0  34G 211M 117M S  0.0   8.5   0:00.00 binder:3736_8   com.goclient.automotive
+ 4879 u0_a192      20   0  34G 211M 117M S  0.0   8.5   0:00.00 pool-5-thread-1 com.goclient.automotive
+ 4876 u0_a192      30  10  34G 211M 117M S  0.0   8.5   0:00.00 FrescoDecodeExe com.goclient.automotive
+ 4870 u0_a192      30  10  34G 211M 117M S  0.0   8.5   0:00.00 FrescoIoBoundEx com.goclient.automotive
+ 4868 u0_a192      30  10  34G 211M 117M S  0.0   8.5   0:00.00 FrescoLightWeig com.goclient.automotive
