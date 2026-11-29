@@ -71,6 +71,7 @@ export function LiveMap({
       stop: p.kind === 'stop',
     })),
     follow,
+    zoomButtons: !phone,
     padding: {
       top: pad.top * scale,
       right: pad.right * scale,
