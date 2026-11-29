@@ -291,6 +291,10 @@ const styles = StyleSheet.create({
     right: SIDE,
     bottom: BOTTOM,
     height: BAR_H,
+    // Android: a barra era desenhada mas ficava por baixo do mapa (o menu sumia no celular,
+    // 29/11/2026). Elevação e zIndex a põem por cima de tudo da tela.
+    zIndex: 50,
+    elevation: 50,
   },
   bar: {
     flex: 1,
