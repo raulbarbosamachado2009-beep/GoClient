@@ -39,6 +39,7 @@ import {
 } from './data';
 import { type AttachKind, attachMessage, useOpenRequest, useOutbox } from './outbox';
 import { PhoneWhatsApp } from './phone';
+import { RecordingStrip, useVoiceRecorder, type VoiceClip, voiceMessage } from './voice';
 import { Wallpaper } from './wallpaper';
 
 /**
@@ -465,6 +466,7 @@ function WhatsAppCar() {
           }}
           onSend={send}
           onAttach={(kind) => chat && push(chat.id, [attachMessage(kind)])}
+          onVoice={(clip) => chat && push(chat.id, [voiceMessage(clip)])}
           onUnblock={() =>
             setBlocked((cur) => {
               const next = new Set(cur);
@@ -1198,6 +1200,7 @@ function Conversation({
   onDeleteSelected,
   onSend,
   onAttach,
+  onVoice,
   onUnblock,
 }: {
   P: Palette;
@@ -1216,6 +1219,7 @@ function Conversation({
   onDeleteSelected: () => void;
   onSend: (text: string) => void;
   onAttach: (kind: AttachKind) => void;
+  onVoice: (clip: VoiceClip) => void;
   onUnblock: () => void;
 }) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -1403,6 +1407,7 @@ function Conversation({
             setDraft('');
           }}
           onAttach={() => setAttach(true)}
+          onVoice={onVoice}
         />
       )}
       {attach && (
@@ -1442,10 +1447,11 @@ function Bubble({
   const bg = msg.out ? P.out : P.in;
   const TW = Math.round(8 * S.k);
   const TH = Math.round(13 * S.k);
+  // Só vira botão no modo de seleção: um botão desativado em volta travaria o play do áudio.
+  const Row = onPress ? Pressable : View;
   return (
-    <Pressable
+    <Row
       onPress={onPress}
-      disabled={!onPress}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
@@ -1545,7 +1551,7 @@ function Bubble({
           </View>
         </View>
       </View>
-    </Pressable>
+    </Row>
   );
 }
 
@@ -1556,6 +1562,7 @@ function Composer({
   onChange,
   onSend,
   onAttach,
+  onVoice,
 }: {
   P: Palette;
   S: Sizes;
@@ -1563,9 +1570,13 @@ function Composer({
   onChange: (v: string) => void;
   onSend: () => void;
   onAttach: () => void;
+  onVoice: (clip: VoiceClip) => void;
 }) {
   const h = Math.round(52 * S.k);
   const has = value.trim().length > 0;
+  // Mensagem de voz: o microfone grava; lixeira descarta, enviar manda a bolha de áudio.
+  const voice = useVoiceRecorder();
+  const px = (pt: number) => Math.round(pt * S.k);
   return (
     <View
       style={{
@@ -1588,19 +1599,57 @@ function Composer({
           shadowOffset: { width: 0, height: 1 },
         }}
       >
-        <IconButton P={P} S={S} name="add" label="Anexar" onPress={onAttach} />
-        <TextInput
-          value={value}
-          onChangeText={onChange}
-          onSubmitEditing={onSend}
-          placeholder="Digite uma mensagem"
-          placeholderTextColor={P.sub}
-          style={[styles.input, { color: P.ink, fontSize: S.sub }]}
-        />
-        {has ? (
-          <IconButton P={P} S={S} name="send" label="Enviar" filled onPress={onSend} />
+        {voice.recording ? (
+          <>
+            <IconButton
+              P={P}
+              S={S}
+              name="trash-outline"
+              label="Descartar áudio"
+              onPress={voice.cancel}
+            />
+            <RecordingStrip
+              elapsed={voice.elapsed}
+              live={voice.live}
+              px={px}
+              ink={P.ink}
+              sub={P.sub}
+              red={P.red}
+            />
+            <IconButton
+              P={P}
+              S={S}
+              name="send"
+              label="Enviar áudio"
+              filled
+              onPress={() => {
+                void voice.finish().then((clip) => clip && onVoice(clip));
+              }}
+            />
+          </>
         ) : (
-          <IconButton P={P} S={S} name="mic-outline" label="Gravar áudio" />
+          <>
+            <IconButton P={P} S={S} name="add" label="Anexar" onPress={onAttach} />
+            <TextInput
+              value={value}
+              onChangeText={onChange}
+              onSubmitEditing={onSend}
+              placeholder="Digite uma mensagem"
+              placeholderTextColor={P.sub}
+              style={[styles.input, { color: P.ink, fontSize: S.sub }]}
+            />
+            {has ? (
+              <IconButton P={P} S={S} name="send" label="Enviar" filled onPress={onSend} />
+            ) : (
+              <IconButton
+                P={P}
+                S={S}
+                name="mic-outline"
+                label="Gravar áudio"
+                onPress={() => void voice.start()}
+              />
+            )}
+          </>
         )}
       </View>
     </View>

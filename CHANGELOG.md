@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-11-28 21:00 — WhatsApp: gravar e mandar áudio funciona no app (celular e multimídia)._
+_Última atualização: 2026-11-28 21:24 — WhatsApp do Preview grava e toca mensagens de voz; no app, o áudio do WhatsApp Web funciona (PR #28)._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -28,6 +28,21 @@ _Última atualização: 2026-11-28 21:00 — WhatsApp: gravar e mandar áudio fu
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-11-28 21:24 — Mensagem de voz no WhatsApp do Preview
+
+Pedido do usuário: o botão de áudio do WhatsApp não funcionava no Preview.
+
+- O WhatsApp simulado (multimídia e celular) agora grava de verdade pelo microfone do
+  navegador. Tocar no microfone abre a gravação: lixeira para descartar, bolinha vermelha
+  piscando com o tempo, ondas ao vivo e o botão verde para enviar.
+- A mensagem chega como bolha de áudio com play/pausa: as ondas são do volume real da
+  gravação e se pintam de verde conforme toca, e o tempo corre. Os áudios de exemplo também
+  tocam (em silêncio).
+- Se o navegador ou a página não deixarem usar o microfone, a gravação é simulada, com o
+  mesmo visual. O áudio não sai do navegador.
+- Código: `apps/automotive/src/whatsapp/sim/voice.tsx` (gravador, faixa de gravação e bolha),
+  usado em `simulated.tsx` (multimídia), `phone-chat.tsx` e `phone.tsx` (celular).
 
 ### 2026-11-28 21:00 — Áudio no WhatsApp (mensagem de voz) no celular e na multimídia
 

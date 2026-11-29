@@ -9,6 +9,7 @@ import { AttachBody, AttachMenu, showsText } from './attach';
 import type { SimChat, SimContact, SimMessage } from './data';
 import type { AttachKind } from './outbox';
 import { Avatar, Icon, type IconName, type Palette, Text, u } from './phone-kit';
+import { RecordingStrip, useVoiceRecorder, type VoiceClip } from './voice';
 import { Wallpaper } from './wallpaper';
 
 /**
@@ -120,6 +121,7 @@ export function ChatScreen({
   onCall,
   onSend,
   onAttach,
+  onVoice,
 }: {
   P: Palette;
   contact: SimContact;
@@ -135,6 +137,8 @@ export function ChatScreen({
   onSend: (text: string) => void;
   /** Opção do mini menu do "+" (manda um anexo de exemplo). */
   onAttach: (kind: AttachKind) => void;
+  /** Mensagem de voz gravada no microfone. */
+  onVoice: (clip: VoiceClip) => void;
 }) {
   const C = chatColors(P);
   const [attach, setAttach] = useState(false);
@@ -262,6 +266,7 @@ export function ChatScreen({
         onChange={setText}
         onSend={send}
         onAttach={() => !blocked && setAttach(true)}
+        onVoice={onVoice}
       />
       {attach && (
         <AttachMenu
@@ -288,6 +293,7 @@ function Composer({
   onChange,
   onSend,
   onAttach,
+  onVoice,
 }: {
   P: Palette;
   text: string;
@@ -297,8 +303,11 @@ function Composer({
   onChange: (t: string) => void;
   onSend: () => void;
   onAttach: () => void;
+  onVoice: (clip: VoiceClip) => void;
 }) {
   const C = chatColors(P);
+  // Mensagem de voz: tocar no microfone grava; lixeira descarta, a seta manda a bolha de áudio.
+  const voice = useVoiceRecorder();
   // 0 = parado (câmera + microfone); 1 = digitando (sem câmera, botão de enviar).
   const v = useRef(new Animated.Value(typing ? 1 : 0)).current;
   useEffect(() => {
@@ -310,6 +319,40 @@ function Composer({
     }).start();
   }, [typing, v]);
   const cam = u(40);
+  if (voice.recording)
+    return (
+      <View style={[styles.composer, { paddingBottom: bottom, backgroundColor: C.bar }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Descartar áudio"
+          onPress={voice.cancel}
+          style={styles.side}
+        >
+          <Icon name="trash-outline" pt={26} color={P.ink} />
+        </Pressable>
+        <View style={[styles.field, { backgroundColor: C.field }]}>
+          <RecordingStrip
+            elapsed={voice.elapsed}
+            live={voice.live}
+            px={u}
+            ink={P.ink}
+            sub={P.sub}
+            red={P.red}
+          />
+        </View>
+        <Touchable
+          accessibilityRole="button"
+          accessibilityLabel="Enviar áudio"
+          onPress={() => {
+            void voice.finish().then((clip) => clip && onVoice(clip));
+          }}
+          scaleTo={0.88}
+          style={[styles.send, styles.center, { backgroundColor: P.green }]}
+        >
+          <Icon name="send" pt={17} color="#FFFFFF" />
+        </Touchable>
+      </View>
+    );
   return (
     <View style={[styles.composer, { paddingBottom: bottom, backgroundColor: C.bar }]}>
       <Pressable
@@ -351,7 +394,7 @@ function Composer({
       <Touchable
         accessibilityRole="button"
         accessibilityLabel={typing ? 'Enviar' : 'Mensagem de voz'}
-        onPress={typing ? onSend : undefined}
+        onPress={typing ? onSend : blocked ? undefined : () => void voice.start()}
         scaleTo={0.88}
         style={[styles.send, { backgroundColor: P.green }]}
       >
