@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-11-29 17:30 — App destravado no celular (pedido de permissão em laço) e mapa do celular só com o botão de centralizar. Pendente: barra de abas não aparece no celular (APK do Automotive)._
+_Última atualização: 2026-11-29 17:30 — App destravado no celular (pedido de permissão em laço) e mapa do celular só com o botão de centralizar. Barra de abas do celular posta por cima do mapa (falta conferir no aparelho)._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -53,8 +53,9 @@ Pedido do usuário: o APK do Automotive num celular Android ficava congelado no 
 - **Teste no emulador:** `android-apk.yml` com `smoke` abre o app num Pixel 6, vai ao Mapa,
   toca nas abas e publica prints e logcat no ramo `smoke/<número>`
   (`apps/automotive/scripts/smoke-phone.sh`).
-- **Pendente:** no emulador a barra de abas do celular não aparece (o Mapa abre sem o menu de
-  baixo). Ainda em investigação.
+- **Barra de abas no celular (17:45):** ela era montada e medida (640×112), mas ficava por
+  baixo do mapa. Agora tem `zIndex` e `elevation` para ficar por cima (`shell/tab-bar.tsx`).
+  Falta conferir no aparelho.
 
 ### 2026-11-29 15:10 — Aba Conta: linha do tempo e "Situação atual"
 
