@@ -18,6 +18,7 @@ import {
 } from '../map/navigation';
 import { PannableMap } from '../map/pannable-map';
 import { ExploreSheet, RouteSheet, type TripInfo } from '../map/phone-sheet';
+import { RouteLoading } from '../map/route-loading';
 import { RouteQueue } from '../map/route-queue';
 import {
   formatArrival,
@@ -58,6 +59,10 @@ import { requestOpenChat } from '../whatsapp/sim/outbox';
  * material translúcido. `?rota=cliente&id=c1` mostra a rota até um cliente;
  * `?rota=dia` mostra a rota do dia.
  */
+/** Pop-up "Calculando a melhor rota": tempo mínimo na tela e limite se a rota demorar. */
+const START_MIN_MS = 1600;
+const START_MAX_MS = 12000;
+
 export default function MapScreen() {
   const phone = usePhone();
   const { rota, id } = useKeptParams<{ rota?: string; id?: string }>();
@@ -171,6 +176,21 @@ export default function MapScreen() {
     setArrivedAt(null);
     setNavigating(true);
   };
+  // "Ir" em "Começar rota?": o pop-up "Calculando a melhor rota" fica até a rota real estar
+  // pronta (no Preview, um tempo curto) e então a navegação começa.
+  const routeReady = !live || !!route || !!routeError || !position;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: depende só do início e da rota pronta
+  useEffect(() => {
+    if (stops.starting === null) return;
+    const elapsed = Date.now() - stops.starting;
+    const wait = Math.max(0, (routeReady ? START_MIN_MS : START_MAX_MS) - elapsed);
+    const t = setTimeout(() => {
+      stops.doneStarting();
+      setArrivedAt(null);
+      setNavigating(true);
+    }, wait);
+    return () => clearTimeout(t);
+  }, [stops.starting, routeReady]);
   const shownRoute = navigating ? (nav.route ?? route) : route;
   const liveStatus = !position
     ? 'Aguardando o GPS…'
@@ -336,6 +356,7 @@ export default function MapScreen() {
             ) : null}
           </Presence>
         </BlurTargetProvider>
+        <RouteLoading show={stops.starting !== null} />
       </View>
     );
   }
@@ -445,6 +466,7 @@ export default function MapScreen() {
           </Swap>
         </MorphColumn>
       </View>
+      <RouteLoading show={stops.starting !== null} />
     </View>
   );
 }
@@ -1286,6 +1308,8 @@ function WelcomeCard({
 }) {
   const stops = useStops();
   const [view, setView] = useState<'home' | 'pick' | 'routes'>('home');
+  // Arrastando uma parada em "Começar rota?": a lista não rola.
+  const [dragging, setDragging] = useState(false);
   const count = stops.saved.length;
   // biome-ignore lint/correctness/useExhaustiveDependencies: avisa só na troca de tela
   useEffect(() => onCompact(view === 'home'), [view]);
@@ -1309,9 +1333,11 @@ function WelcomeCard({
                 onPress={() => setView('home')}
               />
             </View>
-            <ScrollView showsVerticalScrollIndicator={false}>
-              <SavedRoutes outerRadius={WELCOME_R} outerPadding={spacing[6]} />
-            </ScrollView>
+            <SheetLock.Provider value={setDragging}>
+              <ScrollView scrollEnabled={!dragging} showsVerticalScrollIndicator={false}>
+                <SavedRoutes outerRadius={WELCOME_R} outerPadding={spacing[6]} />
+              </ScrollView>
+            </SheetLock.Provider>
           </>
         ) : (
           // Só o título e as opções: o cartão fica baixo e o WhatsApp ocupa o resto em cima.

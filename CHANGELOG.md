@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-11-29 12:17 — IA offline do Lucas sai do APK (416 MB → 48,7 MB) e é baixada depois de instalar, em Ajustes → Lucas → "Lucas sem internet"._
+_Última atualização: 2026-11-29 13:20 — "Começar rota?": escolher uma rota montada mostra a fila de destinos (reordenável) e "Ir" abre o pop-up "Calculando a melhor rota" antes de começar a navegação. A busca do Mapa não tem mais o atalho Produtos._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -29,6 +29,28 @@ _Última atualização: 2026-11-29 12:17 — IA offline do Lucas sai do APK (416
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-11-29 13:20 — "Começar rota?" nas rotas montadas e busca sem Produtos
+
+Pedido do usuário: ao escolher uma rota montada, ver a lista de destinos podendo mudar a fila,
+com um título "Começar rota?"; ao tocar em "Ir", um pop-up de carregamento azul "Calculando a
+melhor rota"; e tirar a opção Produtos da barra de busca.
+
+- **Rotas montadas** (busca da multimídia, cartão "Para onde vamos?" → Rotas montadas e aba
+  Rotas do celular): tocar numa rota abre **"Começar rota?"** com o nome da rota, o número de
+  paradas, o botão azul **Ir** (sempre à vista, ao lado do título) e a fila de destinos
+  numerada. A fila muda de ordem pela alça (≡), sem ganhar nem perder paradas (Regra 3, ação
+  `reorder` de `can()`). "‹ Rotas montadas" volta para a lista. O atalho "Começar: última rota"
+  da busca também abre essa tela.
+- **Ir:** aparece o pop-up **"Calculando a melhor rota"** com o indicador de carregamento azul
+  (cartão sólido no centro, tela escurecida e sem toque atrás). No app ele fica até a rota real
+  estar pronta (mínimo 1,6 s, máximo 12 s); no Preview, 1,6 s. Depois a navegação começa
+  sozinha. Se a fila não foi mexida, o Mapa usa a melhor ordem calculada; se foi, segue a ordem
+  escolhida.
+- **Busca do Mapa:** saiu o atalho **Produtos** (multimídia e celular); ficam Clientes e Rotas.
+- Código: `map/saved-routes.tsx` (`StartRoute`), `map/route-loading.tsx` (pop-up),
+  `map/stops.tsx` (`startSaved(id, { order, go })`, `starting`), `screens/mapa.tsx` (pop-up e
+  início da navegação), `map/car-search.tsx` e `map/phone-sheet.tsx` (atalhos).
 
 ### 2026-11-29 12:17 — IA offline baixada depois de instalar (APK de 416 MB para 48,7 MB)
 

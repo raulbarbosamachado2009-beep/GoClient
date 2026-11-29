@@ -16,6 +16,7 @@ import { appleEase, Swap } from '../ui/motion';
 import { Blur, Icon, type IconName, Text, Touchable } from '../ui/primitives';
 import { useMapNav } from './map-nav';
 import { OptionGroup, OptionRow, SavedRoutes, useTint } from './saved-routes';
+import { SheetLock } from './sheet-context';
 import { useStops } from './stops';
 
 /** Fechada: pílula de busca. Aberta: cartão grande com as opções da aba do celular. */
@@ -47,6 +48,12 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
   // Conteúdo do cartão: início (atalhos e recentes) ou a lista de rotas montadas.
   const [view, setView] = useState<'home' | 'routes'>('home');
   const [query, setQuery] = useState('');
+  // Rota já escolhida ao abrir "Rotas" (atalho "Começar" da última rota montada).
+  const [pick, setPick] = useState<string | undefined>();
+  // Arrastando uma parada em "Começar rota?": a lista não rola.
+  const [dragging, setDragging] = useState(false);
+  // "Começar rota?" aberto: o "Voltar" da busca some (a tela tem o próprio).
+  const [picked, setPicked] = useState(false);
 
   const animate = (to: 0 | 1, done?: () => void) =>
     Animated.timing(p, {
@@ -68,6 +75,7 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
     animate(0, () => {
       setOpen(false);
       setView('home');
+      setPick(undefined);
       setQuery('');
     });
   };
@@ -172,121 +180,126 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
                 { opacity: bodyOpacity, transform: [{ translateY: bodyShift }] },
               ]}
             >
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={{ gap: spacing[5], paddingBottom: PAD }}
-              >
-                {/* Trocar de conteúdo (início, rotas, resultados) tem a transição da aba do celular. */}
-                <Swap
-                  id={q ? 'results' : view}
-                  dir={!q && view === 'home' ? -1 : 1}
-                  style={{ gap: spacing[5] }}
+              <SheetLock.Provider value={setDragging}>
+                <ScrollView
+                  scrollEnabled={!dragging}
+                  showsVerticalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                  contentContainerStyle={{ gap: spacing[5], paddingBottom: PAD }}
                 >
-                  {q ? (
-                    results.length === 0 ? (
-                      <Text variant="body" tone="secondary">
-                        Nenhum cliente encontrado para "{query.trim()}".
-                      </Text>
-                    ) : (
-                      <OptionGroup outerRadius={OPEN.r} outerPadding={PAD}>
-                        {results.map((x, i) => (
-                          <OptionRow
-                            key={x.id}
-                            first={i === 0}
-                            big
-                            icon="storefront"
-                            title={x.tradeName}
-                            sub={x.address}
-                            onPress={() => go(x.id)}
-                          />
-                        ))}
-                      </OptionGroup>
-                    )
-                  ) : view === 'routes' ? (
-                    <>
-                      <Touchable
-                        accessibilityRole="button"
-                        onPress={() => setView('home')}
-                        style={styles.back}
-                      >
-                        <Icon name="chevron-back" size={32} color={c.accent} />
-                        <Text variant="headline" tone="accent" style={{ fontSize: 28 }}>
-                          Voltar
+                  {/* Trocar de conteúdo (início, rotas, resultados) tem a transição da aba do celular. */}
+                  <Swap
+                    id={q ? 'results' : view}
+                    dir={!q && view === 'home' ? -1 : 1}
+                    style={{ gap: spacing[5] }}
+                  >
+                    {q ? (
+                      results.length === 0 ? (
+                        <Text variant="body" tone="secondary">
+                          Nenhum cliente encontrado para "{query.trim()}".
                         </Text>
-                      </Touchable>
-                      <SavedRoutes outerRadius={OPEN.r} outerPadding={PAD} />
-                    </>
-                  ) : (
-                    <>
-                      <Text variant="title2" style={styles.section}>
-                        Atalhos
-                      </Text>
-                      <View style={styles.shortcuts}>
-                        <Shortcut
-                          icon="people"
-                          label="Clientes"
-                          tint={t}
-                          onPress={() => {
-                            hide();
-                            router.replace({ pathname: '/kyte', params: { secao: 'clientes' } });
-                          }}
-                        />
-                        <Shortcut
-                          icon="pricetag"
-                          label="Produtos"
-                          tint={t}
-                          onPress={() => {
-                            hide();
-                            router.replace({ pathname: '/kyte', params: { secao: 'produtos' } });
-                          }}
-                        />
-                        <Shortcut
-                          icon="trail-sign"
-                          label="Rotas"
-                          tint={t}
-                          onPress={() => setView('routes')}
-                        />
-                      </View>
-
-                      <Text variant="title2" style={styles.section}>
-                        Recentes
-                      </Text>
-                      <OptionGroup outerRadius={OPEN.r} outerPadding={PAD}>
-                        {recent.map((x, i) => (
-                          <OptionRow
-                            key={x.id}
-                            first={i === 0}
-                            big
-                            icon="location"
-                            title={x.tradeName}
-                            sub={x.address}
-                            onPress={() => go(x.id)}
-                          />
-                        ))}
-                      </OptionGroup>
-
-                      {stops.saved.length > 0 && (
+                      ) : (
                         <OptionGroup outerRadius={OPEN.r} outerPadding={PAD}>
-                          <OptionRow
-                            first
-                            big
-                            strong
-                            icon="play"
-                            title={`Começar: ${stops.saved[0]?.name ?? ''}`}
-                            sub="Última rota montada no celular"
+                          {results.map((x, i) => (
+                            <OptionRow
+                              key={x.id}
+                              first={i === 0}
+                              big
+                              icon="storefront"
+                              title={x.tradeName}
+                              sub={x.address}
+                              onPress={() => go(x.id)}
+                            />
+                          ))}
+                        </OptionGroup>
+                      )
+                    ) : view === 'routes' ? (
+                      <>
+                        {!picked && (
+                          <Touchable
+                            accessibilityRole="button"
                             onPress={() => {
-                              const id = stops.saved[0]?.id;
+                              setView('home');
+                              setPick(undefined);
+                            }}
+                            style={styles.back}
+                          >
+                            <Icon name="chevron-back" size={32} color={c.accent} />
+                            <Text variant="headline" tone="accent" style={{ fontSize: 28 }}>
+                              Voltar
+                            </Text>
+                          </Touchable>
+                        )}
+                        <SavedRoutes
+                          initialPick={pick}
+                          onStart={hide}
+                          onPickChange={setPicked}
+                          outerRadius={OPEN.r}
+                          outerPadding={PAD}
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <Text variant="title2" style={styles.section}>
+                          Atalhos
+                        </Text>
+                        <View style={styles.shortcuts}>
+                          <Shortcut
+                            icon="people"
+                            label="Clientes"
+                            tint={t}
+                            onPress={() => {
                               hide();
-                              if (id) stops.startSaved(id);
+                              router.replace({ pathname: '/kyte', params: { secao: 'clientes' } });
                             }}
                           />
+                          <Shortcut
+                            icon="trail-sign"
+                            label="Rotas"
+                            tint={t}
+                            onPress={() => setView('routes')}
+                          />
+                        </View>
+
+                        <Text variant="title2" style={styles.section}>
+                          Recentes
+                        </Text>
+                        <OptionGroup outerRadius={OPEN.r} outerPadding={PAD}>
+                          {recent.map((x, i) => (
+                            <OptionRow
+                              key={x.id}
+                              first={i === 0}
+                              big
+                              icon="location"
+                              title={x.tradeName}
+                              sub={x.address}
+                              onPress={() => go(x.id)}
+                            />
+                          ))}
                         </OptionGroup>
-                      )}
-                    </>
-                  )}
-                </Swap>
-              </ScrollView>
+
+                        {stops.saved.length > 0 && (
+                          <OptionGroup outerRadius={OPEN.r} outerPadding={PAD}>
+                            <OptionRow
+                              first
+                              big
+                              strong
+                              icon="play"
+                              title={`Começar: ${stops.saved[0]?.name ?? ''}`}
+                              sub="Última rota montada no celular"
+                              // Abre "Começar rota?" com a fila dessa rota (pedido de 29/11/2026).
+                              onPress={() => {
+                                setPick(stops.saved[0]?.id);
+                                setView('routes');
+                              }}
+                            />
+                          </OptionGroup>
+                        )}
+                      </>
+                    )}
+                  </Swap>
+                </ScrollView>
+              </SheetLock.Provider>
             </Animated.View>
           )}
         </Animated.View>

@@ -745,13 +745,6 @@ export function ExploreSheet() {
                 onPress={openClients}
               />
               <Shortcut
-                label="Produtos"
-                sub="no Kyte"
-                color="#0A84FF"
-                icon={<Icon name="pricetag" size={52} color="#FFFFFF" />}
-                onPress={() => router.replace({ pathname: '/kyte', params: { secao: 'produtos' } })}
-              />
-              <Shortcut
                 label="Rotas"
                 sub="Montar ou começar"
                 subTone="accent"

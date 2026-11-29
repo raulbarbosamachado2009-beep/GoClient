@@ -41,8 +41,16 @@ interface StopsState {
    * (rota ainda não criada nela).
    */
   saved: SavedRoute[];
-  /** Começa uma rota montada: ela vira a rota do dia e o Mapa abre nela. */
-  startSaved: (id: string) => void;
+  /**
+   * Começa uma rota montada: ela vira a rota do dia e o Mapa abre nela. `order` = a fila
+   * reordenada em "Começar rota?" (sem ela, o Mapa usa a melhor ordem calculada). `go` = abre
+   * o pop-up "Calculando a melhor rota" e começa a navegação quando a rota fica pronta.
+   */
+  startSaved: (id: string, opts?: { order?: string[]; go?: boolean }) => void;
+  /** Hora (ms) em que "Ir" foi tocado em "Começar rota?"; `null` fora do carregamento. */
+  starting: number | null;
+  /** Fecha o pop-up de carregamento (o Mapa chama quando a rota fica pronta). */
+  doneStarting: () => void;
 }
 
 export interface SavedRoute {
@@ -82,6 +90,17 @@ export function routeName(): string {
   return `Rota de ${d.toLocaleDateString('pt-BR', { weekday: 'long' })}, ${hh}:${mm}`;
 }
 
+/** Ids das paradas de uma rota montada, na ordem em que foi montada. */
+export function savedRouteIds(r: SavedRoute): string[] {
+  return [...r.ids, ...r.stops.map(idOf)];
+}
+
+/** `true` se `next` tem as mesmas paradas de `ids` em outra ordem. */
+function isReordered(ids: string[], next: string[]): boolean {
+  if (next.length !== ids.length || next.some((x) => !ids.includes(x))) return false;
+  return next.some((x, i) => x !== ids[i]);
+}
+
 const Ctx = createContext<StopsState | null>(null);
 
 const idOf = (s: ExternalStop) =>
@@ -118,6 +137,7 @@ export function StopsProvider({ children }: { children: ReactNode }) {
   // Base da rota do dia (no Preview, a rota de exemplo) e as rotas montadas no celular.
   const [base, setBase] = useState<string[]>(() => (Platform.OS === 'web' ? TODAY_ROUTE : []));
   const [saved, setSaved] = useState<SavedRoute[]>(() => (Platform.OS === 'web' ? DEMO_SAVED : []));
+  const [starting, setStarting] = useState<number | null>(null);
 
   const upsert = useCallback((s: ExternalStop) => {
     const c = toClient(s);
@@ -163,17 +183,22 @@ export function StopsProvider({ children }: { children: ReactNode }) {
       reorder: (ids) => setOrder(ids),
       manual: order !== null,
       saved,
-      startSaved: (id) => {
+      startSaved: (id, opts) => {
         const r = saved.find((x) => x.id === id);
         if (!r) return;
         setBase(r.ids);
         setExtra(r.stops.map(toClient));
         setRemoved([]);
-        setOrder(null);
+        // Regra 3: a fila só muda de ordem (mesmas paradas); a ordem vale só se reordenada.
+        const ids = savedRouteIds(r);
+        setOrder(opts?.order && isReordered(ids, opts.order) ? opts.order : null);
+        setStarting(opts?.go ? Date.now() : null);
         mapNav({ rota: 'dia' });
       },
+      starting,
+      doneStarting: () => setStarting(null),
     };
-  }, [extra, removed, order, upsert, base, saved, mapNav]);
+  }, [extra, removed, order, upsert, base, saved, mapNav, starting]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
