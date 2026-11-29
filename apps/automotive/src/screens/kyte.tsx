@@ -38,7 +38,15 @@ import { Touchable } from '../ui/primitives';
  */
 export default function KyteScreen() {
   const phone = usePhone();
-  const { secao } = useKeptParams<{ secao?: string }>();
+  // `cliente` e `venda`: vindos do Histórico do cartão de destino no Mapa ("Ver mais").
+  // `t` muda a cada pedido, para o mesmo pedido funcionar de novo.
+  const { secao, cliente, venda, t } = useKeptParams<{
+    secao?: string;
+    cliente?: string;
+    venda?: string;
+    t?: string;
+  }>();
+  const [historyQuery, setHistoryQuery] = useState('');
   const { kyteOpen, setKyteOpen, setOverlay } = usePrototype();
   const [section, setSection] = useState<Section>('inicio');
   const [stack, setStack] = useState<Detail[]>([]);
@@ -51,15 +59,17 @@ export default function KyteScreen() {
   const [sellMsg, setSellMsg] = useState<string | null>(null);
   const filled = useRef(false);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `t` repete o mesmo pedido
   useEffect(() => {
     if (!secao) return;
     setKyteOpen(true);
     if (secao === 'diagnostico') setStack([{ type: 'diagnostico' }]);
     else if (SECTIONS.some((x) => x.key === secao)) {
       setSection(secao as Section);
-      setStack([]);
+      setStack(secao === 'historico' && venda ? [{ type: 'sale', id: venda }] : []);
+      setHistoryQuery(secao === 'historico' ? (cliente ?? '') : '');
     }
-  }, [secao, setKyteOpen]);
+  }, [secao, cliente, venda, t, setKyteOpen]);
 
   const havena = useCallback(
     () => setOverlay(<HavenaPanel onClose={() => setOverlay(null)} />),
@@ -74,6 +84,7 @@ export default function KyteScreen() {
         setSection(s);
         setStack([]);
         setMenuOpen(false);
+        setHistoryQuery('');
       },
       open: (d) => setStack((st) => [...st, d]),
       back: () => setStack((st) => st.slice(0, -1)),
@@ -178,7 +189,8 @@ export default function KyteScreen() {
     );
   else if (section === 'produtos') body = <ProductsScreen />;
   else if (section === 'clientes') body = <ClientsScreen />;
-  else if (section === 'historico') body = <HistoryScreen />;
+  else if (section === 'historico')
+    body = <HistoryScreen key={historyQuery} initialQuery={historyQuery} />;
   else body = <HomeScreen />;
 
   return (

@@ -6,7 +6,9 @@ import { capturePage } from './page-capture';
 /**
  * Fundo da multimídia atrás das páginas com moldura (pedido do usuário em 28/11/2026): uma foto
  * pequena da própria página, ampliada até cobrir a tela toda e bem desfocada, como um
- * "ambiente" da página. A foto é refeita ao trocar de página e a cada poucos segundos.
+ * "ambiente" da página. A foto é refeita logo ao trocar de página (e a última foto de cada
+ * página aparece na hora) e a cada poucos segundos. No tema escuro o fundo fica sempre escuro,
+ * mesmo atrás de páginas claras (pedido de 29/11/2026).
  * Sem foto (ou se a captura falhar), fica a cor de fundo da página.
  */
 type Node = ComponentRef<typeof View>;
@@ -14,6 +16,13 @@ type Node = ComponentRef<typeof View>;
 const W = 192;
 const H = 112;
 const EVERY = 3000;
+/** Fotos logo depois da troca de página: uma quase na hora e outra quando a transição acaba. */
+const AFTER_SWITCH = [90, 520];
+/** Troca de foto rápida (antes 600 ms): o fundo acompanha a página quase na hora. */
+const FADE_MS = 220;
+/** Tema escuro: o desfoque com as cores da página, mas escurecido (páginas claras como o
+ * Kyte não deixam o fundo branco atrás da moldura com a barra lateral escura). */
+const DARK_VEIL = 0.74;
 
 export function PageBackdrop({ target, page }: { target: () => Node | null; page: string }) {
   const c = useColors();
@@ -21,26 +30,36 @@ export function PageBackdrop({ target, page }: { target: () => Node | null; page
   const fade = useRef(new Animated.Value(1)).current;
   const busy = useRef(false);
   const lastShot = useRef<string | null>(null);
+  // Última foto de cada página (e tema): ao voltar para uma página, o fundo dela aparece na
+  // hora, sem esperar uma nova captura. São poucas fotos minúsculas (192×112).
+  const cache = useRef(new Map<string, string>());
   const latest = useRef(target);
   latest.current = target;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: page e tema disparam nova foto
   useEffect(() => {
     let alive = true;
+    const key = `${c.mode}:${page}`;
+    const show = (uri: string | null) => {
+      if (uri === lastShot.current) return;
+      lastShot.current = uri;
+      // A nova entra por cima da anterior (sem piscar). Sem foto, a de cima some e fica a cor
+      // de fundo da página, em vez do fundo da página anterior.
+      setShots((s) => ({ a: s.b, b: uri }));
+      fade.setValue(0);
+      Animated.timing(fade, { toValue: 1, duration: FADE_MS, useNativeDriver: true }).start();
+    };
+    show(cache.current.get(key) ?? null);
     const take = async () => {
       const node = latest.current();
       if (!node || busy.current || AppState.currentState !== 'active') return;
       busy.current = true;
       try {
         const uri = await capturePage(node, W, H);
-        // Página parada: a foto sai igual à anterior. Não troca nada (evita decodificar,
-        // desfocar e esmaecer de novo a cada 3 s sem mudança visível).
-        if (alive && uri && uri !== lastShot.current) {
-          lastShot.current = uri;
-          // A nova entra por cima da anterior, devagar (sem piscar).
-          setShots((s) => ({ a: s.b ?? s.a, b: uri }));
-          fade.setValue(0);
-          Animated.timing(fade, { toValue: 1, duration: 600, useNativeDriver: true }).start();
+        if (alive && uri) {
+          cache.current.set(key, uri);
+          // Página parada: a foto sai igual à anterior e nada é trocado.
+          show(uri);
         }
       } catch {
         // Captura indisponível: segue com a cor de fundo.
@@ -48,27 +67,39 @@ export function PageBackdrop({ target, page }: { target: () => Node | null; page
         busy.current = false;
       }
     };
-    // Espera a troca de página terminar antes da primeira foto.
-    const first = setTimeout(take, 450);
+    const soon = AFTER_SWITCH.map((ms) => setTimeout(take, ms));
     const timer = setInterval(take, EVERY);
     return () => {
       alive = false;
-      clearTimeout(first);
+      for (const t of soon) clearTimeout(t);
       clearInterval(timer);
     };
     // Recomeça a cada troca de página e de tema.
   }, [page, c.mode, fade]);
 
-  const veil = c.mode === 'dark' ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.15)';
+  const dark = c.mode === 'dark';
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: c.background }]} pointerEvents="none">
       {shots.a && <Image source={{ uri: shots.a }} blurRadius={24} style={styles.shot} />}
-      {shots.b && (
-        <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}>
-          <Image source={{ uri: shots.b }} blurRadius={24} style={styles.shot} />
-        </Animated.View>
-      )}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: veil }]} />
+      {/* Sem foto nova (página ainda sem captura): a de cima é a cor de fundo, cobrindo a
+          foto da página anterior. */}
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFill,
+          { opacity: fade },
+          !shots.b && { backgroundColor: c.background },
+        ]}
+      >
+        {shots.b && <Image source={{ uri: shots.b }} blurRadius={24} style={styles.shot} />}
+      </Animated.View>
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          dark
+            ? { backgroundColor: c.background, opacity: DARK_VEIL }
+            : { backgroundColor: 'rgba(255,255,255,0.15)' },
+        ]}
+      />
     </View>
   );
 }

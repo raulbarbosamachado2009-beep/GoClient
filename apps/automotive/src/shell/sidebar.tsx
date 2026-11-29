@@ -53,10 +53,10 @@ export function Sidebar() {
   const y = useSpring(Math.max(activeIndex, 0) * SLOT);
   const openHavena = () => setOverlay(<HavenaPanel onClose={() => setOverlay(null)} />);
 
-  // O painel acompanha a página aberta: claro no Kyte (fundo cinza-claro), escuro no resto.
-  // (Só depois de conectado: a tela de conexão do Kyte é escura.)
+  // Tema escuro: o painel fica escuro em todas as páginas, também no Kyte (pedido de
+  // 29/11/2026: o painel claro no Kyte destoava do fundo escuro).
   const onKyte = pathname.startsWith('/kyte') && kyteOpen;
-  const dark = c.mode === 'dark' && !onKyte;
+  const dark = c.mode === 'dark';
   const ink = dark ? '#F2F2F7' : '#1C1C1E';
   // Fundo do painel: a cor da página aberta, translúcida, sobre uma imagem desfocada do que
   // a página mostra (o mapa no Mapa). O painel parece vidro fosco na cor de cada página.

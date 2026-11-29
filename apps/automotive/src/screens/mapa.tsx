@@ -2,10 +2,11 @@ import { can } from '@goclient/core';
 import { useRouter } from 'expo-router';
 import { type ComponentRef, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { callPhone, openWhatsApp } from '../integrations/contact';
+import { openWhatsApp } from '../integrations/contact';
 import { MAPS_ENABLED } from '../integrations/env';
 import { usePhone, useSystemInsets } from '../layout/form-factor';
 import { CarSearch } from '../map/car-search';
+import { ClientHistory } from '../map/client-history';
 import { ClientPicker } from '../map/client-picker';
 import { LiveMap, type MapPin } from '../map/live-map';
 import { rememberMap, useMapNav } from '../map/map-nav';
@@ -758,8 +759,11 @@ function WhatsAppCard() {
   const m = WA_LAST ?? { id: 'app', name: 'WhatsApp', text: 'Conversas da equipe', time: '' };
   // Cartão alto (destino de um cliente só deixa a coluna livre): mostra as últimas conversas
   // em vez de deixar espaço vazio (pedido de 27/11/2026).
-  const ROW = 92;
-  const rows = h > WA_H + ROW ? Math.min(WA_RECENT.length, Math.floor((h - 120) / ROW)) : 0;
+  // Elementos grandes dentro do cartão (pedido de 29/11/2026): o cartão fica do mesmo
+  // tamanho, o texto e o logo crescem.
+  const ROW = 120;
+  const HEAD = 150;
+  const rows = h > WA_H + ROW ? Math.min(WA_RECENT.length, Math.floor((h - HEAD) / ROW)) : 0;
   // Tocar numa conversa abre o WhatsApp direto nela (no Preview; no app o WhatsApp Web abre
   // na lista, porque o cartão não lê as conversas de verdade).
   const open = (chatId?: string) => {
@@ -789,11 +793,11 @@ function WhatsAppCard() {
             scaleTo={0.98}
             style={styles.waRow}
           >
-            <WhatsAppLogo size={64} />
-            <Text variant="headline" style={{ fontSize: 30, lineHeight: 36, flex: 1 }}>
+            <WhatsAppLogo size={84} />
+            <Text variant="title" style={{ fontSize: 40, lineHeight: 48, flex: 1 }}>
               WhatsApp
             </Text>
-            <Icon name="chevron-forward" size={28} color={c.textTertiary} />
+            <Icon name="chevron-forward" size={38} color={c.textTertiary} />
           </Touchable>
           {WA_RECENT.slice(0, rows).map((r, i) => (
             <Touchable
@@ -808,19 +812,19 @@ function WhatsAppCard() {
               ]}
             >
               <View style={{ flex: 1, gap: 2 }}>
-                <Text variant="headline" numberOfLines={1} style={{ fontSize: 26, lineHeight: 32 }}>
+                <Text variant="headline" numberOfLines={1} style={{ fontSize: 34, lineHeight: 40 }}>
                   {r.name}
                 </Text>
                 <Text
                   variant="body"
                   tone="secondary"
                   numberOfLines={1}
-                  style={{ fontSize: 22, lineHeight: 28 }}
+                  style={{ fontSize: 28, lineHeight: 34 }}
                 >
                   {r.text}
                 </Text>
               </View>
-              <Text variant="callout" tone="secondary" style={styles.waTime}>
+              <Text variant="callout" tone="secondary" style={[styles.waTime, styles.waTimeBig]}>
                 {r.time}
               </Text>
             </Touchable>
@@ -839,22 +843,22 @@ function WhatsAppCard() {
     >
       {bg}
       <View style={styles.waRow}>
-        <WhatsAppLogo size={80} />
+        <WhatsAppLogo size={92} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Text variant="headline" numberOfLines={1} style={{ fontSize: 30, lineHeight: 36 }}>
+          <Text variant="headline" numberOfLines={1} style={{ fontSize: 36, lineHeight: 42 }}>
             {m.name}
           </Text>
           <Text
             variant="body"
             tone="secondary"
             numberOfLines={1}
-            style={{ fontSize: 24, lineHeight: 30 }}
+            style={{ fontSize: 28, lineHeight: 34 }}
           >
             {m.text}
           </Text>
         </View>
         {!!m.time && (
-          <Text variant="callout" tone="secondary" style={styles.waTime}>
+          <Text variant="callout" tone="secondary" style={[styles.waTime, styles.waTimeBig]}>
             {m.time}
           </Text>
         )}
@@ -1016,6 +1020,8 @@ function ClientCard({
 }) {
   const c = useColors();
   const [list, setList] = useState(false);
+  // Histórico do cliente (últimas vendas do Kyte), no lugar do antigo "Ligar" (29/11/2026).
+  const [hist, setHist] = useState(false);
   const [dragging, setDragging] = useState(false);
   const lockScroll = useCallback((locked: boolean) => setDragging(locked), []);
   const tile = c.mode === 'dark' ? 'rgba(255,255,255,0.1)' : '#FFFFFF';
@@ -1042,59 +1048,76 @@ function ClientCard({
         style={styles.fitCard}
         onLayout={(e) => onFit?.(Math.ceil(e.nativeEvent.layout.height))}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[4] }}>
-          <Avatar name={client.name} size={132} radius={COMPACT_INNER} />
-          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <Text variant="headline" tone="secondary" style={{ fontSize: 28, lineHeight: 34 }}>
-              {stopLabel ?? 'Destino'}
-            </Text>
-            <Text variant="title" numberOfLines={1} style={{ fontSize: 46, lineHeight: 54 }}>
-              {client.tradeName || client.name}
-            </Text>
-            <Marquee
-              text={[client.address, district].filter(Boolean).join(' · ')}
-              lineHeight={38}
-              style={{ fontSize: 30 }}
+        <Swap id={hist ? 'hist' : 'card'} index={hist ? 1 : 0}>
+          {hist ? (
+            <ClientHistory
+              client={client}
+              tile={tile}
+              radius={COMPACT_INNER}
+              onClose={() => setHist(false)}
             />
-          </View>
-          <IconButton
-            icon="close"
-            size={72}
-            iconSize={38}
-            variant="gray"
-            accessibilityLabel="Fechar destino"
-            onPress={onClose}
-          />
-        </View>
-        <View style={[styles.tripStats, { backgroundColor: tile }]}>
-          <Stat value={trip.arrival} label="chegada" />
-          <Stat value={trip.duration.value} label={trip.duration.unit} />
-          <Stat value={trip.km} label="km" />
-        </View>
-        {client.phone ? (
-          <View style={{ flexDirection: 'row', gap: spacing[3] }}>
-            <Touchable
-              accessibilityRole="button"
-              onPress={() => callPhone(client.phone)}
-              style={[styles.wideAction, { backgroundColor: tile }]}
-            >
-              <Icon name="call" size={44} />
-              <Text variant="headline" style={{ fontSize: 34 }}>
-                Ligar
-              </Text>
-            </Touchable>
-            <Touchable
-              accessibilityRole="button"
-              onPress={() => openWhatsApp(client.phone)}
-              style={[styles.wideAction, { backgroundColor: tile }]}
-            >
-              <Icon name="logo-whatsapp" size={44} />
-              <Text variant="headline" style={{ fontSize: 34 }}>
-                WhatsApp
-              </Text>
-            </Touchable>
-          </View>
-        ) : null}
+          ) : (
+            <View style={{ gap: spacing[4] }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[4] }}>
+                <Avatar name={client.name} size={132} radius={COMPACT_INNER} />
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <Text
+                    variant="headline"
+                    tone="secondary"
+                    style={{ fontSize: 28, lineHeight: 34 }}
+                  >
+                    {stopLabel ?? 'Destino'}
+                  </Text>
+                  <Text variant="title" numberOfLines={1} style={{ fontSize: 46, lineHeight: 54 }}>
+                    {client.tradeName || client.name}
+                  </Text>
+                  <Marquee
+                    text={[client.address, district].filter(Boolean).join(' · ')}
+                    lineHeight={38}
+                    style={{ fontSize: 30 }}
+                  />
+                </View>
+                <IconButton
+                  icon="close"
+                  size={72}
+                  iconSize={38}
+                  variant="gray"
+                  accessibilityLabel="Fechar destino"
+                  onPress={onClose}
+                />
+              </View>
+              <View style={[styles.tripStats, { backgroundColor: tile }]}>
+                <Stat value={trip.arrival} label="chegada" />
+                <Stat value={trip.duration.value} label={trip.duration.unit} />
+                <Stat value={trip.km} label="km" />
+              </View>
+              <View style={{ flexDirection: 'row', gap: spacing[3] }}>
+                <Touchable
+                  accessibilityRole="button"
+                  onPress={() => setHist(true)}
+                  style={[styles.wideAction, { backgroundColor: tile }]}
+                >
+                  <Icon name="receipt-outline" size={44} />
+                  <Text variant="headline" style={{ fontSize: 34 }}>
+                    Histórico
+                  </Text>
+                </Touchable>
+                {client.phone ? (
+                  <Touchable
+                    accessibilityRole="button"
+                    onPress={() => openWhatsApp(client.phone)}
+                    style={[styles.wideAction, { backgroundColor: tile }]}
+                  >
+                    <Icon name="logo-whatsapp" size={44} />
+                    <Text variant="headline" style={{ fontSize: 34 }}>
+                      WhatsApp
+                    </Text>
+                  </Touchable>
+                ) : null}
+              </View>
+            </View>
+          )}
+        </Swap>
       </View>
     );
   }
@@ -1106,7 +1129,10 @@ function ClientCard({
           <Touchable
             accessibilityRole="button"
             accessibilityLabel={list ? 'Voltar' : 'Ver lista'}
-            onPress={() => setList((v) => !v)}
+            onPress={() => {
+              setHist(false);
+              setList((v) => !v);
+            }}
             style={styles.topLink}
           >
             <Icon name={list ? 'chevron-back' : 'list'} size={42} color={c.accent} />
@@ -1130,8 +1156,21 @@ function ClientCard({
           {stopLabel ?? 'Destino'}
         </Text>
       </View>
-      <Swap id={list ? 'list' : 'card'} dir={list ? 1 : -1} style={{ flex: 1 }}>
-        {list ? (
+      <Swap
+        id={list ? 'list' : hist ? 'hist' : 'card'}
+        dir={list || hist ? 1 : -1}
+        style={{ flex: 1 }}
+      >
+        {hist && !list ? (
+          <ScrollView showsVerticalScrollIndicator={false}>
+            <ClientHistory
+              client={client}
+              tile={tile}
+              radius={COMPACT_INNER}
+              onClose={() => setHist(false)}
+            />
+          </ScrollView>
+        ) : list ? (
           // Fila da rota: tocar vai para a parada; a alça (≡) arrasta para mudar a ordem.
           <SheetLock.Provider value={lockScroll}>
             <ScrollView
@@ -1208,7 +1247,7 @@ function ClientCard({
             ) : null}
             <View style={{ gap: spacing[4] }}>
               <View style={{ flexDirection: 'row', gap: spacing[3] }}>
-                {client.phone ? square('call', 'Ligar', () => callPhone(client.phone)) : null}
+                {square('receipt-outline', 'Histórico', () => setHist(true))}
                 {client.phone
                   ? square('logo-whatsapp', 'WhatsApp', () => openWhatsApp(client.phone))
                   : null}
@@ -1436,7 +1475,8 @@ const styles = StyleSheet.create({
   },
   waRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[5] },
   waTime: { alignSelf: 'flex-start', marginTop: spacing[1] },
-  waItem: { flexDirection: 'row', alignItems: 'center', gap: spacing[4], height: 92 },
+  waTimeBig: { fontSize: 26, lineHeight: 32 },
+  waItem: { flexDirection: 'row', alignItems: 'center', gap: spacing[4], height: 120 },
   wideAction: {
     flex: 1,
     height: 108,
