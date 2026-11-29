@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type KyteSale, salesForCustomer } from './model';
+import { comandaDate, type KyteSale, paymentKind, salesForCustomer } from './model';
 
 const sale = (id: string, date: number, name: string, phone = '', canceled = false): KyteSale => ({
   id,
@@ -38,5 +38,21 @@ describe('salesForCustomer (Histórico do cartão de destino)', () => {
 
   it('limita a quantidade', () => {
     expect(salesForCustomer(sales, { name: 'Adão Barb. Jd. Selma' }, 1)).toHaveLength(1);
+  });
+});
+
+describe('comanda da Última venda', () => {
+  it('formata a data como no topo da comanda do Kyte', () => {
+    expect(comandaDate(new Date(2026, 10, 28, 21, 50).getTime())).toBe('28/11/2026 às 21:50');
+    expect(comandaDate(new Date(2026, 0, 3, 8, 5).getTime())).toBe('03/01/2026 às 08:05');
+  });
+
+  it('reconhece a forma de pagamento para o ícone', () => {
+    expect(paymentKind('Dinheiro')).toBe('cash');
+    expect(paymentKind('PIX')).toBe('pix');
+    expect(paymentKind('Cartão de crédito')).toBe('card');
+    expect(paymentKind('Débito')).toBe('card');
+    expect(paymentKind('Fiado')).toBe('credit');
+    expect(paymentKind('Vale')).toBe('other');
   });
 });

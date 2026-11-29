@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-11-29 13:20 — "Começar rota?": escolher uma rota montada mostra a fila de destinos (reordenável) e "Ir" abre o pop-up "Calculando a melhor rota" antes de começar a navegação. A busca do Mapa não tem mais o atalho Produtos._
+_Última atualização: 2026-11-29 13:44 — Cartão do cliente no Mapa (multimídia): "Próxima parada" deu lugar a "Última venda", que mostra a comanda da última venda do cliente no Kyte, com "Ver no Kyte"._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -29,6 +29,23 @@ _Última atualização: 2026-11-29 13:20 — "Começar rota?": escolher uma rota
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-11-29 13:44 — "Última venda" no lugar de "Próxima parada" no cartão do cliente
+
+Pedido do usuário: a próxima parada já aparece em "Ver lista", então o botão saiu do cartão do
+cliente (Mapa da multimídia, rota com mais de uma parada). No lugar entrou **Última venda**.
+
+- Tocar em "Última venda" troca o conteúdo do cartão (deslizando, como "Ver lista" e
+  "Histórico") pela comanda da venda mais recente daquele cliente no Kyte: data e hora
+  ("28/11/2026 às 21:50"), valor total, forma de pagamento com ícone, número da comanda,
+  vendedor e itens com quantidade e valor (até 4; o resto aparece como "+ N itens").
+- **Ver no Kyte** (com o logo do Kyte do tamanho da letra) abre essa comanda na aba Kyte.
+  A seta "<" volta para o cartão do cliente.
+- A venda vem do Histórico lido do Kyte, casada pelo nome, nome fantasia ou telefone do
+  cliente (mesma regra do Histórico do cartão, `salesForCustomer`). Sem venda, o cartão
+  diz "Nenhuma venda para este cliente no Kyte".
+- Código: `apps/automotive/src/map/last-sale.tsx`, `comandaDate` e `paymentKind` em
+  `src/kyte/model.ts` (com testes), `ClientCard` em `src/screens/mapa.tsx`.
 
 ### 2026-11-29 13:20 — "Começar rota?" nas rotas montadas e busca sem Produtos
 
