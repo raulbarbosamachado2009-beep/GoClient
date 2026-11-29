@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-11-29 14:40 — Lucas cuida da conta do cliente: "o Claudio comprou" → consulta a CONTA no Kyte, pergunta do pagamento, registra o recebimento (com confirmação do valor), confere o saldo e escreve a mensagem do WhatsApp com o saldo._
+_Última atualização: 2026-11-29 15:05 — Diferencial no Kyte → Vender: ao vender para um cliente, o app avisa os produtos em que ele paga um preço diferente do cadastrado (valor da última compra) e pergunta se quer usar esse valor na venda._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -19,6 +19,9 @@ _Última atualização: 2026-11-29 14:40 — Lucas cuida da conta do cliente: "o
   Kyte por trás. **Imprimir** manda a comanda para a impressora térmica Bluetooth pareada.
   **Compartilhar** abre o "Enviar para" do WhatsApp (no app: clientes do Kyte com telefone,
   a conversa abre com o recibo escrito e a pessoa toca em enviar).
+- **Diferencial (29/11):** no Kyte → Vender, com um cliente na venda, o Carrinho avisa os
+  produtos em que ele paga diferente do preço cadastrado (valor da compra mais recente desse
+  produto) e pergunta "Aplicar valores" ou "Manter padrão". Vale só para a venda atual.
 - **Lucas e a conta do cliente (29/11):** "o Claudio comprou (e pagou 75 em dinheiro)",
   "o Claudio pagou 75", "qual o saldo do Claudio". A CONTA do Kyte é a fonte oficial; o
   Lucas nunca registra venda, só recebimento, e sempre confirma o valor antes. Falta testar
@@ -33,6 +36,34 @@ _Última atualização: 2026-11-29 14:40 — Lucas cuida da conta do cliente: "o
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-11-29 15:05 — Diferencial: preço diferenciado por cliente na venda
+
+Pedido do usuário: tem cliente que paga valores diferentes nos produtos (a Pomada é R$ 8, mas
+o Fernando paga R$ 6,50). Ao registrar uma venda no nome de um cliente, o Kyte do GoClient
+analisa o histórico dele e, se ele paga diferente em algum produto, mostra a diferença e
+pergunta se quer aplicar esse valor nesta venda. Se não houver diferença, nada aparece.
+
+- **Critério do "preço que ele paga":** o valor por unidade da **compra mais recente** daquele
+  produto para aquele cliente (total do item ÷ quantidade, então o desconto dado no item
+  conta). Vendas canceladas e itens de valor zero (brinde) não contam; o desconto da venda
+  inteira também não, porque o Kyte não diz em qual produto ele caiu. As vendas do cliente são
+  achadas como no Histórico do Mapa (nome ou telefone, `salesForCustomer`).
+- **Onde aparece:** no Carrinho, ao abrir com cliente escolhido. Uma folha "Diferencial —
+  Claudio paga diferente em 2 produtos" lista cada produto com o preço do cadastro riscado e o
+  valor dele, e a data da última compra (ou "Mesmo valor nas últimas N compras"). Botões
+  **Aplicar valores** (troca o valor unitário só nesta venda, como o "Editar valor unitário"
+  do Kyte) e **Manter padrão**. Depois de "Manter padrão", uma linha no topo do Carrinho
+  ("Claudio paga diferente em 1 produto · Ver") pergunta de novo. Cada produto/valor é
+  perguntado uma vez por venda; produto novo no carrinho com diferença faz a pergunta voltar.
+- Também avisa quando o cliente paga **mais** que o cadastro. Nada é gravado no cadastro do
+  produto no Kyte.
+- Código: regra em `packages/core/src/pricing.ts` (+ testes em `pricing.test.ts`); telas em
+  `apps/automotive/src/kyte/sell/price-diff.tsx` e `flow.tsx`. Exemplo fictício no Preview:
+  o Claudio Barbeiro paga R$ 5,50 na Pomada (cadastro R$ 7) e R$ 16 no Fixador (cadastro R$ 18).
+- As telas de venda seguem o visual do Kyte (claro), como o resto do fluxo Vender.
+- Falta conferir com o histórico real do Kyte na multimídia (o preço por item depende do que
+  a página do Kyte entrega em cada venda).
 
 ### 2026-11-29 14:40 — Lucas: comunicação financeira com a CONTA do Kyte
 
