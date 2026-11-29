@@ -1,0 +1,14 @@
+200%cpu  52%user  14%nice 103%sys   7%idle   0%iow   7%irq   0%sirq  31%host
+  TID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ THREAD          PROCESS
+ 5428 u0_a192      20   0  33G 233M 144M S  0.0   9.4   0:00.00 binder:3234_B   com.goclient.automotive
+ 5422 u0_a192      20   0  33G 233M 144M S  0.0   9.4   0:00.00 binder:3234_A   com.goclient.automotive
+ 4886 u0_a192      20   0  33G 233M 144M S  0.0   9.4   0:00.01 binder:3234_9   com.goclient.automotive
+ 4515 u0_a192      20   0  33G 233M 144M S  0.0   9.4   0:00.00 binder:3234_8   com.goclient.automotive
+ 4195 u0_a192      20   0  33G 233M 144M S  0.0   9.4   0:00.00 pool-5-thread-1 com.goclient.automotive
+ 4035 u0_a192      30  10  33G 233M 144M S  0.0   9.4   0:00.00 FrescoDecodeExe com.goclient.automotive
+ 4034 u0_a192      30  10  33G 233M 144M S  0.0   9.4   0:00.00 FrescoIoBoundEx com.goclient.automotive
+ 4033 u0_a192      30  10  33G 233M 144M S  0.0   9.4   0:00.00 FrescoLightWeig com.goclient.automotive
+ 4021 u0_a192      20   0  33G 233M 144M S  0.0   9.4   0:00.00 hx1 TaskRunner  com.goclient.automotive
+ 4014 u0_a192      20   0  33G 233M 144M S  0.0   9.4   0:00.01  api.heigit.org com.goclient.automotive
+ 3971 u0_a192      30  10  33G 233M 144M S  0.0   9.4   0:00.00 AsyncTask #1    com.goclient.automotive
+ 3951 u0_a192      20   0  33G 233M 144M S  0.0   9.4   0:00.02 hx1 Dispatcher  com.goclient.automotive

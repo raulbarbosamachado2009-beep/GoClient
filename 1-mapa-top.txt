@@ -1,0 +1,14 @@
+200%cpu  81%user  41%nice  63%sys  15%idle   0%iow   7%irq   4%sirq  19%host
+  TID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ THREAD          PROCESS
+ 4886 u0_a192      20   0  33G 247M 141M S  0.0   9.9   0:00.00 binder:3234_9   com.goclient.automotive
+ 4515 u0_a192      20   0  33G 247M 141M S  0.0   9.9   0:00.00 binder:3234_8   com.goclient.automotive
+ 4195 u0_a192      20   0  33G 247M 141M S  0.0   9.9   0:00.00 pool-5-thread-1 com.goclient.automotive
+ 4035 u0_a192      30  10  33G 247M 141M S  0.0   9.9   0:00.00 FrescoDecodeExe com.goclient.automotive
+ 4034 u0_a192      30  10  33G 247M 141M S  0.0   9.9   0:00.00 FrescoIoBoundEx com.goclient.automotive
+ 4033 u0_a192      30  10  33G 247M 141M S  0.0   9.9   0:00.00 FrescoLightWeig com.goclient.automotive
+ 4027 u0_a192      20   0  33G 247M 141M S  0.0   9.9   0:00.00 hx1 TaskRunner  com.goclient.automotive
+ 4026 u0_a192      20   0  33G 247M 141M S  0.0   9.9   0:00.00 hx1 TaskRunner  com.goclient.automotive
+ 4025 u0_a192      20   0  33G 247M 141M S  0.0   9.9   0:00.00 hx1 TaskRunner  com.goclient.automotive
+ 4024 u0_a192      20   0  33G 247M 141M S  0.0   9.9   0:00.00 hx1 TaskRunner  com.goclient.automotive
+ 4023 u0_a192      20   0  33G 247M 141M S  0.0   9.9   0:00.00 hx1 TaskRunner  com.goclient.automotive
+ 4022 u0_a192      20   0  33G 247M 141M S  0.0   9.9   0:00.00 hx1 TaskRunner  com.goclient.automotive
