@@ -22,6 +22,19 @@ const MAX_FAILS = 6;
 
 export type MicProblem = 'permission' | 'unavailable';
 
+/**
+ * Permissão do microfone. Só abre o pedido do sistema quando ela ainda falta e quem pediu foi
+ * a pessoa (abrir o Lucas). A escuta de ativação só confere: pedir abre uma janela do sistema
+ * por cima do app (mesmo com a permissão já dada), o que pausa o app; ao voltar, a ativação
+ * religava e pedia de novo, num laço sem fim que deixava o app inteiro sem responder ao toque
+ * (travamento no celular, 29/11/2026).
+ */
+async function micPermission(ask: boolean) {
+  const now = await ExpoSpeechRecognitionModule.getPermissionsAsync().catch(() => null);
+  if (now?.granted || !ask || now?.canAskAgain === false) return now;
+  return ExpoSpeechRecognitionModule.requestPermissionsAsync().catch(() => null);
+}
+
 export function useContinuousListener(
   user: MicUser,
   handlers: {
@@ -70,7 +83,7 @@ export function useContinuousListener(
     if (!wanted.current || running.current || !mic.owns(user)) return;
     // Marca já como ligado: duas chamadas seguidas não abrem o microfone duas vezes.
     running.current = true;
-    const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync().catch(() => null);
+    const perm = await micPermission(user !== 'wake');
     if (!perm?.granted) {
       running.current = false;
       wanted.current = false;

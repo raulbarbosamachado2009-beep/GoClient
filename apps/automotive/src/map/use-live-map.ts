@@ -27,7 +27,11 @@ export function useCarPosition(enabled = MAPS_ENABLED) {
     let sub: Location.LocationSubscription | null = null;
     let alive = true;
     (async () => {
-      const { status } = await Location.requestForegroundPermissionsAsync();
+      // Confere antes de pedir: o pedido abre uma janela do sistema por cima do app (mesmo
+      // com a permissão já dada) e pausa o app (ver micPermission em havena/listener.ts).
+      const now = await Location.getForegroundPermissionsAsync();
+      const { status } =
+        now.granted || !now.canAskAgain ? now : await Location.requestForegroundPermissionsAsync();
       if (!alive) return;
       if (status !== 'granted') {
         setDenied(true);
