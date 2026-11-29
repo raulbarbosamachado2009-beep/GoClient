@@ -1,0 +1,3 @@
+Total frames rendered: 2017
+Janky frames: 1884 (93.41%)
+Janky frames (legacy): 2006 (99.45%)

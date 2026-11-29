@@ -1,0 +1,14 @@
+200%cpu  24%user  21%nice  67%sys  27%idle   0%iow   0%irq   3%sirq  58%host
+  TID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ THREAD          PROCESS
+ 3122 u0_a192      10 -10  34G 245M 147M R 21.2   9.8   0:14.87 RenderThread    com.goclient.automotive
+ 3056 u0_a192      24   4  34G 245M 147M S  9.0   9.8   0:00.16 HeapTaskDaemon  com.goclient.automotive
+ 3050 u0_a192      10 -10  34G 245M 147M S  3.0   9.8   0:01.64 ient.automotive com.goclient.automotive
+ 4958 u0_a192      20   0  34G 245M 147M S  0.0   9.8   0:00.00 binder:3050_10  com.goclient.automotive
+ 4762 u0_a192      20   0  34G 245M 147M S  0.0   9.8   0:00.00 binder:3050_F   com.goclient.automotive
+ 4749 u0_a192      20   0  34G 245M 147M S  0.0   9.8   0:00.00 binder:3050_E   com.goclient.automotive
+ 4743 u0_a192      20   0  34G 245M 147M S  0.0   9.8   0:00.00 binder:3050_D   com.goclient.automotive
+ 4657 u0_a192      20   0  34G 245M 147M S  0.0   9.8   0:00.00 binder:3050_C   com.goclient.automotive
+ 4599 u0_a192      20   0  34G 245M 147M S  0.0   9.8   0:00.00 binder:3050_B   com.goclient.automotive
+ 4564 u0_a192      20   0  34G 245M 147M S  0.0   9.8   0:00.00 binder:3050_A   com.goclient.automotive
+ 4554 u0_a192      20   0  34G 245M 147M S  0.0   9.8   0:00.00 binder:3050_9   com.goclient.automotive
+ 4535 u0_a192      20   0  34G 245M 147M S  0.0   9.8   0:00.00 binder:3050_8   com.goclient.automotive
