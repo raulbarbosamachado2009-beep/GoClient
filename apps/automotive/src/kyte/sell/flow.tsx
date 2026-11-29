@@ -50,6 +50,7 @@ import {
   SheetCard,
   useRadius,
 } from './parts';
+import { diffKey, PriceDiffBanner, PriceDiffSheet, usePriceDifferences } from './price-diff';
 import { ReceiptScreen } from './receipt';
 import { saleToReceipt } from './receipt-data';
 
@@ -115,8 +116,15 @@ interface Done {
   order: boolean;
 }
 
-const kept: { stack: Page[]; cart: Cart; method: PaymentMethod; done: Done | null } = {
+const kept: {
+  stack: Page[];
+  cart: Cart;
+  method: PaymentMethod;
+  done: Done | null;
+  decided: Set<string>;
+} = {
   stack: ['vender'],
+  decided: new Set(),
   cart: emptyCart(),
   method: 'Dinheiro',
   done: null,
@@ -141,8 +149,17 @@ export function SellFlow({ onOpenKyte }: { onOpenKyte: (p: SellPlan) => void }) 
   kept.cart = cart;
   kept.method = method;
   kept.done = done;
+  // Diferencial: preços que o cliente da venda costuma pagar diferente do cadastro.
+  const diffs = usePriceDifferences(cart);
+  const [decided, setDecided] = useState<Set<string>>(() => kept.decided);
+  const [askAgain, setAskAgain] = useState(false);
+  kept.decided = decided;
+  const who = cart.customer?.name ?? '';
+  const pendingDiffs = diffs.filter((d) => !decided.has(diffKey(who, d)));
   const page = stack[stack.length - 1] ?? 'vender';
   const lastDepth = useRef(0);
+  // O que a pergunta do Diferencial mostra (fica durante a saída, quando a lista já esvaziou).
+  const shownDiffs = useRef<{ customer: string; diffs: typeof diffs }>({ customer: '', diffs: [] });
   const dir: 1 | -1 = DEPTH[page] >= lastDepth.current ? 1 : -1;
   lastDepth.current = DEPTH[page];
 
@@ -156,7 +173,18 @@ export function SellFlow({ onOpenKyte }: { onOpenKyte: (p: SellPlan) => void }) 
     setFocus(null);
     setMethod('Dinheiro');
     setDone(null);
+    setDecided(new Set());
+    setAskAgain(false);
     setStack(['vender']);
+  };
+
+  const decideDiffs = (apply: boolean) => {
+    if (apply)
+      setCart((c) =>
+        shownDiffs.current.diffs.reduce((x, d) => setUnitPrice(x, d.name, d.paidCents), c),
+      );
+    setDecided((st) => new Set([...st, ...shownDiffs.current.diffs.map((d) => diffKey(who, d))]));
+    setAskAgain(false);
   };
 
   const conclude = async (
@@ -263,6 +291,15 @@ export function SellFlow({ onOpenKyte }: { onOpenKyte: (p: SellPlan) => void }) 
       body = (
         <CartPage
           cart={cart}
+          top={
+            diffs.length && !pendingDiffs.length && cart.customer ? (
+              <PriceDiffBanner
+                customer={cart.customer.name}
+                diffs={diffs}
+                onPress={() => setAskAgain(true)}
+              />
+            ) : null
+          }
           focus={focus}
           onFocus={(n) => setFocus((f) => (f === n ? null : n))}
           onBack={() => {
@@ -446,6 +483,16 @@ export function SellFlow({ onOpenKyte }: { onOpenKyte: (p: SellPlan) => void }) 
       );
   }
 
+  // A pergunta aparece no Carrinho (onde a venda é conferida), uma vez por produto e valor.
+  const askDiffs =
+    page === 'carrinho' &&
+    !!cart.customer &&
+    !more &&
+    !busy &&
+    diffs.length > 0 &&
+    (askAgain || pendingDiffs.length > 0);
+  if (askDiffs) shownDiffs.current = { customer: who, diffs: askAgain ? diffs : pendingDiffs };
+
   return (
     <View style={{ flex: 1, backgroundColor: KY.card }}>
       <Swap
@@ -492,6 +539,14 @@ export function SellFlow({ onOpenKyte }: { onOpenKyte: (p: SellPlan) => void }) 
             }}
           />
         </SheetCard>
+      </Presence>
+      <Presence show={askDiffs} distance={40} style={{ position: 'absolute', inset: 0 }}>
+        <PriceDiffSheet
+          customer={shownDiffs.current.customer}
+          diffs={shownDiffs.current.diffs}
+          onApply={() => decideDiffs(true)}
+          onKeep={() => decideDiffs(false)}
+        />
       </Presence>
       <Presence show={!!busy} distance={0} style={{ position: 'absolute', inset: 0 }}>
         <View
@@ -960,6 +1015,7 @@ function CustomerPage({
 
 function CartPage({
   cart,
+  top,
   focus,
   onFocus,
   onBack,
@@ -970,6 +1026,7 @@ function CartPage({
   onPay,
 }: {
   cart: Cart;
+  top: React.ReactNode;
   focus: string | null;
   onFocus: (name: string) => void;
   onBack: () => void;
@@ -994,6 +1051,7 @@ function CartPage({
         style={{ flex: 1, backgroundColor: '#EEF1F4' }}
         contentContainerStyle={{ paddingBottom: 20 }}
       >
+        {top}
         {/* O item tocado vai para o topo (como no Kyte) e mostra quantidade, valor e desconto. */}
         {[...cart.lines]
           .sort((a, b) => (a.name === focus ? -1 : b.name === focus ? 1 : 0))
