@@ -7,6 +7,7 @@ import { appleEase } from '../../ui/motion';
 import { Touchable } from '../../ui/primitives';
 import type { SimMessage } from './data';
 import type { AttachKind } from './outbox';
+import { VoiceBubble } from './voice';
 
 /**
  * Peças comuns do celular e da multimídia para anexos do WhatsApp simulado: o mini menu do
@@ -146,9 +147,6 @@ export function AttachMenu({
   );
 }
 
-/** Ondas do áudio (fixas, só desenho). */
-const WAVE = [6, 10, 16, 9, 20, 14, 8, 18, 22, 12, 7, 15, 19, 10, 6, 13, 17, 9, 12, 7, 5, 9];
-
 /** Corpo dos anexos com linha (documento, ligação, áudio e localização). */
 export function AttachBody({
   msg,
@@ -160,31 +158,8 @@ export function AttachBody({
   px: (pt: number) => number;
 }) {
   const soft = C.dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)';
-  if (msg.kind === 'audio') {
-    return (
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: px(10), paddingTop: px(2) }}>
-        <Ionicons name="play" size={px(26)} color={C.sub} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: px(2), height: px(24) }}>
-          {WAVE.map((h, i) => (
-            <View
-              // biome-ignore lint/suspicious/noArrayIndexKey: desenho fixo
-              key={i}
-              style={{
-                width: px(2.5),
-                height: px(h),
-                borderRadius: px(2),
-                backgroundColor: i < 3 ? C.green : C.sub,
-                opacity: i < 3 ? 1 : 0.6,
-              }}
-            />
-          ))}
-        </View>
-        <T size={px(13)} color={C.sub}>
-          {msg.text}
-        </T>
-      </View>
-    );
-  }
+  if (msg.kind === 'audio')
+    return <VoiceBubble msg={msg} px={px} ink={C.ink} sub={C.sub} green={C.green} />;
   if (msg.kind === 'location') {
     return (
       <View style={{ gap: px(6) }}>

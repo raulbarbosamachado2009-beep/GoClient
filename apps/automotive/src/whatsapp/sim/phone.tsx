@@ -31,6 +31,7 @@ import {
   whenOf,
 } from './phone-kit';
 import { ProfileScreen } from './phone-profile';
+import { voiceMessage } from './voice';
 
 /**
  * WhatsApp **simulado** do celular em pé (pedido do usuário em 26/11/2026), no desenho do
@@ -186,6 +187,7 @@ export function PhoneWhatsApp() {
           append(top.id, { id, out: true, text, time: now(), day: 'Hoje' });
         }}
         onAttach={(kind) => sendOut(top.id, [attachMessage(kind)])}
+        onVoice={(clip) => sendOut(top.id, [voiceMessage(clip)])}
       />
     );
   } else if (top.kind === 'profile') {
