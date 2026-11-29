@@ -33,7 +33,6 @@ adb shell am start -a android.intent.action.VIEW -d "goclient-automotive:///mapa
 sleep 30
 shot 1-mapa
 probe 1-mapa
-adb shell dumpsys activity top > $O/1-mapa-views.txt
 echo "toque no Kyte: $(tab 1)"; adb shell input tap $(tab 1)
 sleep 6
 shot 2-kyte
@@ -47,7 +46,6 @@ shot 4-ajustes
 probe 4-ajustes
 adb logcat -d > $O/logcat.txt
 grep -E "ANR in|Application Not Responding|FATAL EXCEPTION|Choreographer.*Skipped" $O/logcat.txt | head -20
-grep -E "ReactNativeJS" $O/logcat.txt | grep -v gc-frame | tail -40
-grep -E "gc-frame" $O/logcat.txt | tail -3
+grep -E "ReactNativeJS" $O/logcat.txt | tail -60
 adb shell pidof $P || (echo "O app fechou sozinho"; grep -A40 "FATAL EXCEPTION" $O/logcat.txt; exit 1)
 echo "O app continua aberto"
