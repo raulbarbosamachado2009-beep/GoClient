@@ -1,22 +1,25 @@
 import { initLlama, type LlamaContext } from 'llama.rn';
 import { Platform } from 'react-native';
-import { LlmModel } from '../../modules/llm-model';
 import type { Message, ModelReply, ToolSpec } from './brain';
-import { onConnectivity } from './connectivity';
+import { isOnline, onConnectivity } from './connectivity';
+import {
+  deviceSupportsLocalLlm,
+  localModelPath,
+  onModelReady,
+  watchModelDownload,
+} from './offline-model';
 
 /**
  * IA que conversa sem internet (escolha do usuário em 28/11/2026): Qwen 2.5 0,5B Instruct
- * (Q4_K_M, ~400 MB) rodando no próprio aparelho com o llama.cpp (`llama.rn`). O modelo vem
- * dentro do APK (`plugins/with-offline-llm.js`); na primeira vez é copiado para a pasta do app.
+ * (Q4_K_M, ~390 MB) rodando no próprio aparelho com o llama.cpp (`llama.rn`). Desde 29/11/2026
+ * o modelo não vem no APK: é baixado depois de instalar (`offline-model.ts`, Ajustes → Lucas).
+ * Sem o modelo baixado, o Lucas usa só a IA de comandos quando fica sem internet.
  *
  * - Só em Android 64 bits com RAM suficiente (o modelo ocupa ~600 MB quando carregado).
  *   Abaixo disso, o Lucas fica com a IA de comandos (`offline-brain.ts`).
  * - Carrega quando a internet cai (para já estar pronto ao falar) e solta a memória alguns
  *   minutos depois que a internet volta.
  */
-const MODEL = 'lucas-offline.gguf';
-/** Multimídias de 4 GB aparecem com ~3,6 GB de RAM total. */
-const MIN_RAM = 3.4 * 1024 ** 3;
 const RELEASE_AFTER_MS = 3 * 60_000;
 
 let ctx: LlamaContext | null = null;
@@ -24,28 +27,19 @@ let loading: Promise<LlamaContext | null> | null = null;
 let failed = false;
 let releaseTimer: ReturnType<typeof setTimeout> | null = null;
 
-/** O aparelho roda a IA offline que conversa? */
+/** O aparelho roda a IA offline que conversa (e o modelo já foi baixado)? */
 export function localLlmSupported(): boolean {
-  if (Platform.OS !== 'android' || !LlmModel || failed) return false;
-  try {
-    return LlmModel.totalMemory() >= MIN_RAM && LlmModel.hasBundledModel(MODEL);
-  } catch {
-    return false;
-  }
+  if (Platform.OS !== 'android' || failed) return false;
+  return deviceSupportsLocalLlm() && !!localModelPath();
 }
 
 async function load(): Promise<LlamaContext | null> {
   if (ctx) return ctx;
   if (loading) return loading;
-  if (!localLlmSupported() || !LlmModel) return null;
-  const native = LlmModel;
+  const path = localLlmSupported() ? localModelPath() : null;
+  if (!path) return null;
   loading = (async () => {
     try {
-      const path = await native.prepare(MODEL);
-      if (!path) {
-        failed = true;
-        return null;
-      }
       ctx = await initLlama({
         model: path,
         n_ctx: 2048,
@@ -83,11 +77,24 @@ function scheduleRelease() {
 }
 
 let watching = false;
-/** Acompanha a internet: sem ela, carrega o modelo; com ela de volta, solta a memória. */
+/**
+ * Acompanha a internet: sem ela, carrega o modelo; com ela de volta, solta a memória. Também
+ * liga o download da IA offline (botão em Ajustes e download sozinho no Wi‑Fi).
+ */
 export function watchLocalLlm() {
-  if (watching || !localLlmSupported()) return;
+  if (watching || !deviceSupportsLocalLlm()) return;
   watching = true;
-  onConnectivity((online) => (online ? scheduleRelease() : warmLocalLlm()));
+  watchModelDownload();
+  onConnectivity((online) => {
+    if (!localLlmSupported()) return;
+    if (online) scheduleRelease();
+    else warmLocalLlm();
+  });
+  // Terminou de baixar já sem internet: deixa pronto na hora.
+  onModelReady(() => {
+    failed = false;
+    if (!isOnline()) warmLocalLlm();
+  });
 }
 
 /** Mesma conversa da nuvem (`brain.ask`), mas no aparelho. */

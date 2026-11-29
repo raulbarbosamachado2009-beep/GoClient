@@ -4,5 +4,5 @@
 
 expo-env.d.ts
 # @end expo-cli
-# Modelo da IA offline (baixado pelo workflow do APK)
+# Modelo da IA offline (cópia local para testes; o app baixa da página de Releases)
 models/
