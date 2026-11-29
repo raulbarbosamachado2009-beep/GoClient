@@ -131,3 +131,21 @@ export function salesForCustomer(
     .sort((a, b) => (b.date ?? 0) - (a.date ?? 0))
     .slice(0, limit);
 }
+
+/** "28/11/2026 às 21:50", como o topo da comanda no Kyte. */
+export function comandaDate(ms: number): string {
+  const d = new Date(ms);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} às ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** Tipo da forma de pagamento, para escolher o ícone ("Dinheiro" → cash, "Pix" → pix…). */
+export function paymentKind(payment: string): 'cash' | 'card' | 'pix' | 'credit' | 'other' {
+  const p = norm(payment);
+  if (p.includes('dinheiro')) return 'cash';
+  if (p.includes('pix')) return 'pix';
+  if (p.includes('fiado') || p.includes('conta do cliente') || p.includes('a prazo'))
+    return 'credit';
+  if (p.includes('cartao') || p.includes('credito') || p.includes('debito')) return 'card';
+  return 'other';
+}

@@ -8,6 +8,7 @@ import { usePhone, useSystemInsets } from '../layout/form-factor';
 import { CarSearch } from '../map/car-search';
 import { ClientHistory } from '../map/client-history';
 import { ClientPicker } from '../map/client-picker';
+import { LastSale } from '../map/last-sale';
 import { LiveMap, type MapPin } from '../map/live-map';
 import { rememberMap, useMapNav } from '../map/map-nav';
 import { NavCard } from '../map/nav-card';
@@ -1044,13 +1045,13 @@ function ClientCard({
   const [list, setList] = useState(false);
   // Histórico do cliente (últimas vendas do Kyte), no lugar do antigo "Ligar" (29/11/2026).
   const [hist, setHist] = useState(false);
+  // Comanda da última venda do cliente no Kyte, no lugar do antigo "Próxima parada" (29/11/2026).
+  const [last, setLast] = useState(false);
   const [dragging, setDragging] = useState(false);
   const lockScroll = useCallback((locked: boolean) => setDragging(locked), []);
   const tile = c.mode === 'dark' ? 'rgba(255,255,255,0.1)' : '#FFFFFF';
   const district = client.district.split(' · ')[0];
   const hasQueue = queue.length > 1;
-  const nextIndex = current + 1;
-  const next = hasQueue ? queue[nextIndex] : undefined;
   const soft = c.mode === 'dark' ? 'rgba(10,132,255,0.2)' : 'rgba(0,122,255,0.12)';
   const square = (icon: IconName, label: string, onPress: () => void) => (
     <Touchable
@@ -1153,6 +1154,7 @@ function ClientCard({
             accessibilityLabel={list ? 'Voltar' : 'Ver lista'}
             onPress={() => {
               setHist(false);
+              setLast(false);
               setList((v) => !v);
             }}
             style={styles.topLink}
@@ -1179,11 +1181,20 @@ function ClientCard({
         </Text>
       </View>
       <Swap
-        id={list ? 'list' : hist ? 'hist' : 'card'}
-        dir={list || hist ? 1 : -1}
+        id={list ? 'list' : hist ? 'hist' : last ? 'last' : 'card'}
+        dir={list || hist || last ? 1 : -1}
         style={{ flex: 1 }}
       >
-        {hist && !list ? (
+        {last && !list ? (
+          <ScrollView showsVerticalScrollIndicator={false}>
+            <LastSale
+              client={client}
+              tile={tile}
+              radius={COMPACT_INNER}
+              onClose={() => setLast(false)}
+            />
+          </ScrollView>
+        ) : hist && !list ? (
           <ScrollView showsVerticalScrollIndicator={false}>
             <ClientHistory
               client={client}
@@ -1238,35 +1249,32 @@ function ClientCard({
                 onPress={onClose}
               />
             </View>
-            {/* Rota do dia: a próxima parada no meio do cartão (tocar vai para ela). */}
-            {next ? (
-              <Touchable
-                accessibilityRole="button"
-                accessibilityLabel={`Próxima parada: ${next.tradeName}`}
-                scaleTo={0.98}
-                onPress={() => onPick(nextIndex)}
-                style={[styles.nextStop, { backgroundColor: tile }]}
-              >
-                <View style={[styles.queueDot, { backgroundColor: soft }]}>
-                  <Text variant="headline" style={{ fontSize: 34, color: c.accent }}>
-                    {nextIndex + 1}
-                  </Text>
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text variant="callout" tone="secondary" style={{ fontSize: 28, lineHeight: 34 }}>
-                    Próxima parada
-                  </Text>
-                  <Text
-                    variant="headline"
-                    numberOfLines={1}
-                    style={{ fontSize: 36, lineHeight: 44 }}
-                  >
-                    {next.tradeName || next.name}
-                  </Text>
-                </View>
-                <Icon name="chevron-forward" size={38} color={c.textTertiary} />
-              </Touchable>
-            ) : null}
+            {/* Última venda (no lugar de "Próxima parada", 29/11/2026): abre a comanda do Kyte. */}
+            <Touchable
+              accessibilityRole="button"
+              accessibilityLabel="Última venda"
+              scaleTo={0.98}
+              onPress={() => setLast(true)}
+              style={[styles.nextStop, { backgroundColor: tile }]}
+            >
+              <View style={[styles.queueDot, { backgroundColor: soft }]}>
+                <Icon name="receipt" size={38} color={c.accent} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text variant="headline" style={{ fontSize: 36, lineHeight: 44 }}>
+                  Última venda
+                </Text>
+                <Text
+                  variant="callout"
+                  tone="secondary"
+                  numberOfLines={1}
+                  style={{ fontSize: 28, lineHeight: 34 }}
+                >
+                  Ver a comanda do Kyte
+                </Text>
+              </View>
+              <Icon name="chevron-forward" size={38} color={c.textTertiary} />
+            </Touchable>
             <View style={{ gap: spacing[4] }}>
               <View style={{ flexDirection: 'row', gap: spacing[3] }}>
                 {square('receipt-outline', 'Histórico', () => setHist(true))}
