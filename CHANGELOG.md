@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 15:25 — **WhatsApp, segunda rodada**: segurar a mensagem não a move mais (só escurece o fundo; reações em cima, opções embaixo, em cima ou ao lado), reações aparecem no Safari, ligação igual à do WhatsApp do iPhone e faixa da ligação minimizada em todas as páginas; Preview sem a foto do fundo a cada 3 s (travava). Antes, 14:30: menu sempre na tela, sem zoom, Conversas e Encaminhar como no WhatsApp. Falta testar no aparelho._
+_Última atualização: 2026-12-01 15:25 — **WhatsApp, segunda rodada**: segurar a mensagem não a move mais (só escurece o fundo; reações em cima, opções embaixo, em cima ou ao lado), reações aparecem no Safari, ligação igual à do WhatsApp do iPhone e faixa da ligação minimizada em todas as páginas; Preview sem a foto do fundo a cada 3 s (travava). Antes: Ajustes funcionando (15:00); 14:30: menu sempre na tela, sem zoom, Conversas e Encaminhar como no WhatsApp. Falta testar no aparelho._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -27,7 +27,7 @@ _Última atualização: 2026-12-01 15:25 — **WhatsApp, segunda rodada**: segur
   "o Claudio pagou 75", "qual o saldo do Claudio". A CONTA do Kyte é a fonte oficial; o
   Lucas nunca registra venda, só recebimento, e sempre confirma o valor antes. Falta testar
   com a conta real do Kyte na multimídia.
-- **Mapa:** a rota ou o cliente escolhido continua no Mapa ao ir para outra aba e voltar.
+- **Mapa:** a rota ou o cliente escolhido continua no Mapa ao ir para outra aba e voltar. A busca tem Favoritos (Casa, Trabalho, Rota de hoje), clientes com tags de região e recentes com "…" (01/12).
   Chegada/min/km vêm da rota real no app; no Preview são números de exemplo.
   A busca separa "Clientes" e "Lugares" (qualquer endereço); zoom só na pinça (sem + e −).
   **Sem internet (01/12):** com o mapa da região baixado em Ajustes → Mapa sem internet, o
@@ -94,6 +94,82 @@ ligação não estavam iguais aos do WhatsApp.
   foto no meio e a barra arredondada só com ícones (mensagem, alto-falante, silenciar e
   encerrar). Continua sem vídeo.
 - Falta testar no Android com a conta real (encaminhar com mensagem extra pelo WhatsApp Web).
+### 2026-12-01 14:45 — Comanda: PDF baixa o arquivo, sem Email, "Enviar para" corrigido
+
+Pedido do usuário (prints 10 e 11): tirar o Email da comanda, o PDF só baixar o PDF da
+comanda, e a janela "Enviar para" rolava demais (o último contato parava quase no topo) e
+tinha a animação de entrada e saída quebrada.
+
+- **PDF** (multimídia e celular): baixa "Comanda N - Cliente.pdf", sem abrir impressão nem
+  compartilhar. No Android, na primeira vez o seletor de pasta abre em Download; a pasta
+  fica salva e das próximas vezes o PDF vai direto, com o aviso "PDF salvo em Download".
+  No Preview é o download do navegador. O arquivo é gerado no próprio app
+  (`kyte/print/pdf.ts`, com teste), no formato da comanda impressa.
+- **Email** saiu da barra da comanda (ficam PDF, Imprimir e Compartilhar).
+- **"Enviar para"** (`whatsapp/share-sheet.tsx`): a lista termina no último contato (sem
+  a folga fixa de antes) e, com alguém escolhido, para logo acima da barra de envio. A
+  folha só entra depois de medida, sobe e desce no thread nativo, e fechar várias vezes
+  seguidas (×, fundo, Enviar) não quebra mais a saída. Ganhou `title` e `thumb` opcionais.
+- As listas de contatos do "Enviar para" ficaram num lugar só (`whatsapp/share-targets.ts`),
+  usado pelo recibo do Kyte e pelo "Compartilhar localização" do Mapa.
+- Falta testar no aparelho: gravar o PDF na pasta escolhida.
+
+### 2026-12-01 14:33 — Busca do Mapa sem opções repetidas
+
+Pedido do usuário: a busca do Mapa repetia o que o cartão do destino já tem (Clientes e
+Rotas), o atalho Clientes levava para o Kyte, e o "…" dos recentes e o "Compartilhar
+localização" não faziam nada.
+
+- **Favoritos** no lugar dos atalhos Clientes/Rotas (celular e multimídia): **Casa**,
+  **Trabalho** e **Rota de hoje**. Casa/Trabalho sem endereço mostram "Adicionar": a busca
+  abre para escolher um cliente ou lugar e grava o endereço (segurar troca; "Remover" apaga).
+  Com endereço, tocar traça a rota até lá. "Rota de hoje" abre "Começar rota?" com a última
+  rota montada (no celular, também dá para montar uma nova).
+- **Clientes** aparecem direto na busca, com **tags de região** (no app, os bairros dos
+  clientes do Kyte; no Preview, as regiões de exemplo). "Ver todos" mostra a lista inteira
+  ali mesmo, sem ir para o Kyte.
+- **Recentes de verdade**: todo cliente ou lugar escolhido entra nos recentes (até 8,
+  gravados no aparelho). O **"…"** abre embaixo da linha **Editar** (nome e endereço),
+  **Compartilhar** e **Apagar**; nada abre por cima da tela, então nada fica cortado.
+- **Compartilhar localização** (e Compartilhar de um recente) abre o mesmo "Enviar para" do
+  WhatsApp do recibo do Kyte: no app, a conversa abre com o texto e o link do mapa escritos
+  e a pessoa toca em enviar; no Preview chega como localização nas conversas simuladas.
+- Saíram as repetições: no celular, a seção "Rota de hoje" e "Montar rota do dia" (ficam em
+  Rota de hoje); na busca, o chip "Rota de hoje"; na multimídia, a linha "Começar: …".
+- Código: `map/places-model.ts` (regras + testes), `map/places.ts` (Casa, Trabalho e
+  recentes no aparelho), `map/search-parts.tsx` (Favoritos, Clientes, Recentes),
+  `map/share-host.tsx` ("Enviar para" por cima do Mapa), `map/phone-sheet.tsx`,
+  `map/car-search.tsx`, `map/stops.tsx` (grava os recentes).
+- Falta testar no aparelho: a localização atual (GPS) no texto compartilhado.
+
+### 2026-12-01 14:30 — Ajustes: toda opção com função de verdade
+
+Pedido do usuário: a tela de Ajustes tinha botões que não faziam nada. Agora cada linha faz
+algo no app instalado (sem dados de exemplo) e o que não tinha como funcionar saiu.
+
+- **Conta** (linha do topo): mostra o nome da loja do Kyte (antes era um nome fixo e um
+  "plano Pro" que não existe). Abre a subpágina Conta: Kyte (entrar/abrir, diagnóstico, sair),
+  WhatsApp (abrir/conectar) e a impressora da comanda escolhida.
+- **Respostas por voz** (Lucas): desligado, o Lucas responde só pela legenda e volta a ouvir
+  depois do tempo de leitura. Fica salvo no aparelho.
+- **Navegação com voz**: liga/desliga a fala das manobras na rota (fica salvo).
+- **Modo offline**: ligado, o Lucas e o mapa usam só o que está no aparelho (IA offline,
+  mapa baixado), mesmo com internet. Desligado por padrão (antes era um botão sem efeito).
+- **Permissões**: subpágina com o estado real de Localização, Microfone e Dispositivos por
+  perto (impressora Bluetooth). Toque pede a permissão; recusada de vez, abre os ajustes do
+  aparelho. Lê de novo ao voltar dos ajustes.
+- **Sobre**: versão e número da compilação do APK, commit, aparelho, "Baixar a versão mais
+  nova" (APK do automotive-latest), serviços usados e o tempo de resposta (antes ficava solto
+  na lista).
+- **Sair da conta**: pede confirmação; sai do Kyte neste aparelho e volta para o início (o
+  WhatsApp continua vinculado).
+- **Saíram**: Idioma (o app só tem português) e as linhas só informativas "Mapa" e "Kyte" de
+  integrações (o Kyte foi para a Conta; os serviços, para Sobre).
+- Subpáginas abrem com "‹ Ajustes" e o voltar do Android volta para a lista.
+- Código: `src/settings/` (prefs com teste, permissions, bluetooth, pages),
+  `app/(main)/configuracoes.tsx`, `havena/voice.ts`, `havena/connectivity.ts`,
+  `map/navigation.ts`; o workflow do APK passa número da compilação e commit para o app.
+- Falta testar no aparelho: pedidos de permissão e o download do APK pelo navegador.
 
 ### 2026-12-01 07:45 — Mapa sem internet (rota, voz e busca na região baixada)
 

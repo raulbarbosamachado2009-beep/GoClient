@@ -1,6 +1,7 @@
 import { pickAssistantVoice } from '@goclient/core';
 import * as Speech from 'expo-speech';
 import { Platform } from 'react-native';
+import { readingMs, voiceRepliesPref } from '../settings/prefs';
 import { lucasLog } from './log';
 
 /**
@@ -81,6 +82,13 @@ export function say(
   };
   const interrupt = () => finish(handlers.onStopped);
   current = interrupt;
+  // Ajustes → "Respostas por voz" desligado: só a legenda, pelo tempo de leitura.
+  if (!voiceRepliesPref.get()) {
+    started = true;
+    handlers.onStart();
+    stall = setTimeout(() => finish(handlers.onDone), readingMs(text));
+    return;
+  }
   const go = (withVoice: boolean) => {
     if (my !== token) return;
     const a = ++attempt;

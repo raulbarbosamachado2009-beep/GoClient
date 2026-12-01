@@ -37,6 +37,9 @@ jobs:
     env:
       EXPO_PUBLIC_ORS_API_KEY: ${{ secrets.ORS_API_KEY }}
       EXPO_PUBLIC_NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      # Ajustes → Sobre: número da compilação e o commit do APK.
+      EXPO_PUBLIC_BUILD_NUMBER: ${{ github.run_number }}
+      EXPO_PUBLIC_BUILD_COMMIT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
 

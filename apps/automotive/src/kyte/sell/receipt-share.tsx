@@ -1,10 +1,11 @@
 import { View } from 'react-native';
 import { composeWhatsApp } from '../../integrations/contact';
-import { SendToSheet, type ShareTarget } from '../../whatsapp/share-sheet';
-import { CHATS, CONTACTS, type SimMessage } from '../../whatsapp/sim/data';
+import { SendToSheet } from '../../whatsapp/share-sheet';
+import { kyteShareTargets, simShareTargets } from '../../whatsapp/share-targets';
+import { CONTACTS, type SimMessage } from '../../whatsapp/sim/data';
 import { deliver, simNow } from '../../whatsapp/sim/outbox';
 import { type ReceiptData, receiptPlainText } from '../print/escpos';
-import { cachedCustomers, PREVIEW } from '../store';
+import { PREVIEW } from '../store';
 
 /**
  * "Compartilhar" do recibo: abre o "Enviar para" do WhatsApp.
@@ -29,25 +30,8 @@ export function ReceiptShare({
   const thumb = <ReceiptThumb />;
 
   if (PREVIEW) {
+    const { frequent, recent } = simShareTargets();
     const byId = new Map(CONTACTS.map((c) => [c.id, c]));
-    const target = (id: string): ShareTarget | null => {
-      const c = byId.get(id);
-      if (!c) return null;
-      return {
-        id: c.id,
-        name: c.name,
-        group: !!c.members,
-        sub: c.members ? c.members.join(', ') : c.about,
-      };
-    };
-    const frequent = CONTACTS.filter((c) => c.favorite)
-      .map((c) => target(c.id))
-      .filter((t): t is ShareTarget => !!t);
-    const seen = new Set(frequent.map((t) => t.id));
-    const recent = CHATS.map((ch) => ch.contact)
-      .filter((id) => !seen.has(id))
-      .map(target)
-      .filter((t): t is ShareTarget => !!t);
     return (
       <SendToSheet
         frequent={frequent}
@@ -92,13 +76,7 @@ export function ReceiptShare({
   }
 
   // App: clientes do Kyte com telefone (o do recibo primeiro).
-  const customers = (cachedCustomers() ?? []).filter((c) => c.phone.trim());
-  const own = r.customer?.phone ? r.customer : null;
-  const frequent: ShareTarget[] = own ? [{ id: 'recibo', name: own.name, sub: own.phone }] : [];
-  const recent: ShareTarget[] = customers
-    .filter((c) => !own || c.phone !== own.phone)
-    .slice(0, 40)
-    .map((c) => ({ id: c.id, name: c.name, sub: c.phone }));
+  const { frequent, recent, people } = kyteShareTargets(r.customer);
   return (
     <SendToSheet
       single
@@ -108,10 +86,7 @@ export function ReceiptShare({
       onClose={onClose}
       onSend={(ids, caption) => {
         const id = ids[0];
-        const who =
-          id === 'recibo' && own
-            ? { name: own.name, phone: own.phone }
-            : customers.find((c) => c.id === id);
+        const who = people.find((c) => c.id === id);
         if (!who) return;
         const text = [caption, receiptPlainText(r)].filter(Boolean).join('\n\n');
         if (composeWhatsApp({ to: who.name, phone: who.phone, text }, router) === 'invalid')

@@ -1,5 +1,6 @@
 import * as Speech from 'expo-speech';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { navVoicePref } from '../settings/prefs';
 import type { LatLng, LiveRoute, RouteStep } from './routing';
 
 /**
@@ -98,7 +99,8 @@ export function useTurnByTurn({
 }
 
 function say(text: string) {
-  if (!text) return;
+  // Ajustes → "Navegação com voz" desligado: só as setas e a distância na tela.
+  if (!text || !navVoicePref.get()) return;
   Speech.stop();
   Speech.speak(text, { language: 'pt-BR', rate: 1.0 });
 }
