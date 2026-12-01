@@ -11,6 +11,7 @@ import {
 import {
   Animated,
   Easing,
+  type GestureResponderEvent,
   Image,
   Pressable,
   Text as RNText,
@@ -25,7 +26,14 @@ import { usePhone } from '../../layout/form-factor';
 import { FONT, useColors } from '../../theme';
 import { Appear, Presence } from '../../ui/motion';
 import { Touchable } from '../../ui/primitives';
-import { LIVE_ENABLED, liveCmd, livePhoto, setRawWhatsApp, useLive } from '../live/store';
+import {
+  LIVE_ENABLED,
+  liveCmd,
+  liveForward,
+  livePhoto,
+  setRawWhatsApp,
+  useLive,
+} from '../live/store';
 import { AttachBody, AttachMenu, previewOf, showsText } from './attach';
 import { startCall } from './call';
 import { CallPanel } from './call-layer';
@@ -44,8 +52,11 @@ import {
   copyText,
   DeleteSheet,
   ForwardSheet,
+  type ForwardTarget,
+  type MenuAnchor,
   MessageMenu,
   MessageMotion,
+  measureAnchor,
   QuoteInBubble,
   quoteText,
   ReactionChip,
@@ -56,7 +67,7 @@ import {
 import {
   deletedForAll,
   edited,
-  forwardCopy,
+  forwardBatch,
   quoteFor,
   toggleReaction,
   updateMessage,
@@ -542,18 +553,27 @@ function WhatsAppCar() {
             if (live) void liveCmd({ cmd: 'edit', id: m.id, text });
             else setChats((cur) => updateMessage(cur, chat.id, m.id, (x) => edited(x, text)));
           }}
-          onForward={(m, ids) => {
+          onForward={(m, ids, note) => {
             if (live) {
-              void liveCmd({ cmd: 'forward', id: m.id, to: ids });
+              void liveForward(m.id, ids, note, chat.id);
               return;
             }
             ids.forEach((to, i) => {
-              push(to, [forwardCopy(m, `f${Date.now()}${i}`, simNow())]);
+              push(to, forwardBatch(m, note, Date.now() * 10 + i, simNow()));
             });
           }}
           forwardTo={chats
             .filter((c) => c.id !== chat.id)
-            .map((c) => ({ id: c.id, name: contactOf(c.contact)?.name ?? c.id }))}
+            .map((c) => {
+              const who = contactOf(c.contact);
+              return {
+                id: c.id,
+                name: who?.name ?? c.id,
+                photo: who?.photo,
+                group: !!who?.members,
+                sub: who?.members?.join(', ') || who?.about,
+              };
+            })}
           onAttach={(kind) => (live ? setRawWhatsApp(true) : push(chat.id, [attachMessage(kind)]))}
           onVoice={(clip) => chat && push(chat.id, [voiceMessage(clip)])}
           onUnblock={() =>
@@ -1338,14 +1358,18 @@ function Conversation({
   onReact: (msg: SimMessage, emoji: string) => void;
   onDelete: (msg: SimMessage, everyone: boolean) => void;
   onEdit: (msg: SimMessage, text: string) => void;
-  onForward: (msg: SimMessage, chatIds: string[]) => void;
-  forwardTo: { id: string; name: string }[];
+  onForward: (msg: SimMessage, chatIds: string[], note: string) => void;
+  forwardTo: ForwardTarget[];
 }) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const root = useRef<ComponentRef<typeof View>>(null);
   const [draft, setDraft] = useState('');
   const [attach, setAttach] = useState(false);
   const [menuFor, setMenuFor] = useState<SimMessage | null>(null);
+  const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
+  // Cabeçalho e rodapé da conversa: o menu de segurar não os cobre.
+  const [headH, setHeadH] = useState(0);
+  const [footH, setFootH] = useState(0);
   const [replying, setReplying] = useState<SimMessage | null>(null);
   const [editing, setEditing] = useState<SimMessage | null>(null);
   const [deleting, setDeleting] = useState<SimMessage | null>(null);
@@ -1467,7 +1491,10 @@ function Conversation({
   return (
     <View ref={root} collapsable={false} style={{ flex: 1, backgroundColor: P.wall }}>
       <Wallpaper dark={P.dark} tile={Math.round(460 * S.k)} />
-      <View style={{ backgroundColor: P.head, borderBottomWidth: 1, borderBottomColor: P.line }}>
+      <View
+        onLayout={(e) => setHeadH(e.nativeEvent.layout.height)}
+        style={{ backgroundColor: P.head, borderBottomWidth: 1, borderBottomColor: P.line }}
+      >
         {header}
       </View>
       <ScrollView
@@ -1551,7 +1578,19 @@ function Conversation({
                     selected={selecting?.has(m.id)}
                     selecting={!!selecting}
                     onPress={select}
-                    onLongPress={selecting || m.deleted ? undefined : () => setMenuFor(m)}
+                    onLongPress={
+                      selecting || m.deleted
+                        ? undefined
+                        : (e) =>
+                            measureAnchor(
+                              e.currentTarget as unknown as ComponentRef<typeof View>,
+                              root.current,
+                              (a) => {
+                                setAnchor(a);
+                                setMenuFor(m);
+                              },
+                            )
+                    }
                   />
                 </SwipeReply>
                 {!!m.reactions?.length && (
@@ -1573,50 +1612,52 @@ function Conversation({
           </Text>
         )}
       </ScrollView>
-      {blocked ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={onUnblock}
-          style={[styles.center, { backgroundColor: P.bar, paddingVertical: 28, gap: 6 }]}
-        >
-          <Text size={S.sub} color={P.sub}>
-            Você bloqueou este contato.
-          </Text>
-          <Text size={S.sub} weight="medium" color={P.greenInk}>
-            Toque para desbloquear
-          </Text>
-        </Pressable>
-      ) : (
-        <>
-          {bar && (
-            <View style={{ backgroundColor: P.bar, paddingTop: px(4) }}>
-              <ReplyBar
-                key={bar.id + (editing ? 'e' : 'r')}
-                T={T}
-                px={px}
-                title={nameOf(bar)}
-                msg={bar}
-                accent={bar.out ? P.green : QUOTE_INK}
-                editing={!!editing}
-                onClose={() => {
-                  if (editing) setDraft('');
-                  setReplying(null);
-                  setEditing(null);
-                }}
-              />
-            </View>
-          )}
-          <Composer
-            P={P}
-            S={S}
-            value={draft}
-            onChange={setDraft}
-            onSend={submit}
-            onAttach={() => setAttach(true)}
-            onVoice={onVoice}
-          />
-        </>
-      )}
+      <View onLayout={(e) => setFootH(e.nativeEvent.layout.height)}>
+        {blocked ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onUnblock}
+            style={[styles.center, { backgroundColor: P.bar, paddingVertical: 28, gap: 6 }]}
+          >
+            <Text size={S.sub} color={P.sub}>
+              Você bloqueou este contato.
+            </Text>
+            <Text size={S.sub} weight="medium" color={P.greenInk}>
+              Toque para desbloquear
+            </Text>
+          </Pressable>
+        ) : (
+          <>
+            {bar && (
+              <View style={{ backgroundColor: P.bar, paddingTop: px(4) }}>
+                <ReplyBar
+                  key={bar.id + (editing ? 'e' : 'r')}
+                  T={T}
+                  px={px}
+                  title={nameOf(bar)}
+                  msg={bar}
+                  accent={bar.out ? P.green : QUOTE_INK}
+                  editing={!!editing}
+                  onClose={() => {
+                    if (editing) setDraft('');
+                    setReplying(null);
+                    setEditing(null);
+                  }}
+                />
+              </View>
+            )}
+            <Composer
+              P={P}
+              S={S}
+              value={draft}
+              onChange={setDraft}
+              onSend={submit}
+              onAttach={() => setAttach(true)}
+              onVoice={onVoice}
+            />
+          </>
+        )}
+      </View>
       {attach && (
         <AttachMenu
           C={P}
@@ -1632,7 +1673,8 @@ function Conversation({
           T={T}
           px={px}
           msg={menuFor}
-          target={root}
+          anchor={anchor}
+          safe={{ top: headH, bottom: footH }}
           preview={
             <Bubble P={P} S={S} msg={menuFor} tail group={!!contact.members} selecting={false} />
           }
@@ -1655,7 +1697,8 @@ function Conversation({
           T={T}
           px={px}
           chats={forwardTo}
-          onSend={(ids) => onForward(forwarding, ids)}
+          phone={S.phone}
+          onSend={(ids, note) => onForward(forwarding, ids, note)}
           onClose={() => setForwarding(null)}
         />
       )}
@@ -1682,8 +1725,8 @@ function Bubble({
   selected?: boolean;
   selecting: boolean;
   onPress?: () => void;
-  /** Segurar: menu da mensagem. */
-  onLongPress?: () => void;
+  /** Segurar: menu da mensagem (o evento serve para medir onde a mensagem está). */
+  onLongPress?: (e: GestureResponderEvent) => void;
 }) {
   const px = (pt: number) => Math.round(pt * S.k);
   const R = Math.round(7.5 * S.k);

@@ -4,7 +4,7 @@ import { PHONE_SCROLL_END, useSystemInsets } from '../../layout/form-factor';
 import { usePrototype } from '../../prototype/state';
 import { FONT, nativeDriver } from '../../theme';
 import { Touchable } from '../../ui/primitives';
-import { liveCmd, setRawWhatsApp, useLive } from '../live/store';
+import { liveCmd, liveForward, setRawWhatsApp, useLive } from '../live/store';
 import { previewOf } from './attach';
 import { startCall } from './call';
 import {
@@ -20,7 +20,7 @@ import { quoteText } from './msg-actions';
 import {
   deletedForAll,
   edited,
-  forwardCopy,
+  forwardBatch,
   quoteFor,
   toggleReaction,
   updateMessage,
@@ -57,7 +57,7 @@ type Screen =
   | { kind: 'root' }
   | { kind: 'chat'; id: string }
   | { kind: 'profile'; id: string; from: 'chat' | 'calls' }
-  | { kind: 'new'; mode: 'chat' | 'call' };
+  | { kind: 'new'; mode: 'chat' | 'call' | 'photo' };
 
 export function PhoneWhatsApp() {
   const P = usePalette();
@@ -168,6 +168,16 @@ export function PhoneWhatsApp() {
           if (mode === 'call') {
             pop();
             ring(id);
+          } else if (mode === 'photo') {
+            // Câmera da lista: a foto vai para a conversa escolhida, que abre em seguida.
+            setStack([{ kind: 'root' }]);
+            if (live) {
+              openChat(id);
+              setRawWhatsApp(true);
+              return;
+            }
+            sendOut(id, [attachMessage('photo')]);
+            openChat(id);
           } else {
             setStack([{ kind: 'root' }]);
             openChat(id);
@@ -233,18 +243,27 @@ export function PhoneWhatsApp() {
           if (live) void liveCmd({ cmd: 'edit', id: m.id, text });
           else setChats((cur) => updateMessage(cur, top.id, m.id, (x) => edited(x, text)));
         }}
-        onForward={(m, ids) => {
+        onForward={(m, ids, note) => {
           if (live) {
-            void liveCmd({ cmd: 'forward', id: m.id, to: ids });
+            void liveForward(m.id, ids, note, top.id);
             return;
           }
           ids.forEach((to, i) => {
-            append(to, forwardCopy(m, `f${Date.now()}${i}`, simNow()));
+            for (const x of forwardBatch(m, note, Date.now() * 10 + i, simNow())) append(to, x);
           });
         }}
         forwardTo={chats
           .filter((c) => c.id !== top.id)
-          .map((c) => ({ id: c.id, name: contactOf(c.contact)?.name ?? c.id }))}
+          .map((c) => {
+            const who = contactOf(c.contact);
+            return {
+              id: c.id,
+              name: who?.name ?? c.id,
+              photo: who?.photo,
+              group: !!who?.members,
+              sub: who?.members?.join(', ') || who?.about,
+            };
+          })}
         onAttach={(kind) => (live ? setRawWhatsApp(true) : sendOut(top.id, [attachMessage(kind)]))}
         onVoice={(clip) => sendOut(top.id, [voiceMessage(clip)])}
       />
@@ -322,6 +341,12 @@ export function PhoneWhatsApp() {
         contactOf={contactOf}
         onToggle={() => setTab('calls')}
         onNew={() => push({ kind: 'new', mode: 'chat' })}
+        onCamera={() => push({ kind: 'new', mode: 'photo' })}
+        onReadAll={
+          live
+            ? undefined
+            : () => setChats((cur) => cur.map((c) => (c.unread ? { ...c, unread: 0 } : c)))
+        }
         onOpen={openChat}
       />
     );
@@ -456,6 +481,8 @@ function ChatsScreen({
   contactOf,
   onToggle,
   onNew,
+  onCamera,
+  onReadAll,
   onOpen,
 }: {
   P: Palette;
@@ -464,11 +491,15 @@ function ChatsScreen({
   contactOf: (id: string) => SimContact | undefined;
   onToggle: () => void;
   onNew: () => void;
+  onCamera: () => void;
+  /** Só no Preview (no app instalado quem marca é o WhatsApp). */
+  onReadAll?: () => void;
   onOpen: (id: string) => void;
 }) {
   const insets = useSystemInsets();
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
+  const [menu, setMenu] = useState(false);
   const unread = chats.filter((c) => c.unread).length;
   const groups = chats.filter((c) => contactOf(c.contact)?.members).length;
   const list = chats.filter((c) => {
@@ -480,115 +511,191 @@ function ChatsScreen({
     if (filter === 'groups') return !!who.members;
     return true;
   });
+  // Mesmos nomes do WhatsApp do iPhone (Tudo, Não lidas, Favoritas, Grupos).
   const chips: { k: Filter; label: string; n?: number }[] = [
-    { k: 'all', label: 'Todas' },
+    { k: 'all', label: 'Tudo' },
     { k: 'unread', label: 'Não lidas', n: unread },
-    { k: 'fav', label: 'Favoritos' },
+    { k: 'fav', label: 'Favoritas' },
     { k: 'groups', label: 'Grupos', n: groups },
   ];
+  const menuItems: { label: string; icon: IconName; run: () => void }[] = [
+    { label: 'Ligações', icon: 'call-outline', run: onToggle },
+    ...(onReadAll && unread
+      ? [{ label: 'Ler tudo', icon: 'checkmark-done-outline' as IconName, run: onReadAll }]
+      : []),
+    { label: 'Nova conversa', icon: 'create-outline', run: onNew },
+  ];
   return (
-    <ScrollView
-      style={{ flex: 1 }}
-      contentContainerStyle={{ paddingTop: insets.top + u(8), paddingBottom: PHONE_SCROLL_END }}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-    >
-      {/* Título no topo, com Ligações e "+" juntos à direita (pedido de 26/11/2026). */}
-      <View style={styles.head}>
-        <Text pt={34} weight="bold" color={P.ink} lines={1} style={{ flex: 1 }}>
+    <View style={{ flex: 1 }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingTop: insets.top + u(4), paddingBottom: PHONE_SCROLL_END }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* Como no WhatsApp do iPhone: "…" à esquerda; câmera e "+" verde à direita; o
+            título grande fica na linha de baixo (01/12/2026). */}
+        <View style={[styles.bar, { paddingHorizontal: u(16) }]}>
+          <Round
+            P={P}
+            icon="ellipsis-horizontal"
+            label="Mais opções"
+            onPress={() => setMenu(true)}
+          />
+          <View style={{ flex: 1 }} />
+          <Round P={P} icon="camera-outline" label="Câmera" onPress={onCamera} />
+          <Round P={P} icon="add" label="Nova conversa" filled onPress={onNew} />
+        </View>
+        <Text
+          pt={34}
+          weight="bold"
+          color={P.ink}
+          lines={1}
+          style={{ paddingHorizontal: u(16), marginTop: u(4), marginBottom: u(8) }}
+        >
           Conversas
         </Text>
-        <Round P={P} icon="call-outline" label="Ir para Ligações" onPress={onToggle} />
-        <Round P={P} icon="add" label="Nova conversa" filled onPress={onNew} />
-      </View>
-      <Search P={P} value={q} onChange={setQ} placeholder="Pesquisar" />
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ flexGrow: 0, flexShrink: 0 }}
-        contentContainerStyle={{ gap: u(8), paddingHorizontal: u(16), paddingVertical: u(12) }}
-      >
-        {chips.map((c) => {
-          const on = filter === c.k;
+        <Search P={P} value={q} onChange={setQ} placeholder="Pesquisar" />
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ flexGrow: 0, flexShrink: 0 }}
+          contentContainerStyle={{ gap: u(8), paddingHorizontal: u(16), paddingVertical: u(12) }}
+        >
+          {chips.map((c) => {
+            const on = filter === c.k;
+            return (
+              <Touchable
+                key={c.k}
+                accessibilityRole="button"
+                accessibilityLabel={c.label}
+                accessibilityState={{ selected: on }}
+                onPress={() => setFilter(c.k)}
+                scaleTo={0.94}
+                style={{
+                  height: u(32),
+                  paddingHorizontal: u(14),
+                  borderRadius: u(16),
+                  backgroundColor: on ? P.chipOn : P.button,
+                  justifyContent: 'center',
+                }}
+              >
+                <Text pt={15} weight="medium" color={on ? P.chipOnInk : P.sub}>
+                  {c.label}
+                  {c.n ? ` ${c.n}` : ''}
+                </Text>
+              </Touchable>
+            );
+          })}
+        </ScrollView>
+        {list.map((c, i) => {
+          const who = contactOf(c.contact) as SimContact;
+          const last = lastOf(c);
           return (
-            <Touchable
-              key={c.k}
+            <Pressable
+              key={c.id}
               accessibilityRole="button"
-              accessibilityLabel={c.label}
-              onPress={() => setFilter(c.k)}
-              scaleTo={0.94}
-              style={{
-                height: u(34),
-                paddingHorizontal: u(13),
-                borderRadius: u(17),
-                borderWidth: 1,
-                borderColor: on ? P.chipOn : P.chipLine,
-                backgroundColor: on ? P.chipOn : P.chip,
-                justifyContent: 'center',
-              }}
+              accessibilityLabel={who.name}
+              onPress={() => onOpen(c.id)}
+              style={({ pressed }) => [
+                styles.row,
+                { paddingLeft: u(16), backgroundColor: pressed ? P.press : 'transparent' },
+              ]}
             >
-              <Text pt={15} weight="medium" color={on ? P.chipOnInk : P.sub}>
-                {c.label}
-                {c.n ? ` ${c.n}` : ''}
-              </Text>
-            </Touchable>
+              <Avatar P={P} pt={52} group={!!who.members} uri={who.photo} />
+              <View
+                style={{
+                  flex: 1,
+                  marginLeft: u(12),
+                  paddingRight: u(16),
+                  paddingVertical: u(10),
+                  minHeight: u(76),
+                  justifyContent: 'center',
+                  borderBottomWidth: i < list.length - 1 ? StyleSheet.hairlineWidth * 2 : 0,
+                  borderBottomColor: P.line,
+                  gap: u(1),
+                }}
+              >
+                <View style={styles.between}>
+                  <Text pt={17} weight="semibold" color={P.ink} lines={1} style={{ flex: 1 }}>
+                    {who.name}
+                  </Text>
+                  <Text pt={15} color={c.unread ? P.greenInk : P.sub}>
+                    {whenOf(last)}
+                  </Text>
+                </View>
+                <View style={[styles.between, { alignItems: 'flex-start' }]}>
+                  <LastLine P={P} msg={last} />
+                  {!!c.unread && (
+                    <View style={[styles.count, { backgroundColor: P.green, marginTop: u(1) }]}>
+                      <Text pt={13} weight="semibold" color="#FFFFFF">
+                        {c.unread}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              </View>
+            </Pressable>
           );
         })}
+        {list.length === 0 && (
+          <Text pt={15} color={P.sub} style={{ textAlign: 'center', marginTop: u(40) }}>
+            {filter === 'unread'
+              ? 'Nenhuma conversa não lida.'
+              : filter === 'fav'
+                ? 'Nenhuma conversa favorita.'
+                : 'Nenhuma conversa aqui.'}
+          </Text>
+        )}
       </ScrollView>
-      {list.map((c, i) => {
-        const who = contactOf(c.contact) as SimContact;
-        const last = lastOf(c);
-        return (
+      {menu && (
+        <View style={StyleSheet.absoluteFill}>
           <Pressable
-            key={c.id}
-            accessibilityRole="button"
-            accessibilityLabel={who.name}
-            onPress={() => onOpen(c.id)}
-            style={({ pressed }) => [
-              styles.row,
-              { paddingLeft: u(16), backgroundColor: pressed ? P.press : 'transparent' },
+            accessibilityLabel="Fechar menu"
+            onPress={() => setMenu(false)}
+            style={StyleSheet.absoluteFill}
+          />
+          <View
+            style={[
+              styles.pop,
+              {
+                top: insets.top + u(4) + u(52),
+                left: u(16),
+                backgroundColor: P.dark ? '#232424' : '#FFFFFF',
+              },
             ]}
           >
-            <Avatar P={P} pt={56} group={!!who.members} uri={who.photo} />
-            <View
-              style={{
-                flex: 1,
-                marginLeft: u(12),
-                paddingRight: u(16),
-                paddingVertical: u(12),
-                borderBottomWidth: i < list.length - 1 ? 1 : 0,
-                borderBottomColor: P.line,
-                gap: u(2),
-              }}
-            >
-              <View style={styles.between}>
-                <Text pt={17} weight="semibold" color={P.ink} lines={1} style={{ flex: 1 }}>
-                  {who.name}
+            {menuItems.map((m, i) => (
+              <Pressable
+                key={m.label}
+                accessibilityRole="button"
+                accessibilityLabel={m.label}
+                onPress={() => {
+                  setMenu(false);
+                  m.run();
+                }}
+                style={({ pressed }) => [
+                  styles.row,
+                  {
+                    height: u(46),
+                    paddingHorizontal: u(16),
+                    gap: u(12),
+                    borderTopWidth: i ? StyleSheet.hairlineWidth * 2 : 0,
+                    borderTopColor: P.line,
+                    backgroundColor: pressed ? P.press : 'transparent',
+                  },
+                ]}
+              >
+                <Text pt={17} color={P.ink} style={{ flex: 1 }}>
+                  {m.label}
                 </Text>
-                <Text pt={14} color={c.unread ? P.greenInk : P.sub}>
-                  {whenOf(last)}
-                </Text>
-              </View>
-              <View style={styles.between}>
-                <LastLine P={P} msg={last} />
-                {!!c.unread && (
-                  <View style={[styles.count, { backgroundColor: P.green }]}>
-                    <Text pt={13} weight="semibold" color="#FFFFFF">
-                      {c.unread}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            </View>
-          </Pressable>
-        );
-      })}
-      {list.length === 0 && (
-        <Text pt={15} color={P.sub} style={{ textAlign: 'center', marginTop: u(40) }}>
-          Nenhuma conversa aqui.
-        </Text>
+                <Icon name={m.icon} pt={20} color={P.ink} />
+              </Pressable>
+            ))}
+          </View>
+        </View>
       )}
-    </ScrollView>
+    </View>
   );
 }
 
@@ -596,10 +703,11 @@ function LastLine({ P, msg }: { P: Palette; msg?: SimMessage }) {
   if (!msg) return <View style={{ flex: 1 }} />;
   const { icon, text } = previewOf(msg);
   return (
-    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: u(4) }}>
+    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: u(4) }}>
       {msg.out && <Icon name="checkmark-done" pt={17} color={P.tick} />}
       {icon && <Icon name={icon} pt={15} color={P.sub} />}
-      <Text pt={15} color={P.sub} lines={1} style={{ flex: 1 }}>
+      {/* Até duas linhas, como no WhatsApp do iPhone. */}
+      <Text pt={15} color={P.sub} lines={2} style={{ flex: 1 }}>
         {msg.from ? `${msg.from}: ` : ''}
         {text}
       </Text>
@@ -653,7 +761,7 @@ function NewScreen({
   onPick,
 }: {
   P: Palette;
-  mode: 'chat' | 'call';
+  mode: 'chat' | 'call' | 'photo';
   contacts: SimContact[];
   onBack: () => void;
   onPick: (id: string) => void;
@@ -673,7 +781,11 @@ function NewScreen({
       <View style={[styles.bar, { paddingHorizontal: u(16) }]}>
         <Round P={P} icon="chevron-back" label="Voltar" onPress={onBack} />
         <Text pt={17} weight="semibold" color={P.ink} style={{ flex: 1, textAlign: 'center' }}>
-          {mode === 'call' ? 'Nova ligação' : 'Nova conversa'}
+          {mode === 'call'
+            ? 'Nova ligação'
+            : mode === 'photo'
+              ? 'Enviar foto para'
+              : 'Nova conversa'}
         </Text>
         <View style={{ width: u(44) }} />
       </View>
@@ -907,6 +1019,17 @@ const styles = StyleSheet.create({
     paddingBottom: u(10),
   },
   row: { flexDirection: 'row', alignItems: 'center' },
+  pop: {
+    position: 'absolute',
+    width: u(230),
+    borderRadius: u(14),
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 12,
+  },
   between: { flexDirection: 'row', alignItems: 'center', gap: u(8) },
   count: {
     minWidth: u(20),
