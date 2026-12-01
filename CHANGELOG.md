@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 14:30 — **Ajustes funcionando**: toda opção faz algo de verdade (Conta com Kyte, WhatsApp e impressora; respostas por voz do Lucas; navegação com voz; modo offline; Permissões; Sobre com versão e download do APK novo; sair com confirmação). Antes, no mesmo dia: 2026-12-01 07:45 — **Mapa sem internet**: em Ajustes → Mapa sem internet, baixa o mapa da região (25, 50 ou 100 km); sem internet o mapa, a rota com voz e a busca de lugares usam o que foi baixado. Antes, no mesmo dia: Lucas por cima de tudo e indo a qualquer lugar pela voz (07:40), WhatsApp com o design do GoClient (07:30), busca com "Clientes" e "Lugares" e cartão da rota no celular (07:15), Kyte real (07:10). Falta testar no aparelho._
+_Última atualização: 2026-12-01 15:00 — **Ajustes funcionando**: toda opção faz algo de verdade (Conta com Kyte, WhatsApp e impressora; respostas por voz do Lucas; navegação com voz; modo offline; Permissões; Sobre com versão e download do APK novo; sair com confirmação). Antes, no mesmo dia: 14:45 — **Comanda do Kyte**: o botão PDF baixa o PDF da comanda (no Android grava em Download), o Email saiu, e a janela "Enviar para" para de rolar no último contato e entra e sai sem tranco. Antes, no mesmo dia: busca do Mapa reorganizada (14:33), mapa sem internet (07:45)._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -27,7 +27,7 @@ _Última atualização: 2026-12-01 14:30 — **Ajustes funcionando**: toda opç�
   "o Claudio pagou 75", "qual o saldo do Claudio". A CONTA do Kyte é a fonte oficial; o
   Lucas nunca registra venda, só recebimento, e sempre confirma o valor antes. Falta testar
   com a conta real do Kyte na multimídia.
-- **Mapa:** a rota ou o cliente escolhido continua no Mapa ao ir para outra aba e voltar.
+- **Mapa:** a rota ou o cliente escolhido continua no Mapa ao ir para outra aba e voltar. A busca tem Favoritos (Casa, Trabalho, Rota de hoje), clientes com tags de região e recentes com "…" (01/12).
   Chegada/min/km vêm da rota real no app; no Preview são números de exemplo.
   A busca separa "Clientes" e "Lugares" (qualquer endereço); zoom só na pinça (sem + e −).
   **Sem internet (01/12):** com o mapa da região baixado em Ajustes → Mapa sem internet, o
@@ -40,6 +40,54 @@ _Última atualização: 2026-12-01 14:30 — **Ajustes funcionando**: toda opç�
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-12-01 14:45 — Comanda: PDF baixa o arquivo, sem Email, "Enviar para" corrigido
+
+Pedido do usuário (prints 10 e 11): tirar o Email da comanda, o PDF só baixar o PDF da
+comanda, e a janela "Enviar para" rolava demais (o último contato parava quase no topo) e
+tinha a animação de entrada e saída quebrada.
+
+- **PDF** (multimídia e celular): baixa "Comanda N - Cliente.pdf", sem abrir impressão nem
+  compartilhar. No Android, na primeira vez o seletor de pasta abre em Download; a pasta
+  fica salva e das próximas vezes o PDF vai direto, com o aviso "PDF salvo em Download".
+  No Preview é o download do navegador. O arquivo é gerado no próprio app
+  (`kyte/print/pdf.ts`, com teste), no formato da comanda impressa.
+- **Email** saiu da barra da comanda (ficam PDF, Imprimir e Compartilhar).
+- **"Enviar para"** (`whatsapp/share-sheet.tsx`): a lista termina no último contato (sem
+  a folga fixa de antes) e, com alguém escolhido, para logo acima da barra de envio. A
+  folha só entra depois de medida, sobe e desce no thread nativo, e fechar várias vezes
+  seguidas (×, fundo, Enviar) não quebra mais a saída. Ganhou `title` e `thumb` opcionais.
+- As listas de contatos do "Enviar para" ficaram num lugar só (`whatsapp/share-targets.ts`),
+  usado pelo recibo do Kyte e pelo "Compartilhar localização" do Mapa.
+- Falta testar no aparelho: gravar o PDF na pasta escolhida.
+
+### 2026-12-01 14:33 — Busca do Mapa sem opções repetidas
+
+Pedido do usuário: a busca do Mapa repetia o que o cartão do destino já tem (Clientes e
+Rotas), o atalho Clientes levava para o Kyte, e o "…" dos recentes e o "Compartilhar
+localização" não faziam nada.
+
+- **Favoritos** no lugar dos atalhos Clientes/Rotas (celular e multimídia): **Casa**,
+  **Trabalho** e **Rota de hoje**. Casa/Trabalho sem endereço mostram "Adicionar": a busca
+  abre para escolher um cliente ou lugar e grava o endereço (segurar troca; "Remover" apaga).
+  Com endereço, tocar traça a rota até lá. "Rota de hoje" abre "Começar rota?" com a última
+  rota montada (no celular, também dá para montar uma nova).
+- **Clientes** aparecem direto na busca, com **tags de região** (no app, os bairros dos
+  clientes do Kyte; no Preview, as regiões de exemplo). "Ver todos" mostra a lista inteira
+  ali mesmo, sem ir para o Kyte.
+- **Recentes de verdade**: todo cliente ou lugar escolhido entra nos recentes (até 8,
+  gravados no aparelho). O **"…"** abre embaixo da linha **Editar** (nome e endereço),
+  **Compartilhar** e **Apagar**; nada abre por cima da tela, então nada fica cortado.
+- **Compartilhar localização** (e Compartilhar de um recente) abre o mesmo "Enviar para" do
+  WhatsApp do recibo do Kyte: no app, a conversa abre com o texto e o link do mapa escritos
+  e a pessoa toca em enviar; no Preview chega como localização nas conversas simuladas.
+- Saíram as repetições: no celular, a seção "Rota de hoje" e "Montar rota do dia" (ficam em
+  Rota de hoje); na busca, o chip "Rota de hoje"; na multimídia, a linha "Começar: …".
+- Código: `map/places-model.ts` (regras + testes), `map/places.ts` (Casa, Trabalho e
+  recentes no aparelho), `map/search-parts.tsx` (Favoritos, Clientes, Recentes),
+  `map/share-host.tsx` ("Enviar para" por cima do Mapa), `map/phone-sheet.tsx`,
+  `map/car-search.tsx`, `map/stops.tsx` (grava os recentes).
+- Falta testar no aparelho: a localização atual (GPS) no texto compartilhado.
 
 ### 2026-12-01 14:30 — Ajustes: toda opção com função de verdade
 
