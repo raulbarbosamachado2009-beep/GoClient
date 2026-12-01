@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 19:30 — **App fluido de novo**: o fundo desfocado atrás das páginas da multimídia deixou de copiar a página a cada troca de aba e a cada 3 s no Preview (isso travava a tela por até 1,5 s, principalmente no WhatsApp e no Kyte); no aparelho a cópia passa a ser a cada 15 s. Os desfoques de movimento do Mapa só existem durante a animação. Antes, no mesmo dia: 15:00 — **Ajustes funcionando**: toda opção faz algo de verdade. 14:45 — **Comanda do Kyte** com PDF. Busca do Mapa reorganizada (14:33), mapa sem internet (07:45). Antes: "Enviar para" escurece a tela toda e fica dentro da moldura (15:15)._
+_Última atualização: 2026-12-01 20:00 — **Cartão do cliente no celular**: um cliente só não mostra Lista de outros, Situação fecha tocando no próprio botão e a aba fica do tamanho do conteúdo. Antes, 19:35: **Situação do cliente no Mapa**: no cartão do cliente (celular e multimídia) "Última venda" e "Histórico" viraram um botão só, **Situação**, que mostra quanto o cliente deve (Conta do Kyte), as vendas em aberto e a observação de cada venda (onde ficam as parcelas). Saiu a palavra "Destino" e os botões ficam colados nas informações do cliente. Antes, no mesmo dia: 19:30 — **App fluido de novo** (fundo desfocado sem copiar a página no Preview). 15:00 — Ajustes funcionando. 14:45 — Comanda do Kyte com PDF. Antes: "Enviar para" escurece a tela toda e fica dentro da moldura (15:15)._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -27,7 +27,7 @@ _Última atualização: 2026-12-01 19:30 — **App fluido de novo**: o fundo des
   "o Claudio pagou 75", "qual o saldo do Claudio". A CONTA do Kyte é a fonte oficial; o
   Lucas nunca registra venda, só recebimento, e sempre confirma o valor antes. Falta testar
   com a conta real do Kyte na multimídia.
-- **Mapa:** a rota ou o cliente escolhido continua no Mapa ao ir para outra aba e voltar. A busca tem Favoritos (Casa, Trabalho, Rota de hoje), clientes com tags de região e recentes com "…" (01/12).
+- **Mapa:** a rota ou o cliente escolhido continua no Mapa ao ir para outra aba e voltar. A busca tem Favoritos (Casa, Trabalho, Rota de hoje), clientes com tags de região e recentes com "…" (01/12). No cartão do cliente, o botão **Situação** mostra quanto ele deve, as vendas em aberto e a observação delas (parcelas) (01/12).
   Chegada/min/km vêm da rota real no app; no Preview são números de exemplo.
   A busca separa "Clientes" e "Lugares" (qualquer endereço); zoom só na pinça (sem + e −).
   **Sem internet (01/12):** com o mapa da região baixado em Ajustes → Mapa sem internet, o
@@ -40,6 +40,47 @@ _Última atualização: 2026-12-01 19:30 — **App fluido de novo**: o fundo des
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-12-01 20:00 — Cartão do cliente: Lista, Situação e altura (celular)
+
+Pedido do usuário, testando o Preview no celular:
+
+- **Um cliente só não puxa outros:** ao escolher um cliente fora da rota do dia, o cartão não
+  mostra mais "Lista" (antes listava as paradas da rota planejada). Na rota do dia com mais
+  de um cliente a Lista continua.
+- **Situação sem seta de voltar** no celular (aba e cartão de navegação): tocar de novo no
+  botão Situação fecha. Na multimídia, onde a Situação cobre o botão, a seta continua.
+- **Aba do celular do tamanho do conteúdo:** com pouca informação, a aba do cliente para
+  onde o conteúdo acaba em vez de subir até o topo da tela; com mais conteúdo (Situação com
+  várias vendas), cresce até o topo e rola. Opção `fit` do `DragSheet` em
+  `map/phone-sheet.tsx` (mede o cabeçalho e o conteúdo).
+
+### 2026-12-01 19:35 — Situação do cliente no cartão do Mapa
+
+Pedido do usuário: tirar a palavra "Destino", trocar "Última venda" e o botão da comanda por
+um botão **Situação** e deixar os botões mais perto das informações do cliente. A Situação
+mostra quanto o cliente deve e por quê; como a Brasil Cosméticos anota as parcelas na
+observação da venda, a observação aparece junto.
+
+- **Cartão do cliente** (celular navegando, aba do celular, multimídia com e sem rota): um
+  botão "Situação" no lugar de "Última venda" e "Histórico"; o WhatsApp continua. Sem rota,
+  não há mais a linha com "Destino" (na rota continua "Ver lista" e "Parada 1 de 5") e os
+  botões sobem para perto do nome.
+- **Situação:** "Deve R$ 900,00 · de 2 vendas em aberto" (ou "Sem dívidas" / crédito). O valor
+  vem do saldo da Conta do Kyte; sem saldo, é calculado pelas vendas fiado menos os
+  recebimentos registrados pelo Lucas. Embaixo, "Por que deve": as vendas fiado mais recentes
+  até cobrir a dívida (a mais antiga pode aparecer como "falta R$ 300,00, de R$ 450,00"),
+  cada uma com data, número, itens e a **observação inteira**, com o número de parcelas
+  quando dá para ler ("Observação · 3x"). Tocar numa venda abre a comanda no Kyte. Outras
+  vendas recentes com observação aparecem em seguida.
+- **Kyte:** a leitura das vendas agora traz a observação (`note`), e a venda feita pelo
+  GoClient guarda a observação do carrinho.
+- Código: `customerSituation`, `customerFor` e `installmentsIn` em `kyte/model.ts` (+ testes),
+  `map/situation.tsx` (novo), `map/nav-card.tsx`, `map/phone-sheet.tsx`, `screens/mapa.tsx`;
+  saíram `map/last-sale.tsx` e `map/client-history.tsx`. Exemplos do Preview em
+  `kyte/sample.ts` (Menezes Moda Masculina deve R$ 900 em duas vendas parceladas).
+- Falta conferir com a conta real do Kyte o nome do campo da observação e do pagamento
+  fiado.
 
 ### 2026-12-01 19:30 — App fluido de novo (Preview e multimídia)
 
