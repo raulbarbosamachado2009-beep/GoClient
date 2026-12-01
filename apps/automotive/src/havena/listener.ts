@@ -1,7 +1,9 @@
 import { commitSegment, joinTranscript } from '@goclient/core';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { useCallback, useEffect, useRef } from 'react';
+import { Platform } from 'react-native';
 import { isOnline } from './connectivity';
+import { lucasLog } from './log';
 import { type MicUser, mic } from './mic';
 import { offlineVoiceReady, prepareOfflineVoice } from './offline-voice';
 
@@ -20,7 +22,41 @@ const SILENCE_MS = 1100;
 const RESTART_MS = 250;
 const MAX_FAILS = 6;
 
-export type MicProblem = 'permission' | 'unavailable';
+/**
+ * - permission: a pessoa não deu o microfone;
+ * - no-service: o aparelho não tem serviço de reconhecimento de voz (falta o app Google);
+ * - unavailable: o serviço existe, mas falhou várias vezes seguidas (`detail` = último erro).
+ */
+export type MicProblem = 'permission' | 'no-service' | 'unavailable';
+
+const GOOGLE = 'com.google.android.googlequicksearchbox';
+let service: { pkg?: string; ok: boolean } | null = null;
+
+/**
+ * Qual serviço de reconhecimento usar no Android. Muitos aparelhos (Xiaomi, Realme, Oppo,
+ * Samsung…) vêm com o serviço da própria marca como padrão, que não entende pt-BR direito ou
+ * não funciona com outros apps: o Lucas não ouvia nada (01/12/2026). Se o do Google estiver
+ * instalado, o Lucas usa ele; senão, o padrão do aparelho. Sem nenhum, avisa a pessoa.
+ */
+function recognitionService() {
+  if (service) return service;
+  if (Platform.OS !== 'android') {
+    service = { ok: true };
+    return service;
+  }
+  try {
+    const list = ExpoSpeechRecognitionModule.getSpeechRecognitionServices() ?? [];
+    const def = ExpoSpeechRecognitionModule.getDefaultRecognitionService()?.packageName ?? '';
+    const available = ExpoSpeechRecognitionModule.isRecognitionAvailable();
+    lucasLog('serviços de voz', JSON.stringify({ list, def, available }));
+    if (list.includes(GOOGLE)) service = { pkg: GOOGLE, ok: true };
+    else service = { ok: available || list.length > 0 };
+  } catch (e) {
+    lucasLog('serviços de voz: erro', String(e));
+    service = { ok: true };
+  }
+  return service;
+}
 
 /**
  * Permissão do microfone. Só abre o pedido do sistema quando ela ainda falta e quem pediu foi
@@ -42,7 +78,7 @@ export function useContinuousListener(
     onPartial?: (text: string) => void;
     /** Frase completa, com as outras formas que o reconhecimento entendeu. */
     onUtterance: (text: string, alternatives: string[]) => void;
-    onProblem?: (p: MicProblem) => void;
+    onProblem?: (p: MicProblem, detail?: string) => void;
   },
 ) {
   const h = useRef(handlers);
@@ -55,6 +91,7 @@ export function useContinuousListener(
   const silence = useRef<ReturnType<typeof setTimeout> | null>(null);
   const restart = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fails = useRef(0);
+  const lastError = useRef('');
   const retry = useRef<() => void>(() => {});
 
   const clearTimers = useCallback(() => {
@@ -85,6 +122,7 @@ export function useContinuousListener(
     running.current = true;
     const perm = await micPermission(user !== 'wake');
     if (!perm?.granted) {
+      lucasLog(user, 'sem permissão do microfone', JSON.stringify(perm));
       running.current = false;
       wanted.current = false;
       h.current.onProblem?.('permission');
@@ -94,6 +132,13 @@ export function useContinuousListener(
       running.current = false;
       return;
     }
+    const svc = recognitionService();
+    if (!svc.ok) {
+      running.current = false;
+      wanted.current = false;
+      h.current.onProblem?.('no-service');
+      return;
+    }
     // Sem internet e com o pacote pt-BR no aparelho: reconhece no próprio aparelho.
     const onDevice = !isOnline() && offlineVoiceReady();
     prepareOfflineVoice(isOnline());
@@ -101,6 +146,7 @@ export function useContinuousListener(
       ExpoSpeechRecognitionModule.start({
         lang: 'pt-BR',
         requiresOnDeviceRecognition: onDevice,
+        androidRecognitionServicePackage: onDevice ? undefined : svc.pkg,
         interimResults: true,
         continuous: true,
         addsPunctuation: true,
@@ -119,9 +165,15 @@ export function useContinuousListener(
           'Kyte',
         ],
       });
-    } catch {
+    } catch (e) {
+      lucasLog(user, 'start falhou', String(e));
+      lastError.current = String(e);
+      fails.current += 1;
       running.current = false;
-      retry.current();
+      if (fails.current >= MAX_FAILS) {
+        wanted.current = false;
+        h.current.onProblem?.('unavailable', lastError.current);
+      } else retry.current();
     }
   }, [user]);
 
@@ -209,8 +261,14 @@ export function useContinuousListener(
     if (wanted.current) scheduleRestart();
   });
 
+  useSpeechRecognitionEvent('start', () => {
+    if (mic.owns(user)) lucasLog(user, 'ouvindo');
+  });
+
   useSpeechRecognitionEvent('error', (e) => {
     if (!mic.owns(user)) return;
+    if (e.error !== 'no-speech' && e.error !== 'aborted')
+      lucasLog(user, 'erro do reconhecimento', e.error, e.message);
     if (e.error === 'not-allowed') {
       wanted.current = false;
       h.current.onProblem?.('permission');
@@ -218,10 +276,22 @@ export function useContinuousListener(
     }
     // Silêncio e cancelamento não são falhas: o 'end' reabre o microfone.
     if (e.error === 'no-speech' || e.error === 'speech-timeout' || e.error === 'aborted') return;
+    lastError.current = e.error;
+    // O serviço do Google não serviu (sem pt-BR, desativado): volta para o padrão do aparelho.
+    if (
+      service?.pkg &&
+      (e.error === 'language-not-supported' || e.error === 'service-not-allowed')
+    ) {
+      lucasLog(user, 'trocando para o serviço de voz padrão do aparelho');
+      service = { ok: true };
+    }
+    // Serviço de voz ocupado (outro app ou um reconhecimento anterior ainda fechando):
+    // fecha o nosso e espera mais antes de reabrir.
+    if (e.error === 'busy') ExpoSpeechRecognitionModule.abort?.();
     fails.current += 1;
     if (fails.current >= MAX_FAILS) {
       wanted.current = false;
-      h.current.onProblem?.('unavailable');
+      h.current.onProblem?.('unavailable', lastError.current);
     }
   });
 

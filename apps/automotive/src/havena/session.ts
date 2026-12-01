@@ -4,6 +4,7 @@ import {
   nowContext,
   parseAccountRequest,
   parseNotifyRequest,
+  parseOfflineIntent,
   stripWakePhrase,
 } from '@goclient/core';
 import { useRouter } from 'expo-router';
@@ -13,13 +14,14 @@ import { useStops } from '../map/stops';
 import { usePrototype } from '../prototype/state';
 import { planAccount } from './account';
 import { ask, BRAIN_ENABLED, type Message, type ModelReply, type ToolSpec } from './brain';
-import { cloudUsable, markCloudDown } from './connectivity';
-import { useContinuousListener } from './listener';
+import { cloudUsable, isOnline, markCloudDown } from './connectivity';
+import { type MicProblem, useContinuousListener } from './listener';
 import { askLocal, localLlmSupported, warmLocalLlm } from './local-llm';
+import { lucasLog } from './log';
 import { isJoke, laughLine, type Mood, sorry } from './mood';
 import { planNotify } from './notify';
 import { fixedCommand, yesNo } from './offline';
-import { answerOffline } from './offline-brain';
+import { answerDestination, answerOffline } from './offline-brain';
 import {
   type Ask,
   type Done,
@@ -70,6 +72,19 @@ Responda sempre em português do Brasil, em uma ou duas frases curtas, sem lista
 Para ir até um cliente ou pô-lo na rota: primeiro cliente_buscar, depois rota_colocar com o endereço devolvido (agora=true para ir já). Para avisar um cliente que estamos chegando: avisar_chegada. Para abrir uma tela: abrir_tela.
 Nunca invente endereço nem telefone. Sem internet não dá para buscar endereços novos no mapa.`;
 
+/** O que dizer quando o microfone não funciona (o Lucas fala e mostra na legenda). */
+export function micProblemLine(p: MicProblem, detail?: string): string {
+  if (p === 'permission')
+    return 'Preciso do microfone para ouvir você. Libere o microfone para o GoClient nos ajustes do aparelho.';
+  if (p === 'no-service')
+    return 'Este aparelho não tem o reconhecimento de voz. Instale ou atualize o app Google e tente de novo.';
+  if (detail === 'network' || detail === 'server-disconnected')
+    return 'Estou sem conexão para entender a sua voz. Toque em mim para tentar de novo.';
+  if (detail === 'language-not-supported')
+    return 'O reconhecimento de voz deste aparelho não tem português. Atualize o app Google.';
+  return 'Não consegui ouvir agora. Toque em mim para tentar de novo.';
+}
+
 type Pending = { summary: string; run: () => Promise<Done> };
 
 /** Primeiras palavras quando o Lucas é chamado pela voz (ex.: "olá Lucas, que horas são"). */
@@ -101,6 +116,7 @@ export function useHavenaSession(open: boolean, wakeStart?: WakeStart) {
   const history = useRef<Message[]>([]);
   const alive = useRef(true);
   const busy = useRef(false);
+  const speakRef = useRef<(text: string, then?: () => void, feeling?: Mood) => void>(() => {});
   const answerRef = useRef<(text: string, alternatives?: string[]) => Promise<void>>(
     async () => {},
   );
@@ -114,15 +130,12 @@ export function useHavenaSession(open: boolean, wakeStart?: WakeStart) {
       if (busy.current) return;
       void answerRef.current(t, alts);
     },
-    onProblem: (p) => {
+    onProblem: (p, detail) => {
       if (!alive.current) return;
-      setPhase('idle');
-      setMood('sad');
-      setCaption(
-        p === 'permission'
-          ? 'Preciso do microfone para ouvir você. Libere em Ajustes do aparelho.'
-          : 'Não consegui ouvir agora. Toque no círculo para tentar de novo.',
-      );
+      lucasLog('problema no microfone', p, detail ?? '');
+      // Diz o problema em voz alta também: antes só aparecia na legenda, e a pessoa
+      // dirigindo achava que o Lucas tinha travado (01/12/2026).
+      speakRef.current(micProblemLine(p, detail), () => setPhase('idle'), 'sad');
     },
   });
 
@@ -383,6 +396,16 @@ export function useHavenaSession(open: boolean, wakeStart?: WakeStart) {
           'Estou sem internet, então entendo pedidos mais simples. Tente: me leva até um cliente, mostra a rota do dia ou abre o mapa.',
         );
       };
+      // "Me leva até X" / "coloca X na rota": cliente do Kyte ou qualquer lugar do mapa,
+      // resolvido na hora (a IA da nuvem só entra se não for um pedido de destino).
+      const intent = joke || !isOnline() ? null : parseOfflineIntent(text);
+      if (intent?.kind === 'go_to' || intent?.kind === 'add_stop') {
+        think('Procurando…');
+        const dest = await answerDestination(text, deps.current).catch(() => null);
+        if (!alive.current) return;
+        if (dest)
+          return 'confirm' in dest ? confirmFlow(dest.confirm) : speak(dest.say, dest.after);
+      }
       if (!cloud) return offline();
 
       think('Pensando…');
@@ -399,6 +422,7 @@ export function useHavenaSession(open: boolean, wakeStart?: WakeStart) {
     [speak, think, confirmFlow, sayAndWait, deliver],
   );
   answerRef.current = answer;
+  speakRef.current = speak;
 
   // Abriu: já começa ouvindo (ou já responde, se foi chamado pela voz). Fechou: para tudo.
   // biome-ignore lint/correctness/useExhaustiveDependencies: só na abertura/fechamento

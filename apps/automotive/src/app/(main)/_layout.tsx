@@ -141,9 +141,16 @@ export default function MainLayout() {
         <CallMini onWhatsApp={section === 'whatsapp'} />
         {/* Celular: a ligação abre em tela cheia, por cima da barra de abas. */}
         {phone && <CallScreen />}
+        {/* Lucas e janelas: sempre por cima de tudo (botões, cartões, barra de abas e barra
+            lateral). No Android, a ordem de desenho vem da elevação: a barra de abas tem 50 e
+            os cartões têm sombra, então esta camada precisa de elevação maior. collapsable
+            impede o Android de "achatar" esta View (aí ela perdia o zIndex e o Lucas ficava
+            atrás dos elementos da página, 01/12/2026). */}
         {overlay && (
           <BlurTargetProvider value={screen}>
-            <View style={StyleSheet.absoluteFill}>{overlay}</View>
+            <View collapsable={false} style={[StyleSheet.absoluteFill, styles.overlay]}>
+              {overlay}
+            </View>
           </BlurTargetProvider>
         )}
       </Animated.View>
@@ -153,4 +160,5 @@ export default function MainLayout() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  overlay: { zIndex: 1000, elevation: 1000 },
 });
