@@ -60,6 +60,9 @@ Código: `apps/automotive/src/kyte/bridge.ts` (rotas e script injetado) e `src/a
   ficha com rota), Histórico (por dia, busca, vendedores, últimos 30 dias), venda aberta
   (Itens/Detalhes/Cliente, cancelar) e recibo (PDF, e-mail, imprimir, compartilhar). Código em
   `apps/automotive/src/kyte/screens/`.
+- **Login (01/12/2026):** só conta como logado com sinal da conta (menu do Kyte logado ou
+  usuário do Firebase na página); antes, estar em `web.kyteapp.com/` fora de `/login` bastava e
+  o login nunca aparecia. Menu ☰ → **Kyte completo** abre o Kyte Web real com o menu dele.
 - **Página real do Kyte** só para entrar na conta, em modo mínimo (menu do Kyte escondido;
   `kyteScript({ minimal: true })`), e como plano B da venda (abaixo).
 - **Vender (27/11/2026):** o fluxo de vendas inteiro do Kyte tem telas próprias, copiadas do

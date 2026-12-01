@@ -37,10 +37,20 @@ export interface KyteWindowHandle {
  */
 export const KyteWindow = forwardRef<
   KyteWindowHandle,
-  { dark: boolean; phone: boolean; minimal?: boolean; onMessage?: (m: KyteMessage) => void }
->(function KyteWindow({ dark, phone, minimal = false, onMessage }, ref) {
+  {
+    dark: boolean;
+    phone: boolean;
+    minimal?: boolean;
+    /** Kyte completo: o menu do próprio Kyte fica à mostra. */
+    full?: boolean;
+    onMessage?: (m: KyteMessage) => void;
+  }
+>(function KyteWindow({ dark, phone, minimal = false, full = false, onMessage }, ref) {
   const web = useRef<ComponentRef<typeof WebView>>(null);
-  const script = useMemo(() => kyteScript({ dark, phone, minimal }), [dark, phone, minimal]);
+  const script = useMemo(
+    () => kyteScript({ dark, phone, minimal, full }),
+    [dark, phone, minimal, full],
+  );
   // Se o Android fechar a janela (falta de memória), ela é montada de novo.
   const [gen, setGen] = useState(0);
 
