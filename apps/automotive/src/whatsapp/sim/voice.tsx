@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, Text as RNText, StyleSheet, View } from 'react-native';
-import { FONT } from '../../theme';
+import { FONT, nativeDriver } from '../../theme';
+import { LIVE_ENABLED, liveCmd, subscribeLevel } from '../live/store';
 import type { SimMessage } from './data';
 import { simNow } from './outbox';
 
@@ -64,7 +65,31 @@ type Rec = {
   timer: ReturnType<typeof setInterval> | null;
   started: number;
   levels: number[];
+  /** Volume suavizado (a onda não salta de uma barra para a outra). */
+  smooth: number;
 };
+
+/** Uma barra da onda ao vivo: `k` é o número da amostra (chave estável), `h` a altura 0–1. */
+export type WaveSample = { k: number; h: number };
+
+/** Variação fixa de cada barra (0–1), para as alturas não ficarem todas iguais. */
+const jitter = (i: number) => {
+  const x = Math.sin(i * 12.9898) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+/**
+ * Altura da próxima barra: suaviza com a anterior (a onda fica coerente, sem saltos) e dá a
+ * cada barra uma pequena variação própria (pedido do usuário em 01/12/2026: "cada um com um
+ * tamanho diferente, mas não tão diferente um do outro").
+ */
+export function nextBar(r: { smooth: number; levels: number[] }, level: number): WaveSample {
+  r.smooth = r.smooth * 0.45 + level * 0.55;
+  r.levels.push(level);
+  const k = r.levels.length;
+  const base = 0.26 + 0.74 * Math.min(1, r.smooth * 1.15);
+  return { k, h: Math.min(1, base * (0.8 + 0.2 * jitter(k))) };
+}
 
 /**
  * Gravador da conversa. `start` pede o microfone (o navegador pergunta na primeira vez);
@@ -73,7 +98,7 @@ type Rec = {
 export function useVoiceRecorder() {
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
-  const [live, setLive] = useState<number[]>([]);
+  const [live, setLive] = useState<WaveSample[]>([]);
   const rec = useRef<Rec | null>(null);
 
   const cleanup = useCallback(() => {
@@ -86,6 +111,37 @@ export function useVoiceRecorder() {
   }, []);
   useEffect(() => cleanup, [cleanup]);
 
+  // App instalado: quem grava é o WhatsApp Web (janela escondida); aqui só o volume chega
+  // para a onda. Sem volume (página sem analisador), a onda anda com um volume de fala.
+  const liveOff = useRef<(() => void) | null>(null);
+  const startLive = useCallback(async (r: Rec) => {
+    const ok = await liveCmd({ cmd: 'voiceStart' });
+    if (!ok || rec.current !== r) {
+      if (rec.current === r) {
+        rec.current = null;
+        setRecording(false);
+      }
+      return;
+    }
+    let got = 0;
+    liveOff.current = subscribeLevel((v) => {
+      got = Date.now();
+      const b = nextBar(r, v);
+      setLive((cur) => [...cur.slice(-(SAMPLES - 1)), b]);
+    });
+    r.started = Date.now();
+    r.timer = setInterval(() => {
+      const t = (Date.now() - r.started) / 1000;
+      setElapsed(t);
+      if (Date.now() - got > 400) {
+        const v = fakeLevel(t * 10);
+        const b = nextBar(r, v);
+        setLive((cur) => [...cur.slice(-(SAMPLES - 1)), b]);
+      }
+    }, 100);
+  }, []);
+  useEffect(() => () => liveOff.current?.(), []);
+
   const start = useCallback(async () => {
     if (rec.current) return;
     const r: Rec = {
@@ -97,11 +153,13 @@ export function useVoiceRecorder() {
       timer: null,
       started: Date.now(),
       levels: [],
+      smooth: 0,
     };
     rec.current = r;
     setRecording(true);
     setElapsed(0);
     setLive([]);
+    if (LIVE_ENABLED) return startLive(r);
     try {
       const md = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
       if (!md?.getUserMedia || typeof MediaRecorder === 'undefined')
@@ -139,14 +197,19 @@ export function useVoiceRecorder() {
         for (const v of buf) sum += ((v - 128) / 128) ** 2;
         level = Math.min(1, Math.sqrt(sum / buf.length) * 6);
       } else level = fakeLevel(t * 10);
-      r.levels.push(level);
+      const b = nextBar(r, level);
       setElapsed(t);
-      setLive((cur) => [...cur.slice(-(BARS - 1)), level]);
+      setLive((cur) => [...cur.slice(-(SAMPLES - 1)), b]);
     }, 100);
-  }, []);
+  }, [startLive]);
 
   const cancel = useCallback(() => {
     const r = rec.current;
+    if (LIVE_ENABLED) {
+      liveOff.current?.();
+      liveOff.current = null;
+      if (r) void liveCmd({ cmd: 'voiceCancel' });
+    }
     if (r?.recorder && r.recorder.state !== 'inactive') r.recorder.stop();
     cleanup();
     setRecording(false);
@@ -155,6 +218,15 @@ export function useVoiceRecorder() {
   const finish = useCallback(async (): Promise<VoiceClip | null> => {
     const r = rec.current;
     if (!r) return null;
+    if (LIVE_ENABLED) {
+      // O WhatsApp Web envia; a mensagem aparece na conversa quando a página mostrar.
+      liveOff.current?.();
+      liveOff.current = null;
+      void liveCmd({ cmd: 'voiceSend' });
+      cleanup();
+      setRecording(false);
+      return null;
+    }
     const dur = Math.max(1, (Date.now() - r.started) / 1000);
     const wave = toWave(r.levels);
     let url: string | null = null;
@@ -176,7 +248,38 @@ export function useVoiceRecorder() {
   return { recording, elapsed, live, start, cancel, finish };
 }
 
-/** Bolinha vermelha piscando + cronômetro + ondas ao vivo (no lugar do campo de texto). */
+/** Barras visíveis na gravação (as mais novas entram pela direita). */
+const SAMPLES = 34;
+
+/** Uma barra da onda: nasce baixinha e cresce até a altura dela (mola, driver nativo). */
+function WaveBar({ h, w, max, color }: { h: number; w: number; max: number; color: string }) {
+  const v = useRef(new Animated.Value(0.15)).current;
+  useEffect(() => {
+    Animated.spring(v, {
+      toValue: 1,
+      damping: 14,
+      stiffness: 320,
+      mass: 0.6,
+      useNativeDriver: nativeDriver,
+    }).start();
+  }, [v]);
+  return (
+    <Animated.View
+      style={{
+        width: w,
+        height: Math.max(w, max * h),
+        borderRadius: w,
+        backgroundColor: color,
+        transform: [{ scaleY: v }],
+      }}
+    />
+  );
+}
+
+/**
+ * Gravando: bolinha vermelha piscando, cronômetro e a onda ao vivo como a do WhatsApp (as
+ * barras entram pela direita e andam para a esquerda; antes de ter som, pontinhos).
+ */
 export function RecordingStrip({
   elapsed,
   live,
@@ -186,7 +289,7 @@ export function RecordingStrip({
   red,
 }: {
   elapsed: number;
-  live: number[];
+  live: WaveSample[];
   px: (pt: number) => number;
   ink: string;
   sub: string;
@@ -200,20 +303,22 @@ export function RecordingStrip({
           toValue: 0.2,
           duration: 500,
           easing: Easing.inOut(Easing.quad),
-          useNativeDriver: true,
+          useNativeDriver: nativeDriver,
         }),
         Animated.timing(blink, {
           toValue: 1,
           duration: 500,
           easing: Easing.inOut(Easing.quad),
-          useNativeDriver: true,
+          useNativeDriver: nativeDriver,
         }),
       ]),
     );
     loop.start();
     return () => loop.stop();
   }, [blink]);
-  const bars = [...Array.from({ length: Math.max(0, BARS - live.length) }, () => 0), ...live];
+  const pad = Math.max(0, SAMPLES - live.length);
+  const w = px(3);
+  const max = px(26);
   return (
     <View
       accessibilityLabel={`Gravando áudio, ${fmtDur(elapsed)}`}
@@ -240,19 +345,20 @@ export function RecordingStrip({
         {fmtDur(elapsed)}
       </RNText>
       <View
-        style={[styles.wave, { gap: px(2), height: px(26), flex: 1, justifyContent: 'flex-end' }]}
+        style={[
+          styles.wave,
+          { flex: 1, height: max, justifyContent: 'space-between', overflow: 'hidden' },
+        ]}
       >
-        {bars.map((v, i) => (
+        {Array.from({ length: pad }, (_, i) => (
           <View
-            // biome-ignore lint/suspicious/noArrayIndexKey: barras em posição fixa
-            key={i}
-            style={{
-              width: px(2.5),
-              height: Math.max(px(3), px(24) * v),
-              borderRadius: px(2),
-              backgroundColor: v ? sub : 'transparent',
-            }}
+            // biome-ignore lint/suspicious/noArrayIndexKey: pontinhos em posição fixa
+            key={`p${i}`}
+            style={{ width: w, height: w, borderRadius: w, backgroundColor: sub, opacity: 0.5 }}
           />
+        ))}
+        {live.map((b) => (
+          <WaveBar key={b.k} h={b.h} w={w} max={max} color={sub} />
         ))}
       </View>
     </View>
@@ -314,11 +420,14 @@ export function VoiceBubble({
     if (playing) {
       stop(false);
       stopCurrent = null;
+      if (LIVE_ENABLED && !clip) void liveCmd({ cmd: 'play', id: msg.id });
       return;
     }
     stopCurrent?.();
     stopCurrent = () => stop(false);
     setPlaying(true);
+    // App instalado: o áudio toca no WhatsApp Web (janela escondida); aqui anda o relógio.
+    if (LIVE_ENABLED && !clip) void liveCmd({ cmd: 'play', id: msg.id });
     const from = pos >= dur ? 0 : pos;
     if (clip?.url && typeof Audio !== 'undefined') {
       if (!audio.current) audio.current = new Audio(clip.url);

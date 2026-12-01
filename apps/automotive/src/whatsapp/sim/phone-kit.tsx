@@ -1,6 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps, ReactNode } from 'react';
-import { Text as RNText, type StyleProp, StyleSheet, type TextStyle, View } from 'react-native';
+import {
+  Image,
+  Text as RNText,
+  type StyleProp,
+  StyleSheet,
+  type TextStyle,
+  View,
+} from 'react-native';
 import { FONT, useColors } from '../../theme';
 import { Touchable } from '../../ui/primitives';
 import type { SimChat, SimMessage } from './data';
@@ -120,8 +127,27 @@ export function Icon({ name, pt, color }: { name: IconName; pt: number; color: s
   return <Ionicons name={name} size={u(pt)} color={color} />;
 }
 
-export function Avatar({ P, pt, group }: { P: Palette; pt: number; group?: boolean }) {
+export function Avatar({
+  P,
+  pt,
+  group,
+  uri,
+}: {
+  P: Palette;
+  pt: number;
+  group?: boolean;
+  /** Foto do perfil (WhatsApp de verdade). */
+  uri?: string;
+}) {
   const s = u(pt);
+  if (uri)
+    return (
+      <Image
+        source={{ uri }}
+        accessibilityIgnoresInvertColors
+        style={{ width: s, height: s, borderRadius: s / 2, backgroundColor: P.avatar }}
+      />
+    );
   return (
     <View
       style={[
