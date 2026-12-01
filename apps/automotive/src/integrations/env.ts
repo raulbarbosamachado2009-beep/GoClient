@@ -16,3 +16,7 @@ export const ORS_API_KEY = process.env.EXPO_PUBLIC_ORS_API_KEY ?? '';
 const android = Platform.OS === 'android';
 /** Mapa real: OpenFreeMap (desenho, sem chave) + OpenRouteService (rotas, com chave). */
 export const MAPS_ENABLED = android && ORS_API_KEY.length > 0;
+
+/** Compilação do APK (Ajustes → Sobre); vazio fora do GitHub Actions. */
+export const BUILD_NUMBER = process.env.EXPO_PUBLIC_BUILD_NUMBER ?? '';
+export const BUILD_COMMIT = (process.env.EXPO_PUBLIC_BUILD_COMMIT ?? '').slice(0, 7);

@@ -1,4 +1,5 @@
 import * as Network from 'expo-network';
+import { forceOfflinePref } from '../settings/prefs';
 
 /**
  * Internet para o Lucas: o app percebe sozinho quando fica sem internet e passa a usar o
@@ -10,16 +11,27 @@ import * as Network from 'expo-network';
  */
 const CLOUD_RETRY_MS = 45_000;
 
+/** Internet do aparelho (o que a rede diz). */
+let network = true;
+/** O que o app usa: sem internet também quando o Modo offline dos Ajustes está ligado. */
 let online = true;
 let cloudDownUntil = 0;
 const subs = new Set<(online: boolean) => void>();
 
-function set(next: boolean) {
+function update() {
+  const next = network && !forceOfflinePref.get();
   if (next === online) return;
   online = next;
   if (next) cloudDownUntil = 0;
   for (const s of subs) s(next);
 }
+
+function set(next: boolean) {
+  network = next;
+  update();
+}
+
+forceOfflinePref.subscribe(update);
 
 const reachable = (s: Network.NetworkState) =>
   !!s.isConnected && s.isInternetReachable !== false && s.type !== Network.NetworkStateType.NONE;

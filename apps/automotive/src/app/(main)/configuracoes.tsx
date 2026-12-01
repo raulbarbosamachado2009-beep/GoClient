@@ -1,39 +1,126 @@
+import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  BackHandler,
+  type ScrollView as RNScrollView,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useOfflineModel } from '../../havena/offline-model';
 import { describeModel, modelFraction } from '../../havena/offline-model-rules';
 import { useOfflineVoice } from '../../havena/offline-voice';
 import { useWakeEnabled } from '../../havena/settings';
-import { MAPS_ENABLED } from '../../integrations/env';
-import { kyteAgent, noteKyteLogged, reloadKyteAgent } from '../../kyte/agent';
-import { clearKyteData } from '../../kyte/store';
 import { usePhone } from '../../layout/form-factor';
 import { OfflineMapSection } from '../../map/offline/settings-section';
-import { perfEntries } from '../../perf';
-import { usePrototype } from '../../prototype/state';
+import {
+  AccountAvatar,
+  PAGE_TITLE,
+  type SettingsPage,
+  SettingsPageView,
+  useAccountName,
+  useKyteConnected,
+  useKyteLogout,
+} from '../../settings/pages';
+import { forceOfflinePref, navVoicePref, usePref, voiceRepliesPref } from '../../settings/prefs';
 import { useTabLabels } from '../../shell/tab-labels';
 import { spacing, type ThemePreference, useColors, useTheme } from '../../theme';
-import { KyteLogo } from '../../ui/brand';
 import { useEdgeFade } from '../../ui/edge-fade';
-import { Appear } from '../../ui/motion';
+import { Appear, Swap } from '../../ui/motion';
 import {
   AppIcon,
-  Avatar,
   Group,
+  Icon,
   PageHeader,
   ProgressBar,
   Row,
   SectionHeader,
   Segmented,
   Switch,
+  Text,
+  Touchable,
 } from '../../ui/primitives';
 
 /**
- * Ajustes no estilo do iOS: perfil, aparência (claro/escuro funcionando no protótipo),
- * idioma, Lucas, navegação, integrações, dados e sair.
+ * Ajustes no estilo do iOS. Desde 01/12/2026 toda linha faz algo de verdade (pedido do
+ * usuário): Conta (Kyte, WhatsApp, impressora), tema, Lucas (ativação, voz, IA offline),
+ * navegação com voz, mapa sem internet, modo offline, Permissões, Sobre e sair. Conta,
+ * Permissões e Sobre abrem como subpágina (ver settings/pages.tsx), com "‹ Ajustes" e o voltar
+ * do Android. O que não tinha função (Idioma: o app só tem português) saiu.
  */
 export default function SettingsScreen() {
+  const [page, setPage] = useState<SettingsPage | null>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const open = useCallback((p: SettingsPage | null) => {
+    setPage(p);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }, []);
+  // Voltar do Android numa subpágina: volta para a lista.
+  useEffect(() => {
+    if (!page) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      open(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [page, open]);
+  const fade = useEdgeFade();
+  return (
+    <View style={styles.page}>
+      {page ? (
+        <SubHeader title={PAGE_TITLE[page]} onBack={() => open(null)} />
+      ) : (
+        <PageHeader title="Ajustes" subtitle="Conta, preferências e integrações" />
+      )}
+      <View style={{ flex: 1 }}>
+        <ScrollView
+          ref={scroll}
+          {...fade.scrollProps}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scroll}
+        >
+          <Swap id={page ?? 'lista'} dir={page ? 1 : -1}>
+            {page ? (
+              <SettingsPageView page={page} />
+            ) : (
+              <SettingsList
+                open={open}
+                toEnd={() => setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 60)}
+              />
+            )}
+          </Swap>
+        </ScrollView>
+        {fade.edges}
+      </View>
+    </View>
+  );
+}
+
+/** Cabeçalho da subpágina: "‹ Ajustes" (volta) e o título grande. */
+function SubHeader({ title, onBack }: { title: string; onBack: () => void }) {
+  const c = useColors();
+  const phone = usePhone();
+  return (
+    <View style={{ gap: 4 }}>
+      <Touchable
+        onPress={onBack}
+        accessibilityRole="button"
+        accessibilityLabel="Voltar para Ajustes"
+        hitSlop={16}
+        style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 2 }}
+      >
+        <Icon name="chevron-back" size={phone ? 30 : 40} color={c.accent} />
+        <Text variant="body" color={c.accent} style={phone ? undefined : { fontSize: 30 }}>
+          Ajustes
+        </Text>
+      </Touchable>
+      <Text variant="largeTitle">{title}</Text>
+    </View>
+  );
+}
+
+function SettingsList({ open, toEnd }: { open: (p: SettingsPage) => void; toEnd: () => void }) {
   const c = useColors();
   const { preference, setPreference } = useTheme();
   const router = useRouter();
@@ -42,9 +129,13 @@ export default function SettingsScreen() {
   const model = useOfflineModel();
   const ms = model.state.status;
   const busy = ms === 'downloading' || ms === 'verifying';
-  const [voiceReplies, setVoiceReplies] = useState(true);
-  const [offline, setOffline] = useState(true);
-  const { kyteOpen, setKyteOpen } = usePrototype();
+  const [voiceReplies, setVoiceReplies] = usePref(voiceRepliesPref);
+  const [navVoice, setNavVoice] = usePref(navVoicePref);
+  const [offline, setOffline] = usePref(forceOfflinePref);
+  const [confirmExit, setConfirmExit] = useState(false);
+  const account = useAccountName();
+  const kyte = useKyteConnected();
+  const logoutKyte = useKyteLogout();
   const phone = usePhone();
   const [tabLabels, setTabLabels] = useTabLabels();
   // Multimídia: ícones, linhas e recuos maiores (alvos de toque com o carro em movimento).
@@ -54,11 +145,17 @@ export default function SettingsScreen() {
   const sections = [
     <Group key="perfil" inset={phone ? 148 : 212}>
       <Row
-        leading={<Avatar name="Raul Barbosa" size={phone ? 96 : 140} />}
-        title="Raul Barbosa"
-        subtitle="Perfil, conta e plano Pro"
+        leading={
+          <AccountAvatar
+            name={account.name}
+            connected={account.connected}
+            size={phone ? 96 : 140}
+          />
+        }
+        title={account.name}
+        subtitle={account.connected ? 'Kyte, WhatsApp e impressora' : 'Conectar Kyte e WhatsApp'}
         chevron
-        onPress={() => {}}
+        onPress={() => open('conta')}
       />
     </Group>,
 
@@ -81,13 +178,6 @@ export default function SettingsScreen() {
               ]}
             />
           }
-        />
-        <Row
-          leading={<AppIcon icon="language" color="#5856D6" size={ic} />}
-          title="Idioma"
-          value="Português (Brasil)"
-          chevron
-          onPress={() => {}}
         />
         {phone && (
           <Row
@@ -112,6 +202,7 @@ export default function SettingsScreen() {
         <Row
           leading={<AppIcon icon="volume-high" color="#FF9F0A" size={ic} />}
           title="Respostas por voz"
+          subtitle={voiceReplies ? undefined : 'Desligado: o Lucas responde só por escrito'}
           trailing={<Switch value={voiceReplies} onChange={setVoiceReplies} />}
         />
         <Row
@@ -158,57 +249,19 @@ export default function SettingsScreen() {
       </Group>
     </View>,
 
-    <View key="integracoes">
-      <SectionHeader title="Navegação e integrações" />
+    <View key="navegacao">
+      <SectionHeader title="Navegação" />
       <Group inset={inset}>
-        <Row
-          leading={<AppIcon icon="map" color="#30D158" size={ic} />}
-          title="Mapa"
-          value={MAPS_ENABLED ? 'OpenStreetMap' : 'Demonstração (sem chave)'}
-        />
         <Row
           leading={<AppIcon icon="navigate" color="#30D158" size={ic} />}
           title="Navegação com voz"
-          value={MAPS_ENABLED ? 'No GoClient, por dentro dos bairros' : 'Demonstração'}
+          subtitle={navVoice ? 'Avisa antes de cada curva' : 'Só as setas na tela'}
+          trailing={<Switch value={navVoice} onChange={setNavVoice} />}
         />
-        <Row
-          leading={<KyteLogo size={ic} />}
-          title="Kyte"
-          value={kyteOpen ? 'Conectado' : 'Desconectado'}
-          chevron
-          onPress={() => router.replace('/kyte')}
-        />
-        {kyteOpen && (
-          <Row
-            title="Diagnóstico do Kyte"
-            chevron
-            onPress={() => router.replace('/kyte?secao=diagnostico')}
-          />
-        )}
-        {kyteOpen && (
-          <Row
-            title="Sair do Kyte"
-            titleColor={c.danger}
-            onPress={() => {
-              // Sai da conta do Kyte (as janelas do app usam o mesmo login).
-              kyteAgent
-                .logout()
-                .catch(() => {})
-                .finally(() => {
-                  noteKyteLogged(false);
-                  clearKyteData();
-                  reloadKyteAgent();
-                  setKyteOpen(false);
-                });
-            }}
-          />
-        )}
       </Group>
     </View>,
 
     <OfflineMapSection key="mapa-offline" ic={ic} inset={inset} />,
-
-    ...speedSection(inset),
 
     <View key="dados">
       <SectionHeader title="Dados e privacidade" />
@@ -216,77 +269,72 @@ export default function SettingsScreen() {
         <Row
           leading={<AppIcon icon="cloud-offline" color="#64D2FF" glyph="#003A55" size={ic} />}
           title="Modo offline"
+          subtitle="Só o que está no aparelho"
           trailing={<Switch value={offline} onChange={setOffline} />}
         />
         <Row
           leading={<AppIcon icon="hand-left" color="#0A84FF" size={ic} />}
           title="Permissões"
+          subtitle="Mapa, Lucas e impressora"
           chevron
-          onPress={() => {}}
+          onPress={() => open('permissoes')}
         />
         <Row
           leading={<AppIcon icon="information-circle" color="#8E8E93" size={ic} />}
           title="Sobre"
-          value="Versão 0.1.0"
+          value={`Versão ${Constants.expoConfig?.version ?? '0.1.0'}`}
           chevron
-          onPress={() => {}}
+          onPress={() => open('sobre')}
         />
       </Group>
     </View>,
 
     <Group key="sair">
-      <Row
-        title="Sair da conta"
-        titleColor={c.danger}
-        onPress={() => router.replace('/onboarding')}
-      />
+      {confirmExit ? (
+        <Row
+          title="Sair da conta?"
+          subtitle={kyte ? 'Sai do Kyte e volta para o início' : 'Volta para o início'}
+        />
+      ) : (
+        <Row
+          title="Sair da conta"
+          titleColor={c.danger}
+          onPress={() => {
+            setConfirmExit(true);
+            toEnd();
+          }}
+        />
+      )}
+      {confirmExit && (
+        <Row
+          title="Sair"
+          titleColor={c.danger}
+          onPress={() => {
+            setConfirmExit(false);
+            if (kyte) void logoutKyte();
+            router.replace('/onboarding');
+          }}
+        />
+      )}
+      {confirmExit && (
+        <Row title="Cancelar" titleColor={c.accent} onPress={() => setConfirmExit(false)} />
+      )}
     </Group>,
   ];
 
-  const fade = useEdgeFade();
   return (
-    <View style={styles.page}>
-      <PageHeader title="Ajustes" subtitle="Conta, preferências e integrações" />
-      <View style={{ flex: 1 }}>
-        <ScrollView
-          {...fade.scrollProps}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.content}
-        >
-          {sections.map((s, i) => (
-            <Appear key={s.key} delay={i * 50} distance={12}>
-              {s}
-            </Appear>
-          ))}
-        </ScrollView>
-        {fade.edges}
-      </View>
+    <View style={styles.content}>
+      {sections.map((s, i) => (
+        <Appear key={s.key} delay={i * 50} distance={12}>
+          {s}
+        </Appear>
+      ))}
     </View>
   );
 }
 
-/**
- * Tempo de resposta medido neste aparelho desde que o app abriu (ver perf.ts): a última
- * medida de cada etapa, para conferir se Mapa, Kyte e WhatsApp estão abrindo rápido.
- */
-function speedSection(inset: number) {
-  const last = new Map<string, number>();
-  for (const e of perfEntries()) last.set(e.name, e.ms);
-  if (!last.size) return [];
-  const fmt = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
-  return [
-    <View key="tempo">
-      <SectionHeader title="Tempo de resposta" />
-      <Group inset={inset}>
-        {[...last].map(([name, ms]) => (
-          <Row key={name} title={name} value={fmt(ms)} />
-        ))}
-      </Group>
-    </View>,
-  ];
-}
-
 const styles = StyleSheet.create({
   page: { flex: 1, paddingHorizontal: 48, paddingTop: 36, gap: spacing[5] },
-  content: { gap: spacing[8], paddingBottom: spacing[12] },
+  scroll: { paddingBottom: spacing[12] },
+  content: { gap: spacing[8] },
 });
