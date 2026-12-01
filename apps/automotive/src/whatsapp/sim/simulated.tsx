@@ -11,6 +11,7 @@ import {
 import {
   Animated,
   Easing,
+  Image,
   Pressable,
   Text as RNText,
   ScrollView,
@@ -24,6 +25,7 @@ import { usePhone } from '../../layout/form-factor';
 import { FONT, useColors } from '../../theme';
 import { Appear, Presence } from '../../ui/motion';
 import { Touchable } from '../../ui/primitives';
+import { LIVE_ENABLED, liveCmd, livePhoto, setRawWhatsApp, useLive } from '../live/store';
 import { AttachBody, AttachMenu, previewOf, showsText } from './attach';
 import { startCall } from './call';
 import { CallPanel } from './call-layer';
@@ -37,8 +39,31 @@ import {
   type SimContact,
   type SimMessage,
 } from './data';
-import { type AttachKind, attachMessage, useOpenRequest, useOutbox } from './outbox';
+import {
+  type ActionTheme,
+  copyText,
+  DeleteSheet,
+  ForwardSheet,
+  MessageMenu,
+  MessageMotion,
+  QuoteInBubble,
+  quoteText,
+  ReactionChip,
+  ReplyBar,
+  SwipeReply,
+  useLeavingList,
+} from './msg-actions';
+import {
+  deletedForAll,
+  edited,
+  forwardCopy,
+  quoteFor,
+  toggleReaction,
+  updateMessage,
+} from './msg-ops';
+import { type AttachKind, attachMessage, simNow, useOpenRequest, useOutbox } from './outbox';
 import { PhoneWhatsApp } from './phone';
+import { QUOTE_INK } from './phone-chat';
 import { RecordingStrip, useVoiceRecorder, type VoiceClip, voiceMessage } from './voice';
 import { Wallpaper } from './wallpaper';
 
@@ -208,11 +233,16 @@ export function WhatsAppSim() {
 function WhatsAppCar() {
   const P = usePalette();
   const S = useSizes();
-  const [loading, setLoading] = useState(!loadedOnce);
+  // App instalado: conversas reais do WhatsApp Web escondido (já carregado); Preview: fictícias.
+  const live = useLive();
+  const [loading, setLoading] = useState(!loadedOnce && !live);
   const [tab, setTab] = useState<Tab>('chats');
   const [left, setLeft] = useState<Left>('list');
-  const [contacts, setContacts] = useState<SimContact[]>(CONTACTS);
-  const [chats, setChats] = useState<SimChat[]>(CHATS);
+  const [simContacts, setContacts] = useState<SimContact[]>(CONTACTS);
+  const [simChats, setChats] = useState<SimChat[]>(CHATS);
+  const contacts = live ? live.contacts : simContacts;
+  const chats = live ? live.chats : simChats;
+  const [mine, setMine] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [profile, setProfile] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -231,11 +261,18 @@ function WhatsAppCar() {
     return () => clearTimeout(t);
   }, [loading]);
 
-  const contactOf = (id: string) => contacts.find((c) => c.id === id);
-  const chat = chats.find((c) => c.id === open) ?? null;
+  const contactOf = (id: string) =>
+    contacts.find((c) => c.id === id) ?? (live ? { id, name: id, phone: '' } : undefined);
+  const found = chats.find((c) => c.id === open) ?? null;
+  // App instalado: até o WhatsApp Web abrir a conversa, ela fica vazia (sem a prévia da lista).
+  const chat =
+    live && open && live.open !== open
+      ? { id: open, contact: open, unread: 0, messages: [] }
+      : found;
   const unreadTotal = chats.reduce((n, c) => n + (c.unread ? 1 : 0), 0);
 
   const openChat = (contactId: string) => {
+    if (live) void liveCmd({ cmd: 'open', name: contactId });
     setChats((cur) =>
       cur.some((c) => c.id === contactId)
         ? cur.map((c) => (c.id === contactId ? { ...c, unread: 0 } : c))
@@ -265,11 +302,23 @@ function WhatsAppCar() {
   // Conversa tocada no cartão do WhatsApp do Mapa: abre direto nela.
   useOpenRequest((id) => openChat(id));
 
-  const send = (text: string) => {
+  const send = (text: string, replyTo?: SimMessage) => {
     if (!chat) return;
+    if (live) {
+      void liveCmd({ cmd: 'send', text, replyTo: replyTo?.id });
+      return;
+    }
     const now = new Date();
     const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    const msg: SimMessage = { id: `n${now.getTime()}`, out: true, text, time, day: 'Hoje' };
+    const who = contactOf(chat.contact)?.name ?? '';
+    const msg: SimMessage = {
+      id: `n${now.getTime()}`,
+      out: true,
+      text,
+      time,
+      day: 'Hoje',
+      quote: replyTo ? quoteFor(replyTo, who, quoteText(replyTo).text) : undefined,
+    };
     setChats((cur) => [
       { ...chat, messages: [...chat.messages, msg] },
       ...cur.filter((c) => c.id !== chat.id),
@@ -279,6 +328,15 @@ function WhatsAppCar() {
   const runConfirm = () => {
     if (!confirm) return;
     const id = confirm.chat;
+    if (live) {
+      const kind =
+        confirm.kind === 'block' ? (blocked.has(id) ? 'unblock' : 'block') : confirm.kind;
+      void liveCmd({ cmd: 'chatAction', kind });
+      if (confirm.kind === 'delete') {
+        setOpen(null);
+        setProfile(false);
+      }
+    }
     if (confirm.kind === 'block')
       setBlocked((cur) => {
         const next = new Set(cur);
@@ -317,7 +375,7 @@ function WhatsAppCar() {
   // Ligação de voz simulada: abre o painel de chamada e deixa o balão "Ligação de voz" na conversa.
   const ring = (contactId: string) => {
     const who = contactOf(contactId);
-    if (!who) return;
+    if (!who || live) return;
     startCall({ contact: who.id, name: who.name, group: !!who.members });
     const now = new Date();
     const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -449,7 +507,7 @@ function WhatsAppCar() {
           selecting={selecting}
           onBack={() => setOpen(null)}
           onProfile={() => setProfile(true)}
-          onCall={() => ring(chat.contact)}
+          onCall={live ? undefined : () => ring(chat.contact)}
           onMenu={() => setMenu(true)}
           onFind={setFinding}
           onSelect={setSelecting}
@@ -465,7 +523,38 @@ function WhatsAppCar() {
             setSelecting(null);
           }}
           onSend={send}
-          onAttach={(kind) => chat && push(chat.id, [attachMessage(kind)])}
+          onReact={(m, emoji) => {
+            if (live) void liveCmd({ cmd: 'react', id: m.id, emoji });
+            else
+              setChats((cur) =>
+                updateMessage(cur, chat.id, m.id, (x) => toggleReaction(x, emoji, mine[m.id])),
+              );
+            setMine((cur) => ({ ...cur, [m.id]: cur[m.id] === emoji ? '' : emoji }));
+          }}
+          onDelete={(m, everyone) => {
+            if (live) void liveCmd({ cmd: 'delete', id: m.id, everyone });
+            else
+              setChats((cur) =>
+                updateMessage(cur, chat.id, m.id, (x) => (everyone ? deletedForAll(x) : null)),
+              );
+          }}
+          onEdit={(m, text) => {
+            if (live) void liveCmd({ cmd: 'edit', id: m.id, text });
+            else setChats((cur) => updateMessage(cur, chat.id, m.id, (x) => edited(x, text)));
+          }}
+          onForward={(m, ids) => {
+            if (live) {
+              void liveCmd({ cmd: 'forward', id: m.id, to: ids });
+              return;
+            }
+            ids.forEach((to, i) => {
+              push(to, [forwardCopy(m, `f${Date.now()}${i}`, simNow())]);
+            });
+          }}
+          forwardTo={chats
+            .filter((c) => c.id !== chat.id)
+            .map((c) => ({ id: c.id, name: contactOf(c.contact)?.name ?? c.id }))}
+          onAttach={(kind) => (live ? setRawWhatsApp(true) : push(chat.id, [attachMessage(kind)]))}
           onVoice={(clip) => chat && push(chat.id, [voiceMessage(clip)])}
           onUnblock={() =>
             setBlocked((cur) => {
@@ -591,7 +680,26 @@ function IconButton({
 }
 
 /** Avatar padrão do WhatsApp: silhueta azul (pessoa) ou verde-água (grupo). */
-function Avatar({ P, size, group }: { P: Palette; name?: string; size: number; group?: boolean }) {
+function Avatar({
+  P,
+  name,
+  size,
+  group,
+}: {
+  P: Palette;
+  name?: string;
+  size: number;
+  group?: boolean;
+}) {
+  // App instalado: a foto do perfil do WhatsApp de verdade, quando houver.
+  const uri = livePhoto(name);
+  if (uri)
+    return (
+      <Image
+        source={{ uri }}
+        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: P.avatar }}
+      />
+    );
   return (
     <View
       style={{
@@ -1202,6 +1310,11 @@ function Conversation({
   onAttach,
   onVoice,
   onUnblock,
+  onReact,
+  onDelete,
+  onEdit,
+  onForward,
+  forwardTo,
 }: {
   P: Palette;
   S: Sizes;
@@ -1212,21 +1325,73 @@ function Conversation({
   selecting: Set<string> | null;
   onBack: () => void;
   onProfile: () => void;
-  onCall: () => void;
+  /** Ligação de voz (o WhatsApp Web não liga: no app instalado fica sem o botão). */
+  onCall?: () => void;
   onMenu: () => void;
   onFind: (q: string | null) => void;
   onSelect: (s: Set<string> | null) => void;
   onDeleteSelected: () => void;
-  onSend: (text: string) => void;
+  onSend: (text: string, replyTo?: SimMessage) => void;
   onAttach: (kind: AttachKind) => void;
   onVoice: (clip: VoiceClip) => void;
   onUnblock: () => void;
+  onReact: (msg: SimMessage, emoji: string) => void;
+  onDelete: (msg: SimMessage, everyone: boolean) => void;
+  onEdit: (msg: SimMessage, text: string) => void;
+  onForward: (msg: SimMessage, chatIds: string[]) => void;
+  forwardTo: { id: string; name: string }[];
 }) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const root = useRef<ComponentRef<typeof View>>(null);
   const [draft, setDraft] = useState('');
   const [attach, setAttach] = useState(false);
+  const [menuFor, setMenuFor] = useState<SimMessage | null>(null);
+  const [replying, setReplying] = useState<SimMessage | null>(null);
+  const [editing, setEditing] = useState<SimMessage | null>(null);
+  const [deleting, setDeleting] = useState<SimMessage | null>(null);
+  const [forwarding, setForwarding] = useState<SimMessage | null>(null);
+  const px = (pt: number) => Math.round(pt * S.k);
+  const T: ActionTheme = {
+    dark: P.dark,
+    ink: P.ink,
+    sub: P.sub,
+    red: P.red,
+    green: P.green,
+    card: P.menu,
+    line: P.line,
+  };
   const q = finding ? norm(finding) : '';
-  const msgs = q ? chat.messages.filter((m) => norm(m.text).includes(q)) : chat.messages;
+  const { list, done } = useLeavingList(chat.messages);
+  const msgs = q ? list.filter((x) => norm(x.msg.text).includes(q)) : list;
+  // As que já existiam ao abrir (ou a primeira leva do WhatsApp Web) não animam.
+  const known = useRef(new Set(chat.messages.map((m) => m.id))).current;
+  if (!known.size && chat.messages.length) for (const m of chat.messages) known.add(m.id);
+  const nameOf = (m: SimMessage) => (m.out ? 'Você' : (m.from ?? contact.name));
+  const reply = (m: SimMessage) => {
+    setEditing(null);
+    setReplying(m);
+  };
+  const act = (m: SimMessage, k: string) => {
+    if (k === 'copy') copyText(m.text);
+    else if (k === 'reply') reply(m);
+    else if (k === 'edit') {
+      setReplying(null);
+      setEditing(m);
+      setDraft(m.text);
+    } else if (k === 'delete') setDeleting(m);
+    else if (k === 'forward') setForwarding(m);
+  };
+  const bar = replying ?? editing;
+  const submit = () => {
+    const t = draft.trim();
+    if (!t) return;
+    if (editing) {
+      if (t !== editing.text) onEdit(editing, t);
+      setEditing(null);
+    } else onSend(t, replying ?? undefined);
+    setReplying(null);
+    setDraft('');
+  };
 
   let header: ReactNode;
   if (selecting)
@@ -1283,7 +1448,9 @@ function Conversation({
             </Text>
           </View>
         </Pressable>
-        <IconButton P={P} S={S} name="call-outline" label="Ligação de voz" onPress={onCall} />
+        {onCall && (
+          <IconButton P={P} S={S} name="call-outline" label="Ligação de voz" onPress={onCall} />
+        )}
         {!S.phone && (
           <IconButton P={P} S={S} name="search" label="Pesquisar" onPress={() => onFind('')} />
         )}
@@ -1298,7 +1465,7 @@ function Conversation({
     );
 
   return (
-    <View style={{ flex: 1, backgroundColor: P.wall }}>
+    <View ref={root} collapsable={false} style={{ flex: 1, backgroundColor: P.wall }}>
       <Wallpaper dark={P.dark} tile={Math.round(460 * S.k)} />
       <View style={{ backgroundColor: P.head, borderBottomWidth: 1, borderBottomColor: P.line }}>
         {header}
@@ -1334,11 +1501,19 @@ function Conversation({
             As mensagens são protegidas com a criptografia de ponta a ponta.
           </Text>
         </View>
-        {msgs.map((m, i) => {
-          const prev = msgs[i - 1];
+        {msgs.map(({ msg: m, leaving }, i) => {
+          const prev = msgs[i - 1]?.msg;
           const newDay = m.day !== prev?.day;
           // Rabinho só no primeiro balão de cada sequência do mesmo lado (como no WhatsApp).
           const tail = newDay || prev?.out !== m.out;
+          const select = selecting
+            ? () => {
+                const next = new Set(selecting);
+                if (next.has(m.id)) next.delete(m.id);
+                else next.add(m.id);
+                onSelect(next);
+              }
+            : undefined;
           return (
             <View key={m.id} style={{ gap: Math.round(3 * S.k), marginTop: tail && i > 0 ? 9 : 0 }}>
               {newDay && (
@@ -1354,25 +1529,41 @@ function Conversation({
                   </Text>
                 </View>
               )}
-              <Bubble
-                P={P}
-                S={S}
-                msg={m}
-                tail={tail}
-                group={!!contact.members}
-                selected={selecting?.has(m.id)}
-                selecting={!!selecting}
-                onPress={
-                  selecting
-                    ? () => {
-                        const next = new Set(selecting);
-                        if (next.has(m.id)) next.delete(m.id);
-                        else next.add(m.id);
-                        onSelect(next);
-                      }
-                    : undefined
-                }
-              />
+              <MessageMotion
+                enter={!known.has(m.id)}
+                leaving={leaving}
+                out={m.out}
+                px={px}
+                onGone={() => done(m.id)}
+              >
+                <SwipeReply
+                  out={m.out}
+                  px={px}
+                  color={P.ink}
+                  onReply={() => !blocked && !selecting && reply(m)}
+                >
+                  <Bubble
+                    P={P}
+                    S={S}
+                    msg={m}
+                    tail={tail}
+                    group={!!contact.members}
+                    selected={selecting?.has(m.id)}
+                    selecting={!!selecting}
+                    onPress={select}
+                    onLongPress={selecting || m.deleted ? undefined : () => setMenuFor(m)}
+                  />
+                </SwipeReply>
+                {!!m.reactions?.length && (
+                  <ReactionChip
+                    reactions={m.reactions}
+                    px={px}
+                    out={m.out}
+                    bg={P.menu}
+                    line={P.line}
+                  />
+                )}
+              </MessageMotion>
             </View>
           );
         })}
@@ -1396,19 +1587,35 @@ function Conversation({
           </Text>
         </Pressable>
       ) : (
-        <Composer
-          P={P}
-          S={S}
-          value={draft}
-          onChange={setDraft}
-          onSend={() => {
-            if (!draft.trim()) return;
-            onSend(draft.trim());
-            setDraft('');
-          }}
-          onAttach={() => setAttach(true)}
-          onVoice={onVoice}
-        />
+        <>
+          {bar && (
+            <View style={{ backgroundColor: P.bar, paddingTop: px(4) }}>
+              <ReplyBar
+                key={bar.id + (editing ? 'e' : 'r')}
+                T={T}
+                px={px}
+                title={nameOf(bar)}
+                msg={bar}
+                accent={bar.out ? P.green : QUOTE_INK}
+                editing={!!editing}
+                onClose={() => {
+                  if (editing) setDraft('');
+                  setReplying(null);
+                  setEditing(null);
+                }}
+              />
+            </View>
+          )}
+          <Composer
+            P={P}
+            S={S}
+            value={draft}
+            onChange={setDraft}
+            onSend={submit}
+            onAttach={() => setAttach(true)}
+            onVoice={onVoice}
+          />
+        </>
       )}
       {attach && (
         <AttachMenu
@@ -1418,6 +1625,38 @@ function Conversation({
           bottom={Math.round(72 * S.k)}
           onPick={onAttach}
           onClose={() => setAttach(false)}
+        />
+      )}
+      {menuFor && (
+        <MessageMenu
+          T={T}
+          px={px}
+          msg={menuFor}
+          target={root}
+          preview={
+            <Bubble P={P} S={S} msg={menuFor} tail group={!!contact.members} selecting={false} />
+          }
+          onClose={() => setMenuFor(null)}
+          onAction={(k) => act(menuFor, k)}
+          onReact={(e) => onReact(menuFor, e)}
+        />
+      )}
+      {deleting && (
+        <DeleteSheet
+          T={T}
+          px={px}
+          msg={deleting}
+          onPick={(everyone) => onDelete(deleting, everyone)}
+          onClose={() => setDeleting(null)}
+        />
+      )}
+      {forwarding && (
+        <ForwardSheet
+          T={T}
+          px={px}
+          chats={forwardTo}
+          onSend={(ids) => onForward(forwarding, ids)}
+          onClose={() => setForwarding(null)}
         />
       )}
     </View>
@@ -1433,6 +1672,7 @@ function Bubble({
   selected,
   selecting,
   onPress,
+  onLongPress,
 }: {
   P: Palette;
   S: Sizes;
@@ -1442,16 +1682,22 @@ function Bubble({
   selected?: boolean;
   selecting: boolean;
   onPress?: () => void;
+  /** Segurar: menu da mensagem. */
+  onLongPress?: () => void;
 }) {
+  const px = (pt: number) => Math.round(pt * S.k);
   const R = Math.round(7.5 * S.k);
   const bg = msg.out ? P.out : P.in;
   const TW = Math.round(8 * S.k);
   const TH = Math.round(13 * S.k);
-  // Só vira botão no modo de seleção: um botão desativado em volta travaria o play do áudio.
-  const Row = onPress ? Pressable : View;
+  // Só vira botão no modo de seleção ou para segurar: um botão desativado em volta travaria o
+  // play do áudio.
+  const Row = onPress || onLongPress ? Pressable : View;
   return (
     <Row
       onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={320}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
@@ -1511,28 +1757,63 @@ function Bubble({
               {msg.from}
             </Text>
           )}
-          {msg.kind === 'photo' && (
-            <View
-              style={{
-                width: Math.round(240 * S.k),
-                height: Math.round(160 * S.k),
-                borderRadius: R - 2,
-                backgroundColor: P.dark ? '#2A3942' : '#E9EDEF',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Icon name="image-outline" size={72} color={P.sub} />
+          {msg.forwarded && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Icon name="arrow-redo" size={S.small} color={P.sub} />
+              <Text size={S.small} color={P.sub} style={{ fontStyle: 'italic' }}>
+                Encaminhada
+              </Text>
             </View>
+          )}
+          {msg.quote && (
+            <QuoteInBubble
+              quote={msg.quote}
+              px={px}
+              sub={P.sub}
+              accent={msg.quote.from === 'Você' ? P.green : QUOTE_INK}
+              dark={P.dark}
+            />
+          )}
+          {msg.kind === 'photo' && msg.image ? (
+            <Image
+              accessibilityLabel="Foto"
+              source={{ uri: msg.image }}
+              style={{ width: px(240), height: px(170), borderRadius: R - 2 }}
+              resizeMode="cover"
+            />
+          ) : (
+            msg.kind === 'photo' && (
+              <View
+                style={{
+                  width: Math.round(240 * S.k),
+                  height: Math.round(160 * S.k),
+                  borderRadius: R - 2,
+                  backgroundColor: P.dark ? '#2A3942' : '#E9EDEF',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name="image-outline" size={72} color={P.sub} />
+              </View>
+            )
           )}
           {!!msg.kind && msg.kind !== 'photo' && (
             <AttachBody msg={msg} C={P} px={(pt) => Math.round(pt * S.k)} />
           )}
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', flexWrap: 'wrap', gap: 10 }}>
-            {showsText(msg) && (
-              <Text size={S.sub} color={P.ink} style={{ flexShrink: 1 }}>
-                {msg.text}
-              </Text>
+            {msg.deleted ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+                <Icon name="ban-outline" size={S.sub} color={P.sub} />
+                <Text size={S.sub} color={P.sub} style={{ fontStyle: 'italic', flexShrink: 1 }}>
+                  {msg.text}
+                </Text>
+              </View>
+            ) : (
+              showsText(msg) && (
+                <Text size={S.sub} color={P.ink} style={{ flexShrink: 1 }}>
+                  {msg.text}
+                </Text>
+              )
             )}
             <View
               style={{
@@ -1543,10 +1824,27 @@ function Bubble({
                 marginBottom: -2,
               }}
             >
+              {msg.edited && (
+                <Text size={Math.round(11 * S.k)} color={P.sub}>
+                  Editada
+                </Text>
+              )}
               <Text size={Math.round(11 * S.k)} color={P.sub}>
                 {msg.time}
               </Text>
-              {msg.out && <Icon name="checkmark-done" size={Math.round(16 * S.k)} color={P.tick} />}
+              {msg.out && (
+                <Icon
+                  name={
+                    msg.status === 'sending'
+                      ? 'time-outline'
+                      : msg.status === 'sent'
+                        ? 'checkmark'
+                        : 'checkmark-done'
+                  }
+                  size={Math.round(16 * S.k)}
+                  color={!msg.status || msg.status === 'read' ? P.tick : P.sub}
+                />
+              )}
             </View>
           </View>
         </View>
@@ -2340,7 +2638,8 @@ function CallsList({
   const [all, setAll] = useState(false);
   // Favoritos vêm da agenda atual (quem foi favoritado nos dados do contato aparece aqui).
   const favorites = contacts.filter((c) => c.favorite);
-  const recent = CALLS.filter(
+  // O WhatsApp Web não faz ligações: no app instalado não há lista de exemplo.
+  const recent = (LIVE_ENABLED ? [] : CALLS).filter(
     (k) => !q || norm(contactOf(k.contact)?.name ?? '').includes(norm(q)),
   );
   return (

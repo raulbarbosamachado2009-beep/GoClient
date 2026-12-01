@@ -11,6 +11,8 @@ export interface SimContact {
   /** Grupo: os participantes (nomes curtos). */
   members?: string[];
   favorite?: boolean;
+  /** Foto do perfil (WhatsApp de verdade, endereço público do WhatsApp). */
+  photo?: string;
 }
 
 export interface SimMessage {
@@ -26,6 +28,20 @@ export interface SimMessage {
   kind?: 'photo' | 'doc' | 'call' | 'audio' | 'location';
   /** Linha de baixo do anexo (ex.: "PDF · 1 página"). */
   meta?: string;
+  /** Resposta: a mensagem citada (quem mandou e o texto). */
+  quote?: { from: string; text: string };
+  /** Reações (emojis) embaixo do balão. */
+  reactions?: string[];
+  /** Mensagem editada depois de enviada. */
+  edited?: boolean;
+  /** Apagada para todos (fica o aviso no lugar). */
+  deleted?: boolean;
+  /** Encaminhada de outra conversa. */
+  forwarded?: boolean;
+  /** Foto pequena da imagem (WhatsApp de verdade). */
+  image?: string;
+  /** Situação da mensagem enviada (WhatsApp de verdade). */
+  status?: 'sending' | 'sent' | 'delivered' | 'read';
 }
 
 export interface SimChat {

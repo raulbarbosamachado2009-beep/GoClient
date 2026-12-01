@@ -16,6 +16,7 @@ export function WhatsAppWindow({
 }: {
   url: string | null;
   watchSend: boolean;
+  hidden?: boolean;
   onMessage: (m: WhatsAppMessage) => void;
 }) {
   const c = useColors();

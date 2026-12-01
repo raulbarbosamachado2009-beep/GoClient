@@ -8,6 +8,8 @@ import { DESKTOP_USER_AGENT } from '../kyte/config';
 import { perfRecord } from '../perf';
 import { Spinner } from '../ui/spinner';
 import { WHATSAPP_MIC_SCRIPT, WHATSAPP_SCRIPT, type WhatsAppMessage } from './bridge';
+import { WHATSAPP_LIVE_SCRIPT } from './live/script';
+import { handleLiveMessage, resetLive, setLiveInjector } from './live/store';
 
 /**
  * WhatsApp Web dentro do GoClient (Android: WebView do sistema), como o Kyte. A pessoa usa o
@@ -27,8 +29,15 @@ export function WhatsAppWindow({
   url,
   watchSend,
   onMessage,
+  hidden,
 }: {
   url: string | null;
+  /**
+   * Janela escondida: o GoClient mostra as próprias telas (conversas reais lidas daqui) e a
+   * página só trabalha por trás. Ela continua do tamanho da área para o WhatsApp Web
+   * montar a lista e as mensagens como de costume.
+   */
+  hidden?: boolean;
   /** Conversa aberta pelo Lucas: avisa quando a mensagem sair. */
   watchSend: boolean;
   onMessage: (m: WhatsAppMessage) => void;
@@ -46,6 +55,14 @@ export function WhatsAppWindow({
   }, [url, gen]);
   // Saiu do WhatsApp no meio de uma gravação: devolve o microfone ao Lucas.
   useEffect(() => () => mic.release('web'), []);
+  // Telas do GoClient → ações na página (ver live/script.ts).
+  useEffect(() => {
+    setLiveInjector((js) => web.current?.injectJavaScript(js));
+    return () => {
+      setLiveInjector(null);
+      resetLive();
+    };
+  }, []);
   useEffect(() => {
     if (watchSend)
       web.current?.injectJavaScript('window.__gcWatchSend && window.__gcWatchSend(); true;');
@@ -57,6 +74,7 @@ export function WhatsAppWindow({
       source={{ uri: url ?? WHATSAPP_WEB_URL }}
       onRenderProcessGone={() => {
         mic.release('web');
+        resetLive();
         setGen((g) => g + 1);
       }}
       userAgent={DESKTOP_USER_AGENT}
@@ -74,7 +92,7 @@ export function WhatsAppWindow({
       // Microfone (gravar áudio) e câmera: o pedido da página passa pelo do sistema.
       mediaCapturePermissionGrantType="grant"
       injectedJavaScriptBeforeContentLoaded={WHATSAPP_MIC_SCRIPT}
-      injectedJavaScript={WHATSAPP_SCRIPT}
+      injectedJavaScript={WHATSAPP_SCRIPT + WHATSAPP_LIVE_SCRIPT}
       onLoadEnd={() => {
         if (watchSend)
           web.current?.injectJavaScript('window.__gcWatchSend && window.__gcWatchSend(); true;');
@@ -82,6 +100,7 @@ export function WhatsAppWindow({
       onMessage={(e) => {
         try {
           const m = JSON.parse(e.nativeEvent.data) as WhatsAppMessage;
+          if (handleLiveMessage(m)) return;
           if (m.type === 'wa-mic') {
             if (m.on) mic.claim('web');
             else mic.release('web');
@@ -106,7 +125,8 @@ export function WhatsAppWindow({
           <Spinner />
         </View>
       )}
-      style={styles.web}
+      style={[styles.web, hidden && styles.hidden]}
+      containerStyle={hidden ? styles.hidden : undefined}
     />
   );
 }
@@ -127,5 +147,6 @@ async function askMicrophone() {
 
 const styles = StyleSheet.create({
   web: { flex: 1, backgroundColor: '#FFFFFF' },
+  hidden: { opacity: 0 },
   loading: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
 });
