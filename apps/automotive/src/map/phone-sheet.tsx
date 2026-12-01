@@ -25,11 +25,15 @@ import { ClientHistory } from './client-history';
 import { LastSale } from './last-sale';
 import { useMapNav } from './map-nav';
 import { type PlaceResult, usePlaceSearch } from './place-search';
+import { FIXED_LABEL, fromClient, noteRecent, places, usePlaces } from './places';
+import type { FixedSlot, SavedPlace } from './places-model';
 import { RoutePlanner } from './route-planner';
 import { RouteQueue } from './route-queue';
 import { SavedRoutes } from './saved-routes';
+import { Favorites, type QuickClient, QuickClients, RecentPlaces } from './search-parts';
+import { shareMyLocation } from './share-host';
 import { DraggedContext, REORDER_HANDLE, SheetLock, Tap } from './sheet-context';
-import { isPlace, useStops } from './stops';
+import { type ExternalStop, isPlace, useStops } from './stops';
 
 /**
  * Aba puxável do Mapa no celular (referência: Apple Maps). Três alturas: recolhida (só a
@@ -501,7 +505,14 @@ export function ExploreSheet() {
   const mapNav = useMapNav();
   // Recentes de exemplo só no Preview (no APK, CLIENTS fica vazio e a seção some).
   const recent = RECENT.flatMap((id) => CLIENTS.filter((x) => x.id === id));
-  const goTo = (id: string) => mapNav({ rota: 'cliente', id });
+  const goTo = (id: string) => {
+    const x = CLIENTS.find((k) => k.id === id);
+    if (x) noteRecent(fromClient(x));
+    mapNav({ rota: 'cliente', id });
+  };
+  // Casa/Trabalho sendo definido: a busca escolhe o endereço em vez de traçar a rota.
+  const [assign, setAssign] = useState<FixedSlot | null>(null);
+  const fixedNow = usePlaces();
   // Busca como no Apple Maps: tocar no campo abre a aba inteira, mostra o teclado,
   // atalhos de filtro e sugestões — sem sair do Mapa.
   const sheet = useRef<SheetController | null>(null);
@@ -558,13 +569,13 @@ export function ExploreSheet() {
     });
   };
   // Cliente do Kyte: a janela invisível abre a ficha, lê o endereço e traça a rota.
-  const pickKyte = (name: string) => {
+  const resolveKyte = (name: string, then: (s: ExternalStop) => void) => {
     const known = findCustomer(name);
     if (known) {
       const address = customerAddress(known);
       if (!address) return setNotice(`${name} não tem endereço cadastrado no Kyte.`);
       Keyboard.dismiss();
-      stops.goNow({ name: known.name, address, phone: known.phone });
+      then({ name: known.name, address, phone: known.phone });
       return;
     }
     setNotice(`Buscando o endereço de ${name}…`);
@@ -577,9 +588,48 @@ export function ExploreSheet() {
         }
         setNotice(null);
         Keyboard.dismiss();
-        stops.goNow({ name: client.name || name, address: client.address, phone: client.phone });
+        then({ name: client.name || name, address: client.address, phone: client.phone });
       })
       .catch((e: Error) => setNotice(e.message));
+  };
+  // Endereço escolhido para Casa/Trabalho: grava e volta para o início da busca.
+  const saveFixed = (slot: FixedSlot, p: { address: string; phone?: string; ref?: string }) => {
+    places.setFixed(slot, p);
+    endSearch();
+  };
+  const pickKyte = (name: string) =>
+    resolveKyte(name, (s) => (assign ? saveFixed(assign, s) : stops.goNow(s)));
+  const pickQuick = (x: QuickClient) => {
+    if ('kyte' in x.pick) return pickKyte(x.pick.kyte);
+    const mock = CLIENTS.find((k) => k.id === (x.pick as { mock: string }).mock);
+    if (!mock) return;
+    if (assign) return saveFixed(assign, { address: fromClient(mock).address, ref: mock.id });
+    goTo(mock.id);
+  };
+  const goSaved = (p: SavedPlace) => {
+    if (assign) return saveFixed(assign, { address: p.address, phone: p.phone, ref: p.ref });
+    Keyboard.dismiss();
+    if (p.ref && CLIENTS.some((k) => k.id === p.ref)) {
+      noteRecent(p);
+      mapNav({ rota: 'cliente', id: p.ref });
+    } else if (p.kind === 'client')
+      stops.goNow({ name: p.title, address: p.address, phone: p.phone });
+    else
+      stops.goPlace(
+        { name: p.title, address: p.address },
+        { remember: p.id !== 'home' && p.id !== 'work' },
+      );
+  };
+  const startAssign = (slot: FixedSlot) => {
+    setAssign(slot);
+    setNotice(null);
+    sheet.current?.snap(2);
+    swap.run(1, () => {
+      setPlanning(false);
+      setHub(false);
+      setMode('search');
+    });
+    requestAnimationFrame(() => input.current?.focus());
   };
   // Altura atual da aba (0 = minimizada). Com a aba minimizada, tocar na busca só abre a
   // aba até a metade (pedido de 26/11/2026: o toque era para abrir a aba, não o teclado);
@@ -596,6 +646,7 @@ export function ExploreSheet() {
     requestAnimationFrame(() => input.current?.focus());
   };
   const endSearch = () => {
+    setAssign(null);
     swap.run(-1, () => {
       setSearching(false);
       setQuery('');
@@ -621,6 +672,7 @@ export function ExploreSheet() {
         detentNow.current = d;
         // Arrastou a aba para baixo durante a busca: encerra a busca.
         if (d === 0 && searching) {
+          setAssign(null);
           setSearching(false);
           setQuery('');
           setRegion(null);
@@ -636,7 +688,9 @@ export function ExploreSheet() {
                 ref={input}
                 value={query}
                 onChangeText={setQuery}
-                placeholder="Buscar cliente ou endereço"
+                placeholder={
+                  assign ? `Endereço de ${FIXED_LABEL[assign]}` : 'Buscar cliente ou endereço'
+                }
                 placeholderTextColor={c.textSecondary}
                 returnKeyType="search"
                 autoCorrect={false}
@@ -730,105 +784,92 @@ export function ExploreSheet() {
               outerPadding={SHEET_PAD}
             />
           </View>
-        ) : searching ? (
-          <SearchBody
-            clientsMode={mode === 'clients'}
-            kyteNames={kyte.names}
-            places={placeSearch.places}
-            placesLoading={placeSearch.loading}
-            onPickPlace={(p) => {
-              Keyboard.dismiss();
-              stops.goPlace({ name: p.title, address: p.label });
-            }}
-            kyteLoading={kyte.loading}
-            notice={notice}
-            onPickKyte={pickKyte}
-            onMore={() => router.replace({ pathname: '/kyte', params: { secao: 'clientes' } })}
+        ) : mode === 'clients' ? (
+          <QuickClients
             query={query}
-            region={region}
-            onRegion={(r) => setRegion(region === r ? null : r)}
-            results={results}
-            recent={recent}
-            onPick={(id) => {
-              Keyboard.dismiss();
-              goTo(id);
-            }}
-            onDayRoute={() => mapNav({ rota: 'dia' })}
+            notice={notice}
+            onPick={pickQuick}
+            groupStyle={[styles.card, { backgroundColor: c.fill }]}
           />
-        ) : (
-          <>
-            <Section title="Atalhos" />
-            <View style={styles.shortcuts}>
-              <Shortcut
-                label="Clientes"
-                sub="no Kyte"
-                color="#0A84FF"
-                icon={<Icon name="people" size={56} color="#FFFFFF" />}
-                onPress={openClients}
-              />
-              <Shortcut
-                label="Rotas"
-                sub="Montar ou começar"
-                subTone="accent"
-                color="#0A84FF"
-                icon={<Icon name="trail-sign" size={52} color="#FFFFFF" />}
-                onPress={openHub}
-              />
-            </View>
-
-            {recent.length > 0 && <Section title="Recentes" onPress={openClients} />}
-            <View style={[styles.card, { backgroundColor: c.fill }, !recent.length && HIDDEN]}>
-              {recent.map((x, i) => (
-                <View key={x.id}>
-                  {i > 0 && <View style={[styles.sep, { backgroundColor: c.separator }]} />}
+        ) : searching ? (
+          <View style={{ gap: spacing[5] }}>
+            {assign && (
+              <View style={styles.assignHead}>
+                <Text variant="headline" tone="secondary" style={[TYPE.rowSub, { flex: 1 }]}>
+                  Escolha um cliente ou lugar para {FIXED_LABEL[assign]}.
+                </Text>
+                {fixedNow[assign] && (
                   <Tap
                     accessibilityRole="button"
-                    onPress={() => goTo(x.id)}
-                    scaleTo={0.98}
-                    style={styles.recent}
+                    onPress={() => {
+                      places.setFixed(assign, null);
+                      endSearch();
+                    }}
                   >
-                    <View style={[styles.pin, { backgroundColor: '#FF375F' }]}>
-                      <Icon name="location-sharp" size={34} color="#FFFFFF" />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text variant="headline" style={TYPE.rowTitle} numberOfLines={1}>
-                        {x.tradeName}
-                      </Text>
-                      <Text
-                        variant="callout"
-                        tone="secondary"
-                        style={TYPE.rowSub}
-                        numberOfLines={1}
-                      >
-                        {x.address} · {x.district.split(' · ').slice(1).join(' · ')}
-                      </Text>
-                    </View>
-                    <Icon name="ellipsis-horizontal" size={40} color={c.textSecondary} />
+                    <Text variant="headline" color={c.danger} style={TYPE.rowSub}>
+                      Remover
+                    </Text>
                   </Tap>
-                </View>
-              ))}
-            </View>
-
-            <Section title="Rota de hoje" onPress={openPlanner} />
-            <Tap
-              accessibilityRole="button"
-              onPress={() => mapNav({ rota: 'dia' })}
-              scaleTo={0.98}
-              style={[styles.guide, { backgroundColor: c.fill }]}
-            >
-              <View style={[styles.guideArt, { backgroundColor: '#0A84FF' }]}>
-                <Icon name="map" size={72} color="#FFFFFF" />
+                )}
               </View>
-              <Text variant="headline" style={TYPE.rowTitle}>
-                Visitas de hoje
-              </Text>
-              <Text variant="callout" tone="secondary" style={TYPE.rowSub}>
-                {stops.dayIds.length} clientes
-              </Text>
-            </Tap>
-
-            <WideAction icon="trail-sign" label="Montar rota do dia" onPress={openPlanner} />
-            <WideAction icon="share-outline" label="Compartilhar localização" />
+            )}
+            <SearchBody
+              kyteNames={kyte.names}
+              places={placeSearch.places}
+              placesLoading={placeSearch.loading}
+              onPickPlace={(p) => {
+                Keyboard.dismiss();
+                if (assign) saveFixed(assign, { address: p.label });
+                else stops.goPlace({ name: p.title, address: p.label });
+              }}
+              kyteLoading={kyte.loading}
+              notice={notice}
+              onPickKyte={pickKyte}
+              onMore={() => router.replace({ pathname: '/kyte', params: { secao: 'clientes' } })}
+              query={query}
+              region={region}
+              onRegion={(r) => setRegion(region === r ? null : r)}
+              results={results}
+              recent={recent}
+              onPick={(id) => {
+                Keyboard.dismiss();
+                const x = CLIENTS.find((k) => k.id === id);
+                if (assign && x) saveFixed(assign, { address: fromClient(x).address, ref: x.id });
+                else goTo(id);
+              }}
+              idle={
+                <RecentPlaces
+                  onGo={goSaved}
+                  groupStyle={[styles.card, { backgroundColor: c.fill }]}
+                />
+              }
+            />
+          </View>
+        ) : (
+          <>
+            {/* Busca reorganizada (01/12/2026): sem repetir o que o cartão do destino já tem.
+                Favoritos (Casa, Trabalho, Rota de hoje), clientes com tags de região,
+                recentes com "…" e compartilhar a localização pelo WhatsApp. */}
+            <Section title="Favoritos" />
+            <Favorites
+              routeSub={stops.saved[0] ? 'Começar' : 'Montar'}
+              onRoute={openHub}
+              onGo={goSaved}
+              onAssign={startAssign}
+            />
+            <QuickClients
+              limit={4}
+              notice={notice}
+              onPick={pickQuick}
+              onMore={openClients}
+              groupStyle={[styles.card, { backgroundColor: c.fill }]}
+            />
+            <RecentPlaces onGo={goSaved} groupStyle={[styles.card, { backgroundColor: c.fill }]} />
+            <WideAction
+              icon="share-outline"
+              label="Compartilhar localização"
+              onPress={() => void shareMyLocation()}
+            />
           </>
         )}
       </Animated.View>
@@ -845,7 +886,6 @@ function normalize(t: string) {
 }
 
 const FILTERS = REGIONS.filter((r) => r !== 'Todas');
-const HIDDEN = { display: 'none' } as const;
 
 /**
  * Clientes do Kyte para a lista da aba (app instalado, Kyte logado): a janela invisível
@@ -907,7 +947,7 @@ function SearchBody({
   results,
   recent,
   onPick,
-  onDayRoute,
+  idle,
 }: {
   clientsMode?: boolean;
   /** Nomes vindos do Kyte (app instalado e logado); `null` = clientes de exemplo. */
@@ -926,7 +966,8 @@ function SearchBody({
   results: MockClient[];
   recent: MockClient[];
   onPick: (id: string) => void;
-  onDayRoute: () => void;
+  /** Sem nada digitado nem região: os recentes (com "…"). */
+  idle?: ReactNode;
 }) {
   const c = useColors();
   const typed = query.trim() !== '';
@@ -941,7 +982,6 @@ function SearchBody({
         contentContainerStyle={styles.chips}
         style={styles.chipStrip}
       >
-        <Chip icon="map" label="Rota de hoje" onPress={onDayRoute} />
         {FILTERS.map((r) => (
           <Chip
             key={r}
@@ -953,105 +993,123 @@ function SearchBody({
         ))}
       </ScrollView>
 
-      <View style={styles.sectionRow}>
-        <Section title={filtering ? 'Clientes' : 'Sugestões'} />
-        {clientsMode && (
-          <Tap accessibilityRole="link" onPress={onMore} style={styles.more}>
-            <Text variant="headline" tone="accent" style={TYPE.rowSub}>
-              Ver mais
+      {!filtering && idle ? (
+        idle
+      ) : (
+        <>
+          <View style={styles.sectionRow}>
+            <Section title={filtering ? 'Clientes' : 'Sugestões'} />
+            {clientsMode && (
+              <Tap accessibilityRole="link" onPress={onMore} style={styles.more}>
+                <Text variant="headline" tone="accent" style={TYPE.rowSub}>
+                  Ver mais
+                </Text>
+                <Icon name="chevron-forward" size={28} color={c.accent} />
+              </Tap>
+            )}
+          </View>
+          {notice && (
+            <Text variant="callout" tone="secondary" style={TYPE.rowSub}>
+              {notice}
             </Text>
-            <Icon name="chevron-forward" size={28} color={c.accent} />
-          </Tap>
-        )}
-      </View>
-      {notice && (
-        <Text variant="callout" tone="secondary" style={TYPE.rowSub}>
-          {notice}
-        </Text>
-      )}
-      {kyteNames ? (
-        <View style={[styles.card, { backgroundColor: c.fill }]}>
-          {kyteNames.length === 0 ? (
-            <View style={styles.empty}>
-              <Text variant="callout" tone="secondary" style={TYPE.rowSub}>
-                {kyteLoading ? 'Carregando os clientes do Kyte…' : 'Nenhum cliente encontrado.'}
+          )}
+          {kyteNames ? (
+            <View style={[styles.card, { backgroundColor: c.fill }]}>
+              {kyteNames.length === 0 ? (
+                <View style={styles.empty}>
+                  <Text variant="callout" tone="secondary" style={TYPE.rowSub}>
+                    {kyteLoading ? 'Carregando os clientes do Kyte…' : 'Nenhum cliente encontrado.'}
+                  </Text>
+                </View>
+              ) : (
+                kyteNames.map((name, i) => (
+                  <View key={name}>
+                    {i > 0 && <View style={[styles.sep, { backgroundColor: c.separator }]} />}
+                    <Tap
+                      accessibilityRole="button"
+                      onPress={() => onPickKyte(name)}
+                      scaleTo={0.98}
+                      style={styles.recent}
+                    >
+                      <View style={[styles.pin, { backgroundColor: '#0A84FF' }]}>
+                        <Icon name="storefront" size={32} color="#FFFFFF" />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text variant="headline" style={TYPE.rowTitle} numberOfLines={1}>
+                          {name}
+                        </Text>
+                        <Text variant="callout" tone="secondary" style={TYPE.rowSub}>
+                          Cliente do Kyte · toque para traçar a rota
+                        </Text>
+                      </View>
+                      <View style={ARROW}>
+                        <Icon name="arrow-up-outline" size={32} color={c.textTertiary} />
+                      </View>
+                    </Tap>
+                  </View>
+                ))
+              )}
+            </View>
+          ) : list.length === 0 ? (
+            <View style={[styles.card, styles.empty, { backgroundColor: c.fill }]}>
+              <Text variant="headline" style={TYPE.rowTitle}>
+                Nenhum cliente encontrado
               </Text>
+              {!typed && (
+                <Text
+                  variant="callout"
+                  tone="secondary"
+                  style={[TYPE.rowSub, { textAlign: 'center' }]}
+                >
+                  Confira o nome ou tente outra região.
+                </Text>
+              )}
             </View>
           ) : (
-            kyteNames.map((name, i) => (
-              <View key={name}>
-                {i > 0 && <View style={[styles.sep, { backgroundColor: c.separator }]} />}
-                <Tap
-                  accessibilityRole="button"
-                  onPress={() => onPickKyte(name)}
-                  scaleTo={0.98}
-                  style={styles.recent}
-                >
-                  <View style={[styles.pin, { backgroundColor: '#0A84FF' }]}>
-                    <Icon name="storefront" size={32} color="#FFFFFF" />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text variant="headline" style={TYPE.rowTitle} numberOfLines={1}>
-                      {name}
-                    </Text>
-                    <Text variant="callout" tone="secondary" style={TYPE.rowSub}>
-                      Cliente do Kyte · toque para traçar a rota
-                    </Text>
-                  </View>
-                  <View style={ARROW}>
-                    <Icon name="arrow-up-outline" size={32} color={c.textTertiary} />
-                  </View>
-                </Tap>
-              </View>
-            ))
-          )}
-        </View>
-      ) : list.length === 0 ? (
-        <View style={[styles.card, styles.empty, { backgroundColor: c.fill }]}>
-          <Text variant="headline" style={TYPE.rowTitle}>
-            Nenhum cliente encontrado
-          </Text>
-          {!typed && (
-            <Text variant="callout" tone="secondary" style={[TYPE.rowSub, { textAlign: 'center' }]}>
-              Confira o nome ou tente outra região.
-            </Text>
-          )}
-        </View>
-      ) : (
-        <View style={[styles.card, { backgroundColor: c.fill }]}>
-          {list.map((x, i) => (
-            <View key={x.id}>
-              {i > 0 && <View style={[styles.sep, { backgroundColor: c.separator }]} />}
-              <Tap
-                accessibilityRole="button"
-                onPress={() => onPick(x.id)}
-                scaleTo={0.98}
-                style={styles.recent}
-              >
-                <View
-                  style={[styles.pin, { backgroundColor: filtering ? '#0A84FF' : c.fillStrong }]}
-                >
-                  <Icon
-                    name={filtering ? 'storefront' : 'time'}
-                    size={32}
-                    color={filtering ? '#FFFFFF' : c.textSecondary}
-                  />
+            <View style={[styles.card, { backgroundColor: c.fill }]}>
+              {list.map((x, i) => (
+                <View key={x.id}>
+                  {i > 0 && <View style={[styles.sep, { backgroundColor: c.separator }]} />}
+                  <Tap
+                    accessibilityRole="button"
+                    onPress={() => onPick(x.id)}
+                    scaleTo={0.98}
+                    style={styles.recent}
+                  >
+                    <View
+                      style={[
+                        styles.pin,
+                        { backgroundColor: filtering ? '#0A84FF' : c.fillStrong },
+                      ]}
+                    >
+                      <Icon
+                        name={filtering ? 'storefront' : 'time'}
+                        size={32}
+                        color={filtering ? '#FFFFFF' : c.textSecondary}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text variant="headline" style={TYPE.rowTitle} numberOfLines={1}>
+                        {x.tradeName}
+                      </Text>
+                      <Text
+                        variant="callout"
+                        tone="secondary"
+                        style={TYPE.rowSub}
+                        numberOfLines={1}
+                      >
+                        {x.address} · {x.district.split(' · ')[0]}
+                      </Text>
+                    </View>
+                    <View style={ARROW}>
+                      <Icon name="arrow-up-outline" size={32} color={c.textTertiary} />
+                    </View>
+                  </Tap>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text variant="headline" style={TYPE.rowTitle} numberOfLines={1}>
-                    {x.tradeName}
-                  </Text>
-                  <Text variant="callout" tone="secondary" style={TYPE.rowSub} numberOfLines={1}>
-                    {x.address} · {x.district.split(' · ')[0]}
-                  </Text>
-                </View>
-                <View style={ARROW}>
-                  <Icon name="arrow-up-outline" size={32} color={c.textTertiary} />
-                </View>
-              </Tap>
+              ))}
             </View>
-          ))}
-        </View>
+          )}
+        </>
       )}
 
       {/* Lugares (ruas, bairros, lojas...): tocar traça a rota até lá (01/12/2026). */}
@@ -1380,39 +1438,6 @@ function Section({ title, onPress }: { title: string; onPress?: () => void }) {
   );
 }
 
-function Shortcut({
-  label,
-  sub,
-  subTone,
-  color,
-  icon,
-  onPress,
-}: {
-  label: string;
-  sub: string;
-  subTone?: 'accent';
-  color: string;
-  icon: ReactNode;
-  onPress: () => void;
-}) {
-  return (
-    <Tap accessibilityRole="button" onPress={onPress} scaleTo={0.94} style={styles.shortcut}>
-      <View style={[styles.circle, { backgroundColor: color }]}>{icon}</View>
-      <Text variant="headline" style={TYPE.label} numberOfLines={1}>
-        {label}
-      </Text>
-      <Text
-        variant="callout"
-        tone={subTone === 'accent' ? 'accent' : 'secondary'}
-        style={TYPE.caption}
-        numberOfLines={1}
-      >
-        {sub}
-      </Text>
-    </Tap>
-  );
-}
-
 function WideAction({
   icon,
   label,
@@ -1630,6 +1655,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[4],
     paddingHorizontal: spacing[5],
   },
+  assignHead: { flexDirection: 'row', alignItems: 'center', gap: spacing[4] },
   pin: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
   guide: { width: 300, borderRadius: SHEET_INNER, padding: spacing[4], gap: 2 },
   guideArt: {
