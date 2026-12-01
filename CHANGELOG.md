@@ -5,15 +5,16 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 07:40 — Lucas por cima de tudo, ouvindo e falando de forma mais robusta no Android e levando a qualquer lugar do mapa pela voz. Antes (07:10): login real do Kyte corrigido, "Kyte completo", APK sem dados fictícios, venda cancelada some de tudo e Diferencial rolável. Falta testar no aparelho._
+_Última atualização: 2026-12-01 07:40 — Lucas por cima de tudo, ouvindo e falando de forma mais robusta no Android e levando a qualquer lugar do mapa pela voz. Antes, no mesmo dia: WhatsApp com o design do GoClient (07:30) e login real do Kyte, APK sem dados fictícios, cancelada some e Diferencial rolável (07:10). Falta testar no aparelho._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
   **Lucas sem internet:** quando a internet cai, o app troca sozinho para a IA do aparelho
   (IA de comandos + Qwen 0,5B que conversa) e volta para a nuvem quando a internet volta.
   Desde 29/11 o modelo (~390 MB) não vem no APK (48,7 MB): é baixado em Ajustes → Lucas →
-  "Lucas sem internet" (ou sozinho no Wi‑Fi). Sem ele, sem internet fica só a IA de comandos. Não há mais Música/Spotify; no lugar entrou a aba **WhatsApp** (WhatsApp Web dentro do
-  app, número da equipe). O Lucas (a nuvenzinha do logo) avisa o próximo cliente da rota pelo WhatsApp. Roda no carro (paisagem) e no celular (em pé, com aba puxável estilo Apple Maps).
+  "Lucas sem internet" (ou sozinho no Wi‑Fi). Sem ele, sem internet fica só a IA de comandos. Não há mais Música/Spotify; no lugar entrou a aba **WhatsApp** (número da equipe): desde
+  01/12 o app instalado mostra as telas do próprio GoClient com as conversas reais, e o
+  WhatsApp Web roda escondido por trás (a página original só aparece se a pessoa pedir). O Lucas (a nuvenzinha do logo) avisa o próximo cliente da rota pelo WhatsApp. Roda no carro (paisagem) e no celular (em pé, com aba puxável estilo Apple Maps).
 - **Kyte → Vender** tem o fluxo de vendas inteiro do Kyte em telas próprias (Vender, cliente,
   carrinho, pagamento, dinheiro, venda concluída, recibo); ao concluir, a venda é registrada no
   Kyte por trás. **Imprimir** manda a comanda para a impressora térmica Bluetooth pareada.
@@ -68,6 +69,47 @@ botões e cartões, não ouvia nem falava no APK, e só levava até clientes.
   `packages/core/src/offline-brain.ts` (com testes); fluxo em `havena/offline-brain.ts`.
 - Nada pesa mais o app: sem bibliotecas novas; o mapa não foi alterado.
 - Falta testar num aparelho de verdade: falar com o Lucas e ouvir a resposta.
+### 2026-12-01 07:30 — WhatsApp com o design do GoClient, menu da mensagem e onda de áudio
+
+Pedido do usuário: no APK o WhatsApp aparecia como o WhatsApp Web cru, e não com o desenho
+preparado; segurar a mensagem deve abrir um menu (copiar, responder, reagir, encaminhar,
+editar, apagar) com o fundo desfocado; arrastar responde; mensagens com animação de entrada e
+saída; onda da gravação de áudio como a do WhatsApp, com barras de alturas diferentes mas
+coerentes. Sem deixar o app pesado.
+
+- **Telas do GoClient com as conversas reais:** o WhatsApp Web continua rodando (sessão salva,
+  QR só na primeira vez), agora escondido. Um script (`whatsapp/live/script.ts`) lê a lista de
+  conversas, as mensagens da conversa aberta e o QR code, e manda ao app só quando algo muda;
+  as telas do celular e da multimídia (as mesmas do Preview) mostram esses dados
+  (`whatsapp/live/store.ts`). Cada toque vira a ação lá: abrir conversa, enviar, responder,
+  reagir, encaminhar, editar, apagar, gravar e tocar áudio, limpar/bloquear/apagar conversa.
+  Nada sai sem um toque da pessoa. Fotos de perfil e miniaturas das fotos vêm da página.
+- **Conectar:** antes do vínculo, tela própria com o QR code do WhatsApp Web e os três passos.
+  "Conectar com número de telefone" (e o "+" de anexos, que as telas ainda não fazem) abre o
+  WhatsApp Web original, com o botão "Voltar ao GoClient".
+- **Sem dados fictícios no app:** no aparelho não há mais conversas nem ligações de exemplo;
+  as Ligações ficam vazias com o aviso de que o WhatsApp Web não faz ligações.
+- **Segurar a mensagem** (`whatsapp/sim/msg-actions.tsx`): fundo desfocado (no Android, uma
+  foto pequena da conversa borrada uma vez, sem desfoque ao vivo), a mensagem em destaque,
+  reações rápidas em cima (👍 ❤️ 😂 😮 😢 🙏 e "+") e o menu Copiar, Responder, Reagir,
+  Encaminhar, Editar (só nas próprias mensagens de texto, como no WhatsApp) e Apagar (em
+  vermelho; "para todos" ou "para mim"). Encaminhar escolhe uma ou mais conversas.
+- **Arrastar para responder:** a própria mensagem para a esquerda, a da outra pessoa para a
+  direita; aparece a setinha e, ao soltar, a barra "respondendo" em cima do campo (nome
+  colorido, texto ou "Mensagem de voz (0:04)" e o X). A resposta sai com a citação no balão.
+  A mesma barra serve para "Editar mensagem".
+- **Animações:** mensagens novas sobem com mola; apagadas encolhem e somem, e a lista fecha
+  o espaço. Reações aparecem com um pulo. Tudo no driver nativo.
+- **Onda da gravação** (`whatsapp/sim/voice.tsx`): barras que entram pela direita e andam
+  para a esquerda, cada uma nascendo baixinha e crescendo até a sua altura; o volume é
+  suavizado entre vizinhas e cada barra tem uma pequena variação própria. No aparelho o
+  volume vem do microfone que o WhatsApp Web está usando.
+- **Leveza:** a leitura roda a cada 0,7 s só com a aba WhatsApp aberta (nas outras abas só a
+  bolinha de não lidas) e só manda dados quando mudam.
+- Testes: `whatsapp/sim/msg-ops.test.ts`. Conferido no Preview (celular e multimídia). **Falta
+  testar no Android com a conta real:** o WhatsApp Web muda de tempos em tempos e a leitura
+  depende das marcas da página; se algo falhar, o WhatsApp Web original continua acessível.
+
 ### 2026-12-01 07:10 — Kyte real, APK sem dados fictícios, cancelada some, Diferencial rolável
 
 Pedido do usuário (itens 4, 6, 7 e 13 da lista de 01/12).

@@ -1,12 +1,33 @@
-import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSystemInsets } from '../../layout/form-factor';
-import { FONT, nativeDriver } from '../../theme';
-import { appleEase } from '../../ui/motion';
+import { FONT } from '../../theme';
 import { Blur, Touchable } from '../../ui/primitives';
 import { AttachBody, AttachMenu, showsText } from './attach';
 import type { SimChat, SimContact, SimMessage } from './data';
+import {
+  type ActionTheme,
+  copyText,
+  DeleteSheet,
+  ForwardSheet,
+  MessageMenu,
+  MessageMotion,
+  QuoteInBubble,
+  ReactionChip,
+  ReplyBar,
+  SwipeReply,
+  useLeavingList,
+} from './msg-actions';
 import type { AttachKind } from './outbox';
 import { Avatar, Icon, type IconName, type Palette, Text, u } from './phone-kit';
 import { RecordingStrip, useVoiceRecorder, type VoiceClip } from './voice';
@@ -25,8 +46,15 @@ import { Wallpaper } from './wallpaper';
  *   câmera some e o microfone vira o botão de enviar.
  * - Enviar: o balão sobe do campo para o fim da conversa; o relógio vira ✓ e depois ✓✓.
  *
- * Sem chamada de vídeo (decisão anterior do usuário) e só dados fictícios.
+ * - Segurar uma mensagem abre o menu (Copiar, Responder, Reagir, Encaminhar, Editar, Apagar)
+ *   com o fundo desfocado; arrastar de lado responde (01/12/2026, ver `msg-actions.tsx`).
+ *
+ * Sem chamada de vídeo (decisão anterior do usuário). No Preview, dados fictícios; no app
+ * instalado, as conversas reais do WhatsApp Web (ver `live/store.ts`).
  */
+
+/** Cor do nome de quem respondeu/foi citado (as próprias ficam no verde). */
+export const QUOTE_INK = '#9B87F5';
 
 export type SendStatus = 'sending' | 'sent' | 'delivered' | 'read';
 
@@ -122,6 +150,11 @@ export function ChatScreen({
   onSend,
   onAttach,
   onVoice,
+  onReact,
+  onDelete,
+  onEdit,
+  onForward,
+  forwardTo,
 }: {
   P: Palette;
   contact: SimContact;
@@ -133,14 +166,39 @@ export function ChatScreen({
   statusOf: (id: string) => SendStatus;
   onBack: () => void;
   onProfile: () => void;
-  onCall: () => void;
-  onSend: (text: string) => void;
+  /** Ligação de voz (o WhatsApp Web não liga: no app instalado fica sem o botão). */
+  onCall?: () => void;
+  /** Envia (com a mensagem que está respondendo, se houver). */
+  onSend: (text: string, replyTo?: SimMessage) => void;
   /** Opção do mini menu do "+" (manda um anexo de exemplo). */
   onAttach: (kind: AttachKind) => void;
   /** Mensagem de voz gravada no microfone. */
   onVoice: (clip: VoiceClip) => void;
+  onReact: (msg: SimMessage, emoji: string) => void;
+  onDelete: (msg: SimMessage, everyone: boolean) => void;
+  onEdit: (msg: SimMessage, text: string) => void;
+  onForward: (msg: SimMessage, chatIds: string[]) => void;
+  /** Conversas para onde dá para encaminhar. */
+  forwardTo: { id: string; name: string }[];
 }) {
   const C = chatColors(P);
+  const T: ActionTheme = {
+    dark: P.dark,
+    ink: P.ink,
+    sub: P.sub,
+    red: P.red,
+    green: P.green,
+    card: P.dark ? '#232424' : '#FFFFFF',
+    line: P.line,
+  };
+  const root = useRef<ComponentRef<typeof View>>(null);
+  const [menuFor, setMenuFor] = useState<SimMessage | null>(null);
+  const [replying, setReplying] = useState<SimMessage | null>(null);
+  const [editing, setEditing] = useState<SimMessage | null>(null);
+  const [deleting, setDeleting] = useState<SimMessage | null>(null);
+  const [forwarding, setForwarding] = useState<SimMessage | null>(null);
+  const { list, done } = useLeavingList(chat.messages);
+  const nameOf = (m: SimMessage) => (m.out ? 'Você' : (m.from ?? contact.name));
   const [attach, setAttach] = useState(false);
   const insets = useSystemInsets();
   const composerBottom = Math.max(insets.bottom, u(20)) + u(6);
@@ -154,40 +212,71 @@ export function ChatScreen({
     opened.current = true;
     if (count >= 0) requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated }));
   }, [count]);
-  // As mensagens que já existiam ao abrir não animam; só as que chegam depois.
+  // As mensagens que já existiam ao abrir (ou a primeira leva, quando a conversa chega do
+  // WhatsApp Web) não animam; só as que chegam depois.
   const known = useRef(new Set(chat.messages.map((m) => m.id))).current;
+  if (!known.size && chat.messages.length) for (const m of chat.messages) known.add(m.id);
 
   const send = () => {
     const t = text.trim();
     if (!t || blocked) return;
-    onSend(t);
+    if (editing) {
+      if (t !== editing.text) onEdit(editing, t);
+      setEditing(null);
+    } else onSend(t, replying ?? undefined);
+    setReplying(null);
     setText('');
   };
+  const reply = (m: SimMessage) => {
+    setEditing(null);
+    setReplying(m);
+  };
+  const act = (m: SimMessage, k: string) => {
+    if (k === 'copy') copyText(m.text);
+    else if (k === 'reply') reply(m);
+    else if (k === 'edit') {
+      setReplying(null);
+      setEditing(m);
+      setText(m.text);
+    } else if (k === 'delete') setDeleting(m);
+    else if (k === 'forward') setForwarding(m);
+  };
+  const bar = replying ?? editing;
   const typing = text.trim().length > 0;
   const headH = insets.top + u(60);
   const firstUnread = unreadFrom > 0 ? Math.max(0, count - unreadFrom) : -1;
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.wall }}>
+    <View ref={root} collapsable={false} style={{ flex: 1, backgroundColor: C.wall }}>
       <Wallpaper dark={P.dark} />
       <ScrollView
         ref={scroll}
         style={{ flex: 1 }}
         contentContainerStyle={{
           paddingTop: headH + u(6),
-          paddingBottom: composerBottom + u(64),
+          paddingBottom: composerBottom + u(64) + (bar ? u(58) : 0),
           paddingHorizontal: u(10),
         }}
         showsVerticalScrollIndicator={false}
       >
-        {chat.messages.map((m, i) => {
-          const prev = chat.messages[i - 1];
-          const next = chat.messages[i + 1];
+        {list.map(({ msg: m, leaving }, i) => {
+          const prev = list[i - 1]?.msg;
+          const next = list[i + 1]?.msg;
           const newDay = !prev || prev.day !== m.day;
           const band = i === firstUnread;
           // iOS: o rabinho fica na última mensagem de cada sequência do mesmo lado.
           const tail = !next || next.out !== m.out || next.day !== m.day || i + 1 === firstUnread;
           const first = newDay || band || !prev || prev.out !== m.out;
+          const bubble = (
+            <Bubble
+              P={P}
+              msg={m}
+              tail={tail}
+              first={first}
+              group={!!contact.members}
+              status={m.out ? (m.status ?? (known.has(m.id) ? 'read' : statusOf(m.id))) : undefined}
+            />
+          );
           return (
             <View key={m.id}>
               {newDay && (
@@ -204,15 +293,32 @@ export function ChatScreen({
                   </Text>
                 </View>
               )}
-              <Bubble
-                P={P}
-                msg={m}
-                tail={tail}
-                first={first}
-                group={!!contact.members}
-                status={m.out ? (known.has(m.id) ? 'read' : statusOf(m.id)) : undefined}
+              <MessageMotion
                 enter={!known.has(m.id)}
-              />
+                leaving={leaving}
+                out={m.out}
+                px={u}
+                onGone={() => done(m.id)}
+              >
+                <SwipeReply out={m.out} px={u} color={P.ink} onReply={() => !blocked && reply(m)}>
+                  <Pressable
+                    accessibilityHint="Segure para ver as opções"
+                    onLongPress={() => !m.deleted && setMenuFor(m)}
+                    delayLongPress={320}
+                  >
+                    {bubble}
+                  </Pressable>
+                </SwipeReply>
+                {!!m.reactions?.length && (
+                  <ReactionChip
+                    reactions={m.reactions}
+                    px={u}
+                    out={m.out}
+                    bg={P.dark ? '#232424' : '#FFFFFF'}
+                    line={P.line}
+                  />
+                )}
+              </MessageMotion>
             </View>
           );
         })}
@@ -240,7 +346,7 @@ export function ChatScreen({
           onPress={onProfile}
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: u(9) }}
         >
-          <Avatar P={P} pt={36} group={!!contact.members} />
+          <Avatar P={P} pt={36} group={!!contact.members} uri={contact.photo} />
           <View style={{ flex: 1 }}>
             <Text pt={17} weight="semibold" color={P.ink} lines={1}>
               {contact.name}
@@ -252,9 +358,11 @@ export function ChatScreen({
             </Text>
           </View>
         </Pressable>
-        <Glass P={P} label="Ligação de voz" onPress={onCall} width={u(60)}>
-          <Icon name="call-outline" pt={23} color={P.ink} />
-        </Glass>
+        {onCall && (
+          <Glass P={P} label="Ligação de voz" onPress={onCall} width={u(60)}>
+            <Icon name="call-outline" pt={23} color={P.ink} />
+          </Glass>
+        )}
       </View>
 
       <Composer
@@ -267,6 +375,24 @@ export function ChatScreen({
         onSend={send}
         onAttach={() => !blocked && setAttach(true)}
         onVoice={onVoice}
+        above={
+          bar ? (
+            <ReplyBar
+              key={bar.id + (editing ? 'e' : 'r')}
+              T={T}
+              px={u}
+              title={nameOf(bar)}
+              msg={bar}
+              accent={bar.out ? P.green : QUOTE_INK}
+              editing={!!editing}
+              onClose={() => {
+                if (editing) setText('');
+                setReplying(null);
+                setEditing(null);
+              }}
+            />
+          ) : null
+        }
       />
       {attach && (
         <AttachMenu
@@ -276,6 +402,45 @@ export function ChatScreen({
           bottom={composerBottom + u(52)}
           onPick={onAttach}
           onClose={() => setAttach(false)}
+        />
+      )}
+      {menuFor && (
+        <MessageMenu
+          T={T}
+          px={u}
+          msg={menuFor}
+          target={root}
+          preview={
+            <Bubble
+              P={P}
+              msg={menuFor}
+              tail
+              first
+              group={!!contact.members}
+              status={menuFor.out ? (menuFor.status ?? 'read') : undefined}
+            />
+          }
+          onClose={() => setMenuFor(null)}
+          onAction={(k) => act(menuFor, k)}
+          onReact={(e) => onReact(menuFor, e)}
+        />
+      )}
+      {deleting && (
+        <DeleteSheet
+          T={T}
+          px={u}
+          msg={deleting}
+          onPick={(everyone) => onDelete(deleting, everyone)}
+          onClose={() => setDeleting(null)}
+        />
+      )}
+      {forwarding && (
+        <ForwardSheet
+          T={T}
+          px={u}
+          chats={forwardTo}
+          onSend={(ids) => onForward(forwarding, ids)}
+          onClose={() => setForwarding(null)}
         />
       )}
     </View>
@@ -294,6 +459,7 @@ function Composer({
   onSend,
   onAttach,
   onVoice,
+  above,
 }: {
   P: Palette;
   text: string;
@@ -304,6 +470,8 @@ function Composer({
   onSend: () => void;
   onAttach: () => void;
   onVoice: (clip: VoiceClip) => void;
+  /** Faixa em cima do campo ("respondendo" ou "editando"). */
+  above?: ReactNode;
 }) {
   const C = chatColors(P);
   // Mensagem de voz: tocar no microfone grava; lixeira descarta, a seta manda a bolha de áudio.
@@ -319,9 +487,15 @@ function Composer({
     }).start();
   }, [typing, v]);
   const cam = u(40);
+  const wrap = (row: ReactNode) => (
+    <View style={[styles.composerWrap, { paddingBottom: bottom, backgroundColor: C.bar }]}>
+      {above}
+      <View style={styles.composer}>{row}</View>
+    </View>
+  );
   if (voice.recording)
-    return (
-      <View style={[styles.composer, { paddingBottom: bottom, backgroundColor: C.bar }]}>
+    return wrap(
+      <>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Descartar áudio"
@@ -351,10 +525,10 @@ function Composer({
         >
           <Icon name="send" pt={17} color="#FFFFFF" />
         </Touchable>
-      </View>
+      </>,
     );
-  return (
-    <View style={[styles.composer, { paddingBottom: bottom, backgroundColor: C.bar }]}>
+  return wrap(
+    <>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Anexar"
@@ -426,7 +600,7 @@ function Composer({
           <Icon name="send" pt={17} color="#FFFFFF" />
         </Animated.View>
       </Touchable>
-    </View>
+    </>,
   );
 }
 
@@ -478,7 +652,6 @@ function Bubble({
   first,
   group,
   status,
-  enter,
 }: {
   P: Palette;
   msg: SimMessage;
@@ -486,35 +659,18 @@ function Bubble({
   first: boolean;
   group: boolean;
   status?: SendStatus;
-  /** Mensagem que acabou de ser enviada/chegar: sobe do rodapé. */
-  enter: boolean;
 }) {
   const C = chatColors(P);
   const R = u(18);
   const bg = msg.out ? P.out : P.in;
-  const v = useRef(new Animated.Value(enter ? 0 : 1)).current;
-  useEffect(() => {
-    if (!enter) return;
-    Animated.timing(v, {
-      toValue: 1,
-      duration: 300,
-      easing: appleEase,
-      useNativeDriver: nativeDriver,
-    }).start();
-  }, [enter, v]);
   const small = u(5);
   return (
-    <Animated.View
+    <View
       style={{
         alignItems: msg.out ? 'flex-end' : 'flex-start',
         marginTop: first ? u(8) : u(2),
         paddingLeft: msg.out ? u(48) : u(6),
         paddingRight: msg.out ? u(6) : u(48),
-        opacity: v.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }),
-        transform: [
-          { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [u(44), 0] }) },
-          { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) },
-        ],
       }}
     >
       <View
@@ -540,20 +696,46 @@ function Bubble({
             {msg.from}
           </Text>
         )}
-        {msg.kind === 'photo' && (
-          <View
-            style={[
-              styles.center,
-              {
-                width: u(230),
-                height: u(150),
-                borderRadius: u(12),
-                backgroundColor: P.dark ? '#2A2B2B' : '#E9EDEF',
-              },
-            ]}
-          >
-            <Icon name="image-outline" pt={40} color={P.sub} />
+        {msg.forwarded && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(4) }}>
+            <Icon name="arrow-redo" pt={13} color={P.sub} />
+            <Text pt={13} color={P.sub} style={{ fontStyle: 'italic' }}>
+              Encaminhada
+            </Text>
           </View>
+        )}
+        {msg.quote && (
+          <QuoteInBubble
+            quote={msg.quote}
+            px={u}
+            sub={P.sub}
+            accent={msg.quote.from === 'Você' ? P.green : QUOTE_INK}
+            dark={P.dark}
+          />
+        )}
+        {msg.kind === 'photo' && msg.image ? (
+          <Image
+            accessibilityLabel="Foto"
+            source={{ uri: msg.image }}
+            style={{ width: u(230), height: u(170), borderRadius: u(12) }}
+            resizeMode="cover"
+          />
+        ) : (
+          msg.kind === 'photo' && (
+            <View
+              style={[
+                styles.center,
+                {
+                  width: u(230),
+                  height: u(150),
+                  borderRadius: u(12),
+                  backgroundColor: P.dark ? '#2A2B2B' : '#E9EDEF',
+                },
+              ]}
+            >
+              <Icon name="image-outline" pt={40} color={P.sub} />
+            </View>
+          )
         )}
         {!!msg.kind && msg.kind !== 'photo' && <AttachBody msg={msg} C={P} px={u} />}
         <View
@@ -564,12 +746,26 @@ function Bubble({
             columnGap: u(8),
           }}
         >
-          {showsText(msg) && (
-            <Text pt={17} color={P.ink} style={{ flexShrink: 1 }}>
-              {msg.text}
-            </Text>
+          {msg.deleted ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(5), flexShrink: 1 }}>
+              <Icon name="ban-outline" pt={15} color={P.sub} />
+              <Text pt={16} color={P.sub} style={{ fontStyle: 'italic', flexShrink: 1 }}>
+                {msg.text}
+              </Text>
+            </View>
+          ) : (
+            showsText(msg) && (
+              <Text pt={17} color={P.ink} style={{ flexShrink: 1 }}>
+                {msg.text}
+              </Text>
+            )
           )}
           <View style={styles.meta}>
+            {msg.edited && (
+              <Text pt={11} color={msg.out ? C.timeOut : C.time}>
+                Editada
+              </Text>
+            )}
             <Text pt={11} color={msg.out ? C.timeOut : C.time}>
               {msg.time}
             </Text>
@@ -583,7 +779,7 @@ function Bubble({
           </View>
         </View>
       </View>
-    </Animated.View>
+    </View>
   );
 }
 
@@ -623,11 +819,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: u(14),
     overflow: 'hidden',
   },
-  composer: {
+  composerWrap: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
+  },
+  composer: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: u(10),

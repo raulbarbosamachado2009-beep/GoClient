@@ -2,8 +2,9 @@
  * Script posto na página do WhatsApp Web (dentro da janela do GoClient). Ele **só observa**:
  * conta se a conta está vinculada (lista de conversas na tela), lê o número de não lidas
  * do título da aba (para a bolinha do menu) e percebe quando uma mensagem
- * nova sai na conversa aberta, para o Lucas dizer "Enviado!". Não clica, não digita e não
- * envia nada: automatizar o WhatsApp Web vai contra as regras dele e pode bloquear o número.
+ * nova sai na conversa aberta, para o Lucas dizer "Enviado!". As ações que a pessoa toca
+ * nas telas do GoClient (enviar, responder…) ficam em `live/script.ts`; nada sai sem um
+ * toque dela (automatizar o envio pode bloquear o número).
  */
 export type WhatsAppMessage =
   | { type: 'wa'; logged: boolean }
@@ -50,6 +51,22 @@ export const WHATSAPP_MIC_SCRIPT = `
     }).then(function (stream) {
       var audio = stream.getAudioTracks();
       live += audio.length;
+      // Volume da gravação para a onda do GoClient (só o nível, 10 vezes por segundo).
+      try {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        var ctx = new Ctx();
+        var an = ctx.createAnalyser();
+        an.fftSize = 512;
+        ctx.createMediaStreamSource(stream).connect(an);
+        var buf = new Uint8Array(512);
+        var timer = setInterval(function () {
+          if (live === 0) { clearInterval(timer); try { ctx.close(); } catch (e) {} return; }
+          an.getByteTimeDomainData(buf);
+          var sum = 0;
+          for (var i = 0; i < buf.length; i++) { var v = (buf[i] - 128) / 128; sum += v * v; }
+          post({ type: 'wa-level', level: Math.min(1, Math.sqrt(sum / buf.length) * 6) });
+        }, 100);
+      } catch (e) {}
       for (var i = 0; i < audio.length; i++) track(audio[i]);
       if (!audio.length && live === 0) post({ type: 'wa-mic', on: false });
       return stream;

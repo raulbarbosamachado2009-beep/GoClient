@@ -39,11 +39,12 @@ export default function MainLayout() {
   const tabSpace = useTabBarSpace();
   // Margens de cada seção. O Mapa passa por baixo da barra (lateral ou de abas), que é
   // translúcida. No celular, o Kyte também vai até o rodapé, por trás da barra de abas
-  // flutuante. O WhatsApp simulado do celular (Preview) também é tela cheia: passa por trás
-  // da barra de abas e vai até a borda de cima, afastando só o próprio conteúdo.
+  // flutuante. O WhatsApp do celular também é tela cheia: passa por trás da barra de abas e
+  // vai até a borda de cima, afastando só o próprio conteúdo (no app, as telas de conectar e
+  // o WhatsApp Web original põem a própria margem: ver screens/whatsapp.tsx).
   const frame = (s: string): ViewStyle => {
     const underBar = s === 'mapa';
-    const waFull = phone && s === 'whatsapp' && Platform.OS === 'web';
+    const waFull = phone && s === 'whatsapp';
     const fullHeight = underBar || s === 'kyte' || waFull;
     // Multimídia: as outras páginas ficam numa moldura de cantos arredondados, como o painel
     // do Mapa (mesmo raio e mesmo afastamento da barra lateral e das bordas).
