@@ -13,7 +13,7 @@ import { kyteAgent } from '../kyte/agent';
 import { customerAddress, findCustomer } from '../kyte/store';
 import { CLIENTS, type MockClient } from '../mocks/data';
 import { concentric, layout, spacing, type, useColors } from '../theme';
-import { appleEase, Swap } from '../ui/motion';
+import { appleEase, Swap, useMotionBlur } from '../ui/motion';
 import { Blur, Icon, Text, Touchable } from '../ui/primitives';
 import { useMapNav } from './map-nav';
 import { useKyteNames } from './phone-sheet';
@@ -199,16 +199,7 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
   const bodyShift = p.interpolate({ inputRange: [0, 1], outputRange: [24, 0] });
   const cancelOpacity = p.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 0, 1] });
   // Desfoque de movimento: máximo no meio da mudança de forma, nenhum nas pontas.
-  const blurOpacity = p.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 1, 0] });
-  const webBlur =
-    Platform.OS === 'web'
-      ? {
-          filter: p.interpolate({
-            inputRange: [0, 0.5, 1],
-            outputRange: ['blur(0px)', 'blur(6px)', 'blur(0px)'],
-          }),
-        }
-      : null;
+  const { live: blurLive, filter: webBlur, opacity: blurOpacity } = useMotionBlur(p, 6);
 
   return (
     <>
@@ -451,12 +442,14 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
         </Animated.View>
 
         {/* Desfoque de movimento por cima de tudo durante a mudança de forma. */}
-        <Animated.View
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { opacity: blurOpacity }]}
-        >
-          <Blur radius={18} tint={c.material.tint} />
-        </Animated.View>
+        {blurLive && (
+          <Animated.View
+            pointerEvents="none"
+            style={[StyleSheet.absoluteFill, { opacity: blurOpacity }]}
+          >
+            <Blur radius={18} tint={c.material.tint} />
+          </Animated.View>
+        )}
       </Animated.View>
     </>
   );
