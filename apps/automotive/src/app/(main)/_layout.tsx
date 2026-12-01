@@ -22,6 +22,7 @@ import { TabBar } from '../../shell/tab-bar';
 import { layout, useColors } from '../../theme';
 import { BlurArea, BlurTargetProvider } from '../../ui/blur-target';
 import { ScreenTransition, usePageTransition } from '../../ui/motion';
+import { PortalHost } from '../../ui/portal';
 import { useLiveCall } from '../../whatsapp/sim/call';
 import { CALL_BAR_H, CallBar, CallScreen } from '../../whatsapp/sim/call-layer';
 import { CHATS } from '../../whatsapp/sim/data';
@@ -163,6 +164,8 @@ export default function MainLayout() {
         <CallBar onWhatsApp={section === 'whatsapp'} />
         {/* Celular: a ligação abre em tela cheia, por cima da barra de abas. */}
         {phone && <CallScreen />}
+        {/* Folhas ("Enviar para"...): por cima das barras, com a tela toda escurecida. */}
+        <PortalHost />
         {/* Lucas e janelas: sempre por cima de tudo (botões, cartões, barra de abas e barra
             lateral). No Android, a ordem de desenho vem da elevação: a barra de abas tem 50 e
             os cartões têm sombra, então esta camada precisa de elevação maior. collapsable
