@@ -1,7 +1,10 @@
 import { createContext, useContext } from 'react';
 
-/** Seções do Kyte no GoClient (menu ☰). "vender" abre a página real do Kyte. */
-export type Section = 'inicio' | 'vender' | 'produtos' | 'clientes' | 'historico';
+/**
+ * Seções do Kyte no GoClient (menu ☰). "completo" abre a página real do Kyte com o menu dele,
+ * para mexer em tudo o que as telas do GoClient ainda não fazem (dados reais da conta).
+ */
+export type Section = 'inicio' | 'vender' | 'produtos' | 'clientes' | 'historico' | 'completo';
 
 export const SECTIONS: { key: Section; label: string; icon: string }[] = [
   { key: 'inicio', label: 'Início', icon: 'home-outline' },
@@ -9,6 +12,7 @@ export const SECTIONS: { key: Section; label: string; icon: string }[] = [
   { key: 'produtos', label: 'Produtos', icon: 'cube-outline' },
   { key: 'clientes', label: 'Clientes', icon: 'people-outline' },
   { key: 'historico', label: 'Histórico', icon: 'receipt-outline' },
+  { key: 'completo', label: 'Kyte completo', icon: 'open-outline' },
 ];
 
 /** Telas por cima de uma seção (detalhes). */

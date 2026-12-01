@@ -80,7 +80,8 @@ function whenReady(ms: number) {
     readyWaiters.add(done);
   });
 }
-const LOGGED_KEY = 'kyte.logged';
+// v2 (01/12/2026): a detecção antiga dava "entrou" sem login; o valor guardado não vale mais.
+const LOGGED_KEY = 'kyte.logged.v2';
 // Lembra entre aberturas do app se a pessoa entrou no Kyte (a janela invisível só abre
 // quando a Havena precisa, então não dá para perguntar a ela antes).
 let remembered = false;
@@ -90,6 +91,15 @@ if (Platform.OS === 'android') {
       remembered = v === '1';
     })
     .catch(() => {});
+}
+
+/** Quem quer saber quando a janela invisível descobre que a conta entrou ou saiu. */
+const sessionListeners = new Set<(logged: boolean) => void>();
+export function onKyteSession(fn: (logged: boolean) => void) {
+  sessionListeners.add(fn);
+  return () => {
+    sessionListeners.delete(fn);
+  };
 }
 
 /** A aba Kyte avisa quando a pessoa entra ou sai da conta. */
@@ -262,6 +272,7 @@ function AgentWindow() {
               logged = !!m.logged;
               routeSeen = true;
               noteKyteLogged(logged);
+              for (const l of sessionListeners) l(logged);
               checkReady();
             }
             if (m.type === 'job' && m.id != null) {

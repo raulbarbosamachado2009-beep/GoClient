@@ -1,10 +1,12 @@
-import type { ImageSourcePropType } from 'react-native';
+import { Platform } from 'react-native';
 
 /**
- * Dados FICTÍCIOS, usados só para o design das telas. Nenhuma tela lê a API nesta fase.
+ * Dados FICTÍCIOS, só para o Preview (navegador). No app instalado (APK) tudo aqui fica
+ * vazio: clientes, produtos e rotas vêm só do Kyte e do que a pessoa monta (01/12/2026).
  */
+export const DEMO = Platform.OS === 'web';
 
-export const REGIONS = [
+const ALL_REGIONS = [
   'Todas',
   'Centro',
   'Zona Norte',
@@ -12,6 +14,8 @@ export const REGIONS = [
   'Zona Leste',
   'Zona Oeste',
 ] as const;
+/** Regiões de exemplo (o Kyte não tem região): no APK só "Todas", sem atalhos falsos. */
+export const REGIONS: readonly (typeof ALL_REGIONS)[number][] = DEMO ? ALL_REGIONS : ['Todas'];
 
 export interface MockPurchase {
   date: string;
@@ -23,7 +27,7 @@ export interface MockClient {
   id: string;
   name: string;
   tradeName: string;
-  region: (typeof REGIONS)[number];
+  region: (typeof ALL_REGIONS)[number];
   address: string;
   district: string;
   phone: string;
@@ -35,7 +39,7 @@ export interface MockClient {
   status: 'Ativo' | 'Inativo';
 }
 
-export const CLIENTS: MockClient[] = [
+const DEMO_CLIENTS: MockClient[] = [
   {
     id: 'c1',
     name: 'Marina Albuquerque',
@@ -184,7 +188,10 @@ export const CLIENTS: MockClient[] = [
   },
 ];
 
-export const TODAY_ROUTE = ['c7', 'c1', 'c6', 'c4', 'c9'];
+/** Clientes de exemplo: só no Preview. */
+export const CLIENTS: MockClient[] = DEMO ? DEMO_CLIENTS : [];
+
+export const TODAY_ROUTE: string[] = DEMO ? ['c7', 'c1', 'c6', 'c4', 'c9'] : [];
 
 export const PRODUCT_CATEGORIES = [
   'Todos',
@@ -210,7 +217,7 @@ export interface MockProduct {
   tint: string;
 }
 
-export const PRODUCTS: MockProduct[] = [
+const DEMO_PRODUCTS: MockProduct[] = [
   {
     id: 'p1',
     name: 'Camiseta Básica Algodão',
@@ -332,3 +339,6 @@ export const PRODUCTS: MockProduct[] = [
     tint: '#6B5E3A',
   },
 ];
+
+/** Produtos de exemplo: só no Preview. */
+export const PRODUCTS: MockProduct[] = DEMO ? DEMO_PRODUCTS : [];
