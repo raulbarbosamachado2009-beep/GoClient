@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,8 +16,14 @@ import { appleEase } from '../ui/motion';
 import { Touchable } from '../ui/primitives';
 import { Avatar, Icon, norm, Text, u, usePalette } from './sim/phone-kit';
 
+// Animações no thread nativo (no navegador o React Native Web anima em JS de qualquer jeito).
+const NATIVE = Platform.OS !== 'web';
+
 /**
- * "Enviar para" do WhatsApp (prints do usuário, 27/11/2026): sobe de baixo para cima com
+ * "Enviar para" do WhatsApp (prints do usuário, 27/11/2026). Componente reutilizável: serve
+ * ao recibo do Kyte e a qualquer outra coisa que se mande para contatos do WhatsApp (ex.:
+ * compartilhar a localização no Mapa). Quem usa passa os contatos (`share-targets.ts`
+ * monta as listas), a miniatura e o que fazer no "Enviar". Sobe de baixo para cima com
  * "×", o título, "Novo grupo", a busca e as seções "Contatos frequentes" e "Conversas
  * recentes", cada contato com o círculo de seleção (vira o ✓ verde). Com alguém escolhido,
  * aparece embaixo a miniatura do que vai, "Adicione uma mensagem…", os nomes e "Enviar".
@@ -25,6 +32,7 @@ import { Avatar, Icon, norm, Text, u, usePalette } from './sim/phone-kit';
 export type ShareTarget = { id: string; name: string; sub?: string; group?: boolean };
 
 export function SendToSheet({
+  title = 'Enviar para',
   frequent,
   recent,
   single,
@@ -32,12 +40,14 @@ export function SendToSheet({
   onSend,
   onClose,
 }: {
+  /** Título da folha (padrão "Enviar para"). */
+  title?: string;
   frequent: ShareTarget[];
   recent: ShareTarget[];
   /** Só um destinatário (o WhatsApp de verdade no app abre uma conversa por vez). */
   single?: boolean;
-  /** Miniatura do que vai ser enviado (ex.: o recibo). */
-  thumb: React.ReactNode;
+  /** Miniatura do que vai ser enviado (ex.: o recibo, o mapa). */
+  thumb?: React.ReactNode;
   onSend: (ids: string[], caption: string) => void;
   onClose: () => void;
 }) {
@@ -49,10 +59,14 @@ export function SendToSheet({
   const [picked, setPicked] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [caption, setCaption] = useState('');
-  // Altura da área (a folha vai do topo dela até o fim, com altura explícita).
+  // Altura da área (a folha vai do topo dela até o fim, com altura explícita). A folha só
+  // aparece depois de medida a área, para a animação de entrada começar do lugar certo.
   const [areaH, setAreaH] = useState(0);
+  // Altura da barra de envio: é o espaço que a lista deixa no fim quando ela aparece.
+  const [barH, setBarH] = useState(0);
   const v = useRef(new Animated.Value(0)).current;
   const bar = useRef(new Animated.Value(0)).current;
+  const closing = useRef(false);
 
   // No celular, a barra de abas some enquanto a folha está aberta (a barra de envio fica
   // no lugar dela, como no WhatsApp).
@@ -61,34 +75,41 @@ export function SendToSheet({
     setCovered(true);
     return () => setCovered(false);
   }, [phone, setCovered]);
+  const ready = areaH > 0;
   useEffect(() => {
+    if (!ready) return;
     Animated.timing(v, {
       toValue: 1,
-      duration: 420,
+      duration: 380,
       easing: appleEase,
-      useNativeDriver: false,
+      useNativeDriver: NATIVE,
     }).start();
-  }, [v]);
+  }, [ready, v]);
   const any = picked.length > 0;
   useEffect(() => {
     Animated.spring(bar, {
       toValue: any ? 1 : 0,
-      damping: 22,
-      stiffness: 260,
-      useNativeDriver: false,
+      damping: 24,
+      stiffness: 280,
+      useNativeDriver: NATIVE,
     }).start();
   }, [any, bar]);
 
-  const close = (then?: () => void) =>
+  // Fecha uma vez só (toques repetidos no "×", no fundo ou no "Enviar" não reabrem a saída).
+  const close = (then?: () => void) => {
+    if (closing.current) return;
+    closing.current = true;
+    v.stopAnimation();
     Animated.timing(v, {
       toValue: 0,
-      duration: 300,
+      duration: 260,
       easing: appleEase,
-      useNativeDriver: false,
+      useNativeDriver: NATIVE,
     }).start(() => {
       onClose();
       then?.();
     });
+  };
 
   const toggle = (id: string) =>
     setPicked((cur) =>
@@ -106,7 +127,10 @@ export function SendToSheet({
   const card = P.dark ? '#262727' : '#FFFFFF';
   const line = P.dark ? '#333434' : '#E5E5EA';
   const top = phone ? insets.top + u(10) : u(18);
-  const travel = height;
+  const sheetH = Math.max(0, areaH - top);
+  const travel = sheetH || height;
+  // Fim da lista: com a barra de envio, para logo acima dela; sem ela, só uma folga.
+  const endPad = any ? barH + u(16) : (phone ? insets.bottom : 0) + u(24);
 
   const section = (title: string, list: ShareTarget[]) => {
     const shown = list.filter(match);
@@ -181,113 +205,120 @@ export function SendToSheet({
           style={StyleSheet.absoluteFill}
         />
       </Animated.View>
-      <Animated.View
-        style={[
-          styles.sheet,
-          {
-            top,
-            height: areaH > 0 ? areaH - top : undefined,
-            opacity: areaH > 0 ? 1 : 0,
-            backgroundColor: sheetBg,
-            width: phone ? '100%' : u(520),
-            alignSelf: 'center',
-            transform: [
-              { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [travel, 0] }) },
-            ],
-          },
-        ]}
-      >
-        <View style={styles.head}>
-          <Touchable
-            accessibilityRole="button"
-            accessibilityLabel="Fechar"
-            onPress={() => close()}
-            scaleTo={0.9}
-            style={[styles.round, { backgroundColor: card }]}
-          >
-            <Icon name="close" pt={26} color={P.ink} />
-          </Touchable>
-          <Text pt={20} weight="semibold" color={P.ink} style={{ flex: 1 }}>
-            Enviar para
-          </Text>
-          <View style={[styles.pill, { backgroundColor: card }]}>
-            <Text pt={17} weight="medium" color={P.ink}>
-              Novo grupo
-            </Text>
-          </View>
-        </View>
-        <View style={[styles.search, { backgroundColor: P.dark ? '#3A3B3B' : '#E3E3E8' }]}>
-          <Icon name="search" pt={19} color={P.sub} />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Pesquisar"
-            placeholderTextColor={P.sub}
-            accessibilityLabel="Pesquisar"
-            style={[styles.input, { color: P.ink }]}
-          />
-        </View>
-        <ScrollView
-          style={{ flex: 1 }}
-          contentContainerStyle={{ paddingBottom: u(200) }}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          {section('Contatos frequentes', frequent)}
-          {section('Conversas recentes', recent)}
-        </ScrollView>
-
-        {/* Barra de envio: sobe quando há alguém escolhido. */}
+      {ready && (
         <Animated.View
-          pointerEvents={any ? 'auto' : 'none'}
           style={[
-            styles.bar,
+            styles.sheet,
             {
-              backgroundColor: P.dark ? '#2C2D2D' : '#FFFFFF',
-              borderTopColor: line,
-              paddingBottom: (phone ? Math.max(insets.bottom, u(14)) : u(14)) + u(4),
-              opacity: bar,
+              top,
+              height: sheetH,
+              backgroundColor: sheetBg,
+              width: phone ? '100%' : u(520),
+              alignSelf: 'center',
               transform: [
-                { translateY: bar.interpolate({ inputRange: [0, 1], outputRange: [u(160), 0] }) },
+                { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [travel, 0] }) },
               ],
             },
           ]}
         >
-          <View style={{ flexDirection: 'row', gap: u(10) }}>
-            <View style={styles.thumb}>{thumb}</View>
-            <View style={[styles.caption, { backgroundColor: P.dark ? '#1C1D1D' : '#F2F2F7' }]}>
-              <TextInput
-                value={caption}
-                onChangeText={setCaption}
-                placeholder="Adicione uma mensagem…"
-                placeholderTextColor={P.sub}
-                multiline
-                accessibilityLabel="Mensagem"
-                style={[styles.input, { color: P.ink, height: '100%' }]}
-              />
-            </View>
-          </View>
-          <View style={styles.sendRow}>
-            <Text pt={17} color={P.ink} lines={1} style={{ flex: 1 }}>
-              {names}
-            </Text>
+          <View style={styles.head}>
             <Touchable
               accessibilityRole="button"
-              accessibilityLabel="Enviar"
-              onPress={() => {
-                const ids = picked;
-                const text = caption.trim();
-                close(() => onSend(ids, text));
-              }}
-              scaleTo={0.92}
+              accessibilityLabel="Fechar"
+              onPress={() => close()}
+              scaleTo={0.9}
+              style={[styles.round, { backgroundColor: card }]}
             >
-              <Text pt={20} weight="semibold" color={P.green}>
-                Enviar
-              </Text>
+              <Icon name="close" pt={26} color={P.ink} />
             </Touchable>
+            <Text pt={20} weight="semibold" color={P.ink} style={{ flex: 1 }}>
+              {title}
+            </Text>
+            <View style={[styles.pill, { backgroundColor: card }]}>
+              <Text pt={17} weight="medium" color={P.ink}>
+                Novo grupo
+              </Text>
+            </View>
           </View>
+          <View style={[styles.search, { backgroundColor: P.dark ? '#3A3B3B' : '#E3E3E8' }]}>
+            <Icon name="search" pt={19} color={P.sub} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Pesquisar"
+              placeholderTextColor={P.sub}
+              accessibilityLabel="Pesquisar"
+              style={[styles.input, { color: P.ink }]}
+            />
+          </View>
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={{ paddingBottom: endPad }}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {section('Contatos frequentes', frequent)}
+            {section('Conversas recentes', recent)}
+          </ScrollView>
+
+          {/* Barra de envio: sobe quando há alguém escolhido. */}
+          <Animated.View
+            pointerEvents={any ? 'auto' : 'none'}
+            onLayout={(e) => setBarH(e.nativeEvent.layout.height)}
+            style={[
+              styles.bar,
+              {
+                backgroundColor: P.dark ? '#2C2D2D' : '#FFFFFF',
+                borderTopColor: line,
+                paddingBottom: (phone ? Math.max(insets.bottom, u(14)) : u(14)) + u(4),
+                opacity: bar,
+                transform: [
+                  {
+                    translateY: bar.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [barH || u(200), 0],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
+            <View style={{ flexDirection: 'row', gap: u(10) }}>
+              {thumb ? <View style={styles.thumb}>{thumb}</View> : null}
+              <View style={[styles.caption, { backgroundColor: P.dark ? '#1C1D1D' : '#F2F2F7' }]}>
+                <TextInput
+                  value={caption}
+                  onChangeText={setCaption}
+                  placeholder="Adicione uma mensagem…"
+                  placeholderTextColor={P.sub}
+                  multiline
+                  accessibilityLabel="Mensagem"
+                  style={[styles.input, { color: P.ink, height: '100%' }]}
+                />
+              </View>
+            </View>
+            <View style={styles.sendRow}>
+              <Text pt={17} color={P.ink} lines={1} style={{ flex: 1 }}>
+                {names}
+              </Text>
+              <Touchable
+                accessibilityRole="button"
+                accessibilityLabel="Enviar"
+                onPress={() => {
+                  const ids = picked;
+                  const text = caption.trim();
+                  close(() => onSend(ids, text));
+                }}
+                scaleTo={0.92}
+              >
+                <Text pt={20} weight="semibold" color={P.green}>
+                  Enviar
+                </Text>
+              </Touchable>
+            </View>
+          </Animated.View>
         </Animated.View>
-      </Animated.View>
+      )}
     </View>
   );
 }

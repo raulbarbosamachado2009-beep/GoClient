@@ -3,10 +3,11 @@ import { useRouter } from 'expo-router';
 import { useSyncExternalStore } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { composeWhatsApp } from '../integrations/contact';
-import { cachedCustomers, PREVIEW } from '../kyte/store';
+import { PREVIEW } from '../kyte/store';
 import { Icon } from '../ui/primitives';
-import { SendToSheet, type ShareTarget } from '../whatsapp/share-sheet';
-import { CHATS, CONTACTS, type SimMessage } from '../whatsapp/sim/data';
+import { SendToSheet } from '../whatsapp/share-sheet';
+import { kyteShareTargets, simShareTargets } from '../whatsapp/share-targets';
+import type { SimMessage } from '../whatsapp/sim/data';
 import { deliver, simNow } from '../whatsapp/sim/outbox';
 import { locationShareText, placeShareText } from './places-model';
 import { getLastPosition } from './use-live-map';
@@ -71,21 +72,7 @@ export function ShareHost() {
   const thumb = <PinThumb />;
 
   if (PREVIEW) {
-    const byId = new Map(CONTACTS.map((c) => [c.id, c]));
-    const target = (id: string): ShareTarget | null => {
-      const c = byId.get(id);
-      return c
-        ? { id: c.id, name: c.name, group: !!c.members, sub: c.members?.join(', ') ?? c.about }
-        : null;
-    };
-    const frequent = CONTACTS.filter((c) => c.favorite)
-      .map((c) => target(c.id))
-      .filter((t): t is ShareTarget => !!t);
-    const seen = new Set(frequent.map((t) => t.id));
-    const recent = CHATS.map((ch) => ch.contact)
-      .filter((id) => !seen.has(id))
-      .map(target)
-      .filter((t): t is ShareTarget => !!t);
+    const { frequent, recent } = simShareTargets();
     return (
       <SendToSheet
         frequent={frequent}
@@ -125,16 +112,16 @@ export function ShareHost() {
   }
 
   // App: clientes do Kyte com telefone; abre a conversa com o texto pronto.
-  const customers = (cachedCustomers() ?? []).filter((c) => c.phone.trim());
+  const { recent, people } = kyteShareTargets();
   return (
     <SendToSheet
       single
       frequent={[]}
-      recent={customers.slice(0, 60).map((c) => ({ id: c.id, name: c.name, sub: c.phone }))}
+      recent={recent}
       thumb={thumb}
       onClose={close}
       onSend={(ids, caption) => {
-        const who = customers.find((c) => c.id === ids[0]);
+        const who = people.find((c) => c.id === ids[0]);
         if (!who) return;
         const text = [caption, req.text].filter(Boolean).join('\n\n');
         close();

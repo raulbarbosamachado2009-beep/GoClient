@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 14:33 — **Busca do Mapa reorganizada**: Favoritos (Casa, Trabalho, Rota de hoje), clientes com tags de região sem sair do Mapa, recentes com "…" (Editar, Compartilhar, Apagar) e "Compartilhar localização" pelo "Enviar para" do WhatsApp. Antes, no mesmo dia: mapa sem internet (07:45)._
+_Última atualização: 2026-12-01 14:45 — **Comanda do Kyte**: o botão PDF baixa o PDF da comanda (no Android grava em Download), o Email saiu, e a janela "Enviar para" para de rolar no último contato e entra e sai sem tranco. Antes, no mesmo dia: busca do Mapa reorganizada (14:33), mapa sem internet (07:45)._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -40,6 +40,26 @@ _Última atualização: 2026-12-01 14:33 — **Busca do Mapa reorganizada**: Fav
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-12-01 14:45 — Comanda: PDF baixa o arquivo, sem Email, "Enviar para" corrigido
+
+Pedido do usuário (prints 10 e 11): tirar o Email da comanda, o PDF só baixar o PDF da
+comanda, e a janela "Enviar para" rolava demais (o último contato parava quase no topo) e
+tinha a animação de entrada e saída quebrada.
+
+- **PDF** (multimídia e celular): baixa "Comanda N - Cliente.pdf", sem abrir impressão nem
+  compartilhar. No Android, na primeira vez o seletor de pasta abre em Download; a pasta
+  fica salva e das próximas vezes o PDF vai direto, com o aviso "PDF salvo em Download".
+  No Preview é o download do navegador. O arquivo é gerado no próprio app
+  (`kyte/print/pdf.ts`, com teste), no formato da comanda impressa.
+- **Email** saiu da barra da comanda (ficam PDF, Imprimir e Compartilhar).
+- **"Enviar para"** (`whatsapp/share-sheet.tsx`): a lista termina no último contato (sem
+  a folga fixa de antes) e, com alguém escolhido, para logo acima da barra de envio. A
+  folha só entra depois de medida, sobe e desce no thread nativo, e fechar várias vezes
+  seguidas (×, fundo, Enviar) não quebra mais a saída. Ganhou `title` e `thumb` opcionais.
+- As listas de contatos do "Enviar para" ficaram num lugar só (`whatsapp/share-targets.ts`),
+  usado pelo recibo do Kyte e pelo "Compartilhar localização" do Mapa.
+- Falta testar no aparelho: gravar o PDF na pasta escolhida.
 
 ### 2026-12-01 14:33 — Busca do Mapa sem opções repetidas
 

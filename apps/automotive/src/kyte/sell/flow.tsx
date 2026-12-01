@@ -63,7 +63,7 @@ import { saleToReceipt } from './receipt-data';
  *     └─(N itens = R$)→ Carrinho ─(toque no item)→ quantidade · valor unitário · desconto
  *          ├─(…)→ Mais opções: entrega · observação · desconto · esvaziar
  *          └─(N itens = R$)→ Pagamento ─(Dinheiro, Avançar)→ Pagamento: Dinheiro
- *                └─ Concluir → Venda Concluída → Recibo (PDF · Email · Imprimir · Compartilhar)
+ *                └─ Concluir → Venda Concluída → Recibo (PDF · Imprimir · Compartilhar)
  *
  * Ao concluir, a janela invisível registra a venda no próprio Kyte (JOBS.registerSale). Se o
  * Kyte não deixar, o app oferece abrir o Kyte com o carrinho montado (`onOpenKyte`).
