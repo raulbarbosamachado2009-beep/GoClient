@@ -15,7 +15,7 @@ import { useTabBarSpace } from '../layout/form-factor';
 import type { MockClient } from '../mocks/data';
 import { concentric, spacing, useColors } from '../theme';
 import { Marquee } from '../ui/marquee';
-import { appleEase, Swap } from '../ui/motion';
+import { appleEase, Swap, useMotionBlur } from '../ui/motion';
 import { Avatar, Blur, Icon, type IconName, Text, Touchable } from '../ui/primitives';
 import { RouteQueue } from './route-queue';
 import { SheetLock } from './sheet-context';
@@ -197,16 +197,7 @@ export function NavCard({
     extrapolate: 'clamp',
   });
   const xO = p.interpolate({ inputRange: [0.45, 1], outputRange: [0, 1], extrapolate: 'clamp' });
-  const blurO = p.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 1, 0] });
-  const webBlur =
-    Platform.OS === 'web'
-      ? {
-          filter: p.interpolate({
-            inputRange: [0, 0.5, 1],
-            outputRange: ['blur(0px)', 'blur(4px)', 'blur(0px)'],
-          }),
-        }
-      : null;
+  const { live: blurLive, filter: webBlur, opacity: blurO } = useMotionBlur(p, 4);
 
   const tile = c.mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.75)';
   const soft = c.mode === 'dark' ? 'rgba(10,132,255,0.2)' : 'rgba(0,122,255,0.12)';
@@ -364,12 +355,14 @@ export function NavCard({
               <Animated.View style={[StyleSheet.absoluteFill, styles.center, { opacity: xO }]}>
                 <Icon name="close" size={44} color="#FFFFFF" />
               </Animated.View>
-              <Animated.View
-                pointerEvents="none"
-                style={[StyleSheet.absoluteFill, { opacity: blurO }]}
-              >
-                <Blur radius={10} tint={c.material.tint} />
-              </Animated.View>
+              {blurLive && (
+                <Animated.View
+                  pointerEvents="none"
+                  style={[StyleSheet.absoluteFill, { opacity: blurO }]}
+                >
+                  <Blur radius={10} tint={c.material.tint} />
+                </Animated.View>
+              )}
             </Touchable>
           </Animated.View>
         </View>

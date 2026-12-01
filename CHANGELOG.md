@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 19:25 — **Situação do cliente no Mapa**: no cartão do cliente (celular e multimídia) "Última venda" e "Histórico" viraram um botão só, **Situação**, que mostra quanto o cliente deve (Conta do Kyte), as vendas em aberto e a observação de cada venda (onde ficam as parcelas). Saiu a palavra "Destino" e os botões ficam colados nas informações do cliente. Antes, às 15:00: Ajustes funcionando (Conta, voz do Lucas, navegação com voz, modo offline, Permissões, Sobre, sair)._
+_Última atualização: 2026-12-01 19:35 — **Situação do cliente no Mapa**: no cartão do cliente (celular e multimídia) "Última venda" e "Histórico" viraram um botão só, **Situação**, que mostra quanto o cliente deve (Conta do Kyte), as vendas em aberto e a observação de cada venda (onde ficam as parcelas). Saiu a palavra "Destino" e os botões ficam colados nas informações do cliente. Antes, no mesmo dia: 19:30 — **App fluido de novo** (fundo desfocado sem copiar a página no Preview). 15:00 — Ajustes funcionando. 14:45 — Comanda do Kyte com PDF._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -41,7 +41,7 @@ _Última atualização: 2026-12-01 19:25 — **Situação do cliente no Mapa**: 
 
 ## Mudanças
 
-### 2026-12-01 19:25 — Situação do cliente no cartão do Mapa
+### 2026-12-01 19:35 — Situação do cliente no cartão do Mapa
 
 Pedido do usuário: tirar a palavra "Destino", trocar "Última venda" e o botão da comanda por
 um botão **Situação** e deixar os botões mais perto das informações do cliente. A Situação
@@ -67,6 +67,28 @@ observação da venda, a observação aparece junto.
   `kyte/sample.ts` (Menezes Moda Masculina deve R$ 900 em duas vendas parceladas).
 - Falta conferir com a conta real do Kyte o nome do campo da observação e do pagamento
   fiado.
+
+### 2026-12-01 19:30 — App fluido de novo (Preview e multimídia)
+
+Pedido do usuário: o app, até no Preview, estava travando e menos fluido. Medido com o
+Preview em Chrome com a CPU 4× mais lenta (como um celular), comparando a main de hoje com a
+de antes das mudanças do dia e com o design Apple + WhatsApp (#46 e #47).
+
+- **Causa principal:** o fundo desfocado atrás das páginas da multimídia (`PageBackdrop`)
+  tirava uma "foto" da página copiando a página inteira (html-to-image) logo ao trocar de aba
+  (duas vezes) e depois a cada 3 s. No WhatsApp e no Kyte cada cópia travava a tela por
+  0,5 a 1,5 s. Agora no Preview o fundo é a cor do tema, sem cópia
+  (`shell/page-backdrop.web.tsx`); no aparelho a foto continua, mas só ao trocar de aba e a
+  cada 15 s (a mesma mudança do PR #47). Resultado medido ao abrir o WhatsApp: de 8 para 81
+  quadros desenhados no mesmo 1,5 s, e nada de travadas com a página parada (antes ~1 s de
+  travada a cada 3 s).
+- **Mapa:** os cartões que mudam de forma (busca, coluna da direita, botão Encerrar, cartão
+  da navegação) e as trocas com `Morph` guardavam, parados, uma camada de vidro invisível e
+  um `filter: blur(0px)`, que obrigam o navegador a redesenhar o cartão à parte. Agora o
+  desfoque de movimento só existe durante a animação (`useMotionBlur` em `ui/motion.tsx`).
+  O Mapa da multimídia passou de 12 para 3 camadas de desfoque com a tela parada.
+- Nenhuma função saiu. As mudanças do dia (Ajustes, busca do Mapa, comanda) não pioraram os
+  tempos; o peso vinha do fundo desfocado somado às páginas mais pesadas do WhatsApp.
 
 ### 2026-12-01 14:45 — Comanda: PDF baixa o arquivo, sem Email, "Enviar para" corrigido
 

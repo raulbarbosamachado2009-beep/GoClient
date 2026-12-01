@@ -39,7 +39,7 @@ import { useKeptParams } from '../shell/kept-context';
 import { concentric, layout, spacing, useColors } from '../theme';
 import { BlurArea, BlurTargetProvider } from '../ui/blur-target';
 import { Marquee } from '../ui/marquee';
-import { Appear, appleEase, Presence, Swap } from '../ui/motion';
+import { Appear, appleEase, Presence, Swap, useMotionBlur } from '../ui/motion';
 import {
   Avatar,
   Blur,
@@ -747,16 +747,7 @@ function StopButton({ onPress }: { onPress: () => void }) {
   const xO = p.interpolate({ inputRange: [0.5, 1], outputRange: [0, 1], extrapolate: 'clamp' });
   const iconScale = p.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.7, 1] });
   // Desfoque de movimento: máximo no meio da troca de forma, nenhum nas pontas.
-  const blurO = p.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 1, 0] });
-  const webBlur =
-    Platform.OS === 'web'
-      ? {
-          filter: p.interpolate({
-            inputRange: [0, 0.5, 1],
-            outputRange: ['blur(0px)', 'blur(5px)', 'blur(0px)'],
-          }),
-        }
-      : null;
+  const { live: blurLive, filter: webBlur, opacity: blurO } = useMotionBlur(p, 5);
   return (
     <Touchable
       accessibilityRole="button"
@@ -788,9 +779,11 @@ function StopButton({ onPress }: { onPress: () => void }) {
             </Text>
           </Animated.View>
         </Animated.View>
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: blurO }]}>
-          <Blur radius={12} tint={c.material.tint} />
-        </Animated.View>
+        {blurLive && (
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: blurO }]}>
+            <Blur radius={12} tint={c.material.tint} />
+          </Animated.View>
+        )}
       </Animated.View>
     </Touchable>
   );
@@ -978,21 +971,12 @@ function MorphColumn({
     ]).start();
   }, [target, total, h, m]);
   const topH = Animated.add(total - gap, Animated.multiply(h, -1));
-  const blurO = m.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 1, 0] });
-  const webBlur =
-    Platform.OS === 'web'
-      ? {
-          filter: m.interpolate({
-            inputRange: [0, 0.5, 1],
-            outputRange: ['blur(0px)', 'blur(6px)', 'blur(0px)'],
-          }),
-        }
-      : null;
-  const pulse = (
+  const { live: blurLive, filter: webBlur, opacity: blurO } = useMotionBlur(m, 6);
+  const pulse = blurLive ? (
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: blurO }]}>
       <Blur radius={18} tint={c.material.tint} />
     </Animated.View>
-  );
+  ) : null;
   return (
     <View style={{ flex: 1 }} onLayout={(e) => setTotal(e.nativeEvent.layout.height)}>
       {total > 0 && (
