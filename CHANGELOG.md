@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 15:25 — **WhatsApp, segunda rodada**: segurar a mensagem não a move mais (só escurece o fundo; reações em cima, opções embaixo, em cima ou ao lado), reações aparecem no Safari, ligação igual à do WhatsApp do iPhone e faixa da ligação minimizada em todas as páginas; Preview sem a foto do fundo a cada 3 s (travava). Antes: Ajustes funcionando (15:00); 14:30: menu sempre na tela, sem zoom, Conversas e Encaminhar como no WhatsApp. Falta testar no aparelho._
+_Última atualização: 2026-12-01 19:20 — **WhatsApp, menu de segurar (terceira rodada)**: as opções não cobrem mais a barra de digitar nem o cabeçalho; sem espaço, vão para o lado ou viram uma barra compacta; fundo mais escuro. Antes: 15:25 mensagem parada, reações, ligação igual ao iPhone e Preview mais leve; 15:00 Ajustes funcionando. Falta testar no aparelho._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -40,6 +40,18 @@ _Última atualização: 2026-12-01 15:25 — **WhatsApp, segunda rodada**: segur
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-12-01 19:20 — WhatsApp: menu de segurar sem cobrir a barra de digitar
+
+Pedido do usuário (print do celular): ao segurar a mensagem, as opções cobriam a barra de
+digitar e o conjunto ficava confuso.
+
+- O menu fica entre o cabeçalho e a barra de digitar (`safe` em `MessageMenu`), sem cobrir
+  nenhum dos dois. Ordem: lista embaixo da mensagem, lista em cima, lista ao lado do balão
+  e, se nada couber, uma **barra compacta** (ícone e nome numa fileira só: Copiar,
+  Responder, Encaminhar, Editar, Apagar).
+- O fundo escurece mais, para só a mensagem (que continua parada) ficar em destaque.
+- Tamanhos das opções calculados, sem medir na tela: nada pula de lugar ao abrir.
 
 ### 2026-12-01 15:25 — WhatsApp, segunda rodada (mensagem parada, reações, ligação, leveza)
 

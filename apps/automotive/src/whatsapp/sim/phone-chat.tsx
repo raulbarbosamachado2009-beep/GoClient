@@ -425,6 +425,7 @@ export function ChatScreen({
           msg={menuFor}
           anchor={anchor}
           bubbleMax={0.9}
+          safe={{ top: headH, bottom: composerBottom + u(60) + (bar ? u(58) : 0) }}
           preview={
             <Bubble
               P={P}

@@ -1367,6 +1367,9 @@ function Conversation({
   const [attach, setAttach] = useState(false);
   const [menuFor, setMenuFor] = useState<SimMessage | null>(null);
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
+  // Cabeçalho e rodapé da conversa: o menu de segurar não os cobre.
+  const [headH, setHeadH] = useState(0);
+  const [footH, setFootH] = useState(0);
   const [replying, setReplying] = useState<SimMessage | null>(null);
   const [editing, setEditing] = useState<SimMessage | null>(null);
   const [deleting, setDeleting] = useState<SimMessage | null>(null);
@@ -1488,7 +1491,10 @@ function Conversation({
   return (
     <View ref={root} collapsable={false} style={{ flex: 1, backgroundColor: P.wall }}>
       <Wallpaper dark={P.dark} tile={Math.round(460 * S.k)} />
-      <View style={{ backgroundColor: P.head, borderBottomWidth: 1, borderBottomColor: P.line }}>
+      <View
+        onLayout={(e) => setHeadH(e.nativeEvent.layout.height)}
+        style={{ backgroundColor: P.head, borderBottomWidth: 1, borderBottomColor: P.line }}
+      >
         {header}
       </View>
       <ScrollView
@@ -1606,50 +1612,52 @@ function Conversation({
           </Text>
         )}
       </ScrollView>
-      {blocked ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={onUnblock}
-          style={[styles.center, { backgroundColor: P.bar, paddingVertical: 28, gap: 6 }]}
-        >
-          <Text size={S.sub} color={P.sub}>
-            Você bloqueou este contato.
-          </Text>
-          <Text size={S.sub} weight="medium" color={P.greenInk}>
-            Toque para desbloquear
-          </Text>
-        </Pressable>
-      ) : (
-        <>
-          {bar && (
-            <View style={{ backgroundColor: P.bar, paddingTop: px(4) }}>
-              <ReplyBar
-                key={bar.id + (editing ? 'e' : 'r')}
-                T={T}
-                px={px}
-                title={nameOf(bar)}
-                msg={bar}
-                accent={bar.out ? P.green : QUOTE_INK}
-                editing={!!editing}
-                onClose={() => {
-                  if (editing) setDraft('');
-                  setReplying(null);
-                  setEditing(null);
-                }}
-              />
-            </View>
-          )}
-          <Composer
-            P={P}
-            S={S}
-            value={draft}
-            onChange={setDraft}
-            onSend={submit}
-            onAttach={() => setAttach(true)}
-            onVoice={onVoice}
-          />
-        </>
-      )}
+      <View onLayout={(e) => setFootH(e.nativeEvent.layout.height)}>
+        {blocked ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onUnblock}
+            style={[styles.center, { backgroundColor: P.bar, paddingVertical: 28, gap: 6 }]}
+          >
+            <Text size={S.sub} color={P.sub}>
+              Você bloqueou este contato.
+            </Text>
+            <Text size={S.sub} weight="medium" color={P.greenInk}>
+              Toque para desbloquear
+            </Text>
+          </Pressable>
+        ) : (
+          <>
+            {bar && (
+              <View style={{ backgroundColor: P.bar, paddingTop: px(4) }}>
+                <ReplyBar
+                  key={bar.id + (editing ? 'e' : 'r')}
+                  T={T}
+                  px={px}
+                  title={nameOf(bar)}
+                  msg={bar}
+                  accent={bar.out ? P.green : QUOTE_INK}
+                  editing={!!editing}
+                  onClose={() => {
+                    if (editing) setDraft('');
+                    setReplying(null);
+                    setEditing(null);
+                  }}
+                />
+              </View>
+            )}
+            <Composer
+              P={P}
+              S={S}
+              value={draft}
+              onChange={setDraft}
+              onSend={submit}
+              onAttach={() => setAttach(true)}
+              onVoice={onVoice}
+            />
+          </>
+        )}
+      </View>
       {attach && (
         <AttachMenu
           C={P}
@@ -1666,6 +1674,7 @@ function Conversation({
           px={px}
           msg={menuFor}
           anchor={anchor}
+          safe={{ top: headH, bottom: footH }}
           preview={
             <Bubble P={P} S={S} msg={menuFor} tail group={!!contact.members} selecting={false} />
           }

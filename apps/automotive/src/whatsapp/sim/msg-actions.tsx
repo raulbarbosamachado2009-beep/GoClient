@@ -570,6 +570,7 @@ export function MessageMenu({
   preview,
   anchor,
   bubbleMax = 0.65,
+  safe,
   onClose,
   onAction,
   onReact,
@@ -581,6 +582,8 @@ export function MessageMenu({
   anchor: MenuAnchor | null;
   /** Fração máxima da linha que o balão ocupa (o resto é espaço livre ao lado). */
   bubbleMax?: number;
+  /** Faixas que o menu não deve cobrir: cabeçalho (top) e barra de digitar (bottom). */
+  safe?: { top: number; bottom: number };
   onClose: () => void;
   onAction: (k: MessageAction) => void;
   onReact: (emoji: string) => void;
@@ -621,18 +624,31 @@ export function MessageMenu({
   const reactH = px(54);
   const reactW = px(8) * 2 + QUICK_REACTIONS.length * px(42) + px(36) + px(2) * 6;
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
-  const [menu, setMenu] = useState<{ w: number; h: number } | null>(null);
+  // Tamanhos das opções (calculados, sem medir: nada pula de lugar ao abrir).
+  const hasDelete = actions.some((a) => a.k === 'delete');
+  const list = {
+    w: px(250),
+    h: actions.length * rowH + px(12) + (hasDelete ? px(9) : 0),
+  };
+  // Barra compacta (ícone e nome lado a lado numa fileira só), para quando a lista não cabe.
+  const barItems = actions.filter((a) => a.k !== 'react');
+  const bar = { w: barItems.length * px(70) + px(12), h: px(66) };
+  const grid = { w: px(300), h: Math.ceil(MORE_REACTIONS.length / 6) * px(46) + px(20) };
 
-  // Posições (tudo dentro de [pad, tamanho - pad]).
+  // Posições: tudo entre o cabeçalho e a barra de digitar (`safe`), sem cobrir nenhum dos
+  // dois, a não ser que não haja outro jeito.
   let place: {
     react: { left: number; top: number };
     menu: { left: number; top: number };
     fit: number;
     menuFit: number;
+    compact: boolean;
   } | null = null;
-  if (box && menu) {
+  if (box) {
     const W = box.w;
     const H = box.h;
+    const T0 = Math.min(H / 2, (safe?.top ?? 0) + pad);
+    const B0 = Math.max(H / 2, H - (safe?.bottom ?? 0) - pad);
     // Sem medida (não deveria acontecer): mensagem no meio da tela.
     const r = anchor ?? { x: 0, y: (H - px(60)) / 2, w: W, h: px(60) };
     const side = msg.out ? 'right' : 'left';
@@ -641,49 +657,59 @@ export function MessageMenu({
       const x = side === 'right' ? r.x + r.w - inner - w : r.x + inner;
       return Math.min(Math.max(pad, x), Math.max(pad, W - pad - w));
     };
-    // Se nem o menu cabe na altura (tela muito baixa), ele diminui por igual.
-    const fit = Math.min(1, (H - pad * 2) / menu.h, (W - pad * 2) / Math.max(menu.w, reactW));
-    const mh = menu.h * fit;
-    const mw = menu.w * fit;
+    const fit = Math.min(1, (W - pad * 2) / reactW);
     const rh = reactH * fit;
     const rw = reactW * fit;
-    const top0 = Math.max(pad, r.y);
-    const bottom0 = Math.min(H - pad, r.y + r.h);
-    // Reações: em cima da mensagem; sem espaço, embaixo; sem espaço, por cima no alto.
+    const top0 = Math.max(T0, r.y);
+    const bottom0 = Math.min(B0, r.y + r.h);
+    // Reações: em cima da mensagem; sem espaço, embaixo; sem espaço, no alto da área.
     let reactTop: number;
     let reactBelow = false;
-    if (top0 - gap - rh >= pad) reactTop = top0 - gap - rh;
-    else if (bottom0 + gap + rh <= H - pad) {
+    if (top0 - gap - rh >= T0) reactTop = top0 - gap - rh;
+    else if (bottom0 + gap + rh <= B0) {
       reactTop = bottom0 + gap;
       reactBelow = true;
-    } else reactTop = pad;
-    // Opções: embaixo; senão em cima (acima das reações); senão ao lado da mensagem.
+    } else reactTop = T0;
     const below = (reactBelow ? reactTop + rh : bottom0) + gap;
     const aboveEnd = (reactBelow ? top0 : reactTop) - gap;
-    let menuTop: number;
-    let menuLeft = edgeX(mw);
-    let menuFit = fit;
-    if (below + mh <= H - pad) menuTop = below;
-    else if (aboveEnd - mh >= pad) menuTop = aboveEnd - mh;
-    else {
-      // Ao lado do balão, na parte livre da linha (o balão ocupa no máximo `bubbleMax` da
-      // largura): à esquerda das próprias, à direita das recebidas. O menu diminui um pouco
-      // se precisar para caber ali.
-      const bubbleW = r.w * bubbleMax;
-      const room =
-        side === 'right' ? r.x + r.w - bubbleW - gap - pad : W - pad - (r.x + bubbleW + gap);
-      const sideFit = Math.min(fit, room / menu.w);
-      if (sideFit >= 0.62) {
-        menuFit = sideFit;
-        const w = menu.w * sideFit;
-        const h = menu.h * sideFit;
-        menuLeft =
-          side === 'right' ? Math.max(pad, r.x + r.w - bubbleW - gap - w) : r.x + bubbleW + gap;
-        menuTop = Math.min(Math.max(pad, top0), H - pad - h);
-      } else {
-        // Sem lado livre (balão largo numa tela baixa): o menu fica no rodapé, do lado da
-        // mensagem, por cima dela, sempre inteiro.
-        menuTop = H - pad - mh;
+    const tryPlace = (w: number, h: number) =>
+      below + h <= B0 ? below : aboveEnd - h >= T0 ? aboveEnd - h : null;
+    const fitW = (w: number) => Math.min(1, (W - pad * 2) / w);
+    let compact = false;
+    let menuFit = 1;
+    let menuTop: number | null;
+    let menuLeft: number;
+    if (more) {
+      menuFit = fitW(grid.w);
+      menuTop = tryPlace(grid.w * menuFit, grid.h * menuFit) ?? B0 - grid.h * menuFit;
+      menuLeft = edgeX(grid.w * menuFit);
+    } else {
+      // 1) Lista embaixo ou em cima.
+      menuTop = tryPlace(list.w, list.h);
+      menuLeft = edgeX(list.w);
+      // 2) Ao lado do balão (o balão ocupa no máximo `bubbleMax` da linha).
+      if (menuTop === null) {
+        const bubbleW = r.w * bubbleMax;
+        const room =
+          side === 'right' ? r.x + r.w - bubbleW - gap - pad : W - pad - (r.x + bubbleW + gap);
+        const sideFit = Math.min(1, room / list.w, (B0 - T0) / list.h);
+        if (sideFit >= 0.62) {
+          menuFit = sideFit;
+          const w = list.w * sideFit;
+          const h = list.h * sideFit;
+          menuLeft =
+            side === 'right' ? Math.max(pad, r.x + r.w - bubbleW - gap - w) : r.x + bubbleW + gap;
+          menuTop = Math.min(Math.max(T0, top0), B0 - h);
+        }
+      }
+      // 3) Barra compacta embaixo ou em cima; 4) se nada couber, a barra no pé da área.
+      if (menuTop === null) {
+        compact = true;
+        menuFit = fitW(bar.w);
+        const w = bar.w * menuFit;
+        const h = bar.h * menuFit;
+        menuTop = tryPlace(w, h) ?? B0 - h;
+        menuLeft = edgeX(w);
       }
     }
     place = {
@@ -691,6 +717,7 @@ export function MessageMenu({
       menu: { left: menuLeft, top: menuTop },
       fit,
       menuFit,
+      compact,
     };
   }
   const pop = (origin: 'top' | 'bottom') => ({
@@ -721,7 +748,7 @@ export function MessageMenu({
           onPress={close}
           style={[
             StyleSheet.absoluteFill,
-            { backgroundColor: T.dark ? 'rgba(0,0,0,0.55)' : 'rgba(11,20,26,0.32)' },
+            { backgroundColor: T.dark ? 'rgba(0,0,0,0.62)' : 'rgba(11,20,26,0.5)' },
           ]}
         />
       </Animated.View>
@@ -790,10 +817,6 @@ export function MessageMenu({
       </Animated.View>
       {/* Opções (ou todas as reações) */}
       <Animated.View
-        onLayout={(e) => {
-          const { width: w, height: h } = e.nativeEvent.layout;
-          setMenu((cur) => (cur && cur.w === w && cur.h === h ? cur : { w, h }));
-        }}
         style={[
           {
             position: 'absolute',
@@ -832,6 +855,56 @@ export function MessageMenu({
                 <RNText style={{ fontSize: px(28) }}>{e}</RNText>
               </Touchable>
             ))}
+          </View>
+        ) : place?.compact ? (
+          <View
+            style={{
+              width: bar.w,
+              height: bar.h,
+              backgroundColor: T.card,
+              borderRadius: R,
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingHorizontal: px(6),
+            }}
+          >
+            {barItems.map((a) => {
+              const red = a.k === 'delete';
+              return (
+                <Pressable
+                  key={a.k}
+                  accessibilityRole="button"
+                  accessibilityLabel={a.label}
+                  onPress={() => pick(a.k)}
+                  style={({ pressed }) => [
+                    styles.center,
+                    {
+                      width: px(70),
+                      height: px(58),
+                      borderRadius: px(12),
+                      gap: px(4),
+                      backgroundColor: pressed
+                        ? T.dark
+                          ? 'rgba(255,255,255,0.08)'
+                          : 'rgba(0,0,0,0.05)'
+                        : 'transparent',
+                    },
+                  ]}
+                >
+                  <Ionicons name={a.icon} size={px(22)} color={red ? T.red : T.ink} />
+                  <RNText
+                    numberOfLines={1}
+                    style={{
+                      fontFamily: FONT.displayRegular,
+                      fontSize: px(12),
+                      color: red ? T.red : T.ink,
+                    }}
+                  >
+                    {a.label}
+                  </RNText>
+                </Pressable>
+              );
+            })}
           </View>
         ) : (
           <View
