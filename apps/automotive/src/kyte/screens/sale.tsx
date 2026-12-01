@@ -53,18 +53,13 @@ export function SaleDetail({ id }: { id: string }) {
     setWorking(true);
     setMsg(null);
     try {
-      if (PREVIEW) {
-        setLocalCancel(true);
-        patchSale(sale.id, { canceled: true });
-      } else {
-        const r = await kyteAgent.cancelSale(sale.number);
-        setLocalCancel(true);
-        patchSale(sale.id, { canceled: true });
-        setMsg(
-          r.canceled ? 'Venda cancelada no Kyte.' : 'Pedido enviado ao Kyte. Confira no Histórico.',
-        );
-      }
+      if (!PREVIEW) await kyteAgent.cancelSale(sale.number);
+      // Cancelada some de tudo (Histórico, Início, cliente…): fecha a venda e volta à lista.
+      setLocalCancel(true);
       setConfirm(false);
+      patchSale(sale.id, { canceled: true });
+      nav.back();
+      return;
     } catch (e) {
       setMsg(e instanceof Error ? e.message : 'Não consegui cancelar no Kyte.');
     } finally {

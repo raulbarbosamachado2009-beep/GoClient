@@ -109,12 +109,53 @@ export function findCustomer(name: string): KyteCustomer | null {
 export const customerAddress = (c: KyteCustomer) =>
   [c.address, c.complement, c.district, c.city].filter(Boolean).join(', ');
 
+/** Depois de mexer no Kyte completo: relê tudo na próxima vez que uma tela abrir. */
+export function staleKyteData() {
+  for (const k of ['product', 'customer', 'sale'] as Kind[]) {
+    const c = cache[k];
+    if (c) c.at = 0;
+  }
+  invalidateNumbers();
+}
+
 /** Esquece o que foi lido (ao sair da conta). */
 export function clearKyteData() {
   for (const k of ['product', 'customer', 'sale'] as Kind[]) delete cache[k];
   persist();
   emit();
 }
+
+/**
+ * Vendas canceladas somem de tudo (Histórico, Início, cliente, última venda, Diferencial,
+ * conta), pedido do usuário em 01/12/2026. Os ids cancelados pelo GoClient ficam guardados
+ * no aparelho: se a leitura do Kyte não trouxer a marca de cancelada, a venda continua fora.
+ */
+const canceledFile = () => new File(Paths.document, 'kyte-canceladas.json');
+let canceledIds: Set<string> | null = null;
+function canceledSet(): Set<string> {
+  if (canceledIds) return canceledIds;
+  canceledIds = new Set();
+  if (!PREVIEW)
+    try {
+      const f = canceledFile();
+      if (f.exists)
+        for (const id of JSON.parse(f.textSync()) as string[]) canceledIds.add(String(id));
+    } catch {}
+  return canceledIds;
+}
+function rememberCanceled(id: string) {
+  const set = canceledSet();
+  set.add(id);
+  if (!PREVIEW)
+    try {
+      canceledFile().write(JSON.stringify([...set].slice(-500)));
+    } catch {}
+}
+/** Só as vendas que valem (sem as canceladas). */
+const live = (list: KyteSale[]) => {
+  const gone = canceledSet();
+  return list.filter((s) => !s.canceled && !gone.has(s.id));
+};
 
 /** Vendas feitas pelo GoClient no Preview (lá não há Kyte de verdade). */
 const previewSales: KyteSale[] = [];
@@ -216,9 +257,11 @@ export function useAccountPayments(): AccountPayment[] {
   return loadPayments();
 }
 
-/** Vendas já lidas (no Preview, as de exemplo). */
-export const knownSales = (): KyteSale[] | null =>
-  PREVIEW ? previewSaleList() : (cache.sale?.list ?? null);
+/** Vendas já lidas, sem as canceladas (no Preview, as de exemplo). */
+export const knownSales = (): KyteSale[] | null => {
+  const all = PREVIEW ? previewSaleList() : (cache.sale?.list ?? null);
+  return all ? live(all) : null;
+};
 
 /** Leitura discreta das vendas, de tempos em tempos (para a bolinha de venda nova). */
 export function pollKyteSales() {
@@ -229,6 +272,7 @@ export function pollKyteSales() {
 /** Remove/atualiza uma venda localmente (ex.: depois de cancelar). */
 export function patchSale(id: string, patch: Partial<KyteSale>) {
   invalidateNumbers();
+  if (patch.canceled) rememberCanceled(id);
   if (PREVIEW) {
     previewPatches.set(id, { ...previewPatches.get(id), ...patch });
     emit();
@@ -281,7 +325,7 @@ export function useKyteList<K extends Kind>(kind: K, active = true) {
     if (active) void refresh();
   }, [refresh, active]);
 
-  const list = (
+  const raw = (
     PREVIEW
       ? kind === 'sale'
         ? previewSaleList()
@@ -290,6 +334,8 @@ export function useKyteList<K extends Kind>(kind: K, active = true) {
           : SAMPLE[kind]
       : (cache[kind]?.list ?? null)
   ) as Row[K][] | null;
+  // Vendas canceladas não aparecem em lugar nenhum.
+  const list = (kind === 'sale' && raw ? live(raw as KyteSale[]) : raw) as Row[K][] | null;
   return {
     list,
     /** Primeira leitura ainda em andamento (sem nada para mostrar). */

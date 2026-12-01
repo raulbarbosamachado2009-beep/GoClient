@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 07:40 — Lucas por cima de tudo, ouvindo e falando de forma mais robusta no Android (serviço de voz do Google, voz de reserva, avisos falados) e levando a qualquer lugar do mapa pela voz (falta testar no aparelho)._
+_Última atualização: 2026-12-01 07:40 — Lucas por cima de tudo, ouvindo e falando de forma mais robusta no Android e levando a qualquer lugar do mapa pela voz. Antes (07:10): login real do Kyte corrigido, "Kyte completo", APK sem dados fictícios, venda cancelada some de tudo e Diferencial rolável. Falta testar no aparelho._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -68,6 +68,30 @@ botões e cartões, não ouvia nem falava no APK, e só levava até clientes.
   `packages/core/src/offline-brain.ts` (com testes); fluxo em `havena/offline-brain.ts`.
 - Nada pesa mais o app: sem bibliotecas novas; o mapa não foi alterado.
 - Falta testar num aparelho de verdade: falar com o Lucas e ouvir a resposta.
+### 2026-12-01 07:10 — Kyte real, APK sem dados fictícios, cancelada some, Diferencial rolável
+
+Pedido do usuário (itens 4, 6, 7 e 13 da lista de 01/12).
+
+- **Login do Kyte (item 6):** a página do Kyte abre em `web.kyteapp.com/` e só depois vai para
+  o login; o app tratava "fora de /login" como "entrou", então nunca mostrava o login e as telas
+  ficavam vazias ("Entre no Kyte para ver os seus dados"). Agora só conta como logado com sinal
+  da conta (menu do Kyte logado ou usuário do Firebase guardado pela página); campo de senha ou
+  endereço de login = sem conta (`kyte/bridge.ts`). O valor lembrado antigo é ignorado
+  (`kyte.logged.v2`) e, se a janela invisível descobre que a conta saiu, a aba Kyte volta para
+  o login (`onKyteSession` em `kyte/agent.tsx`). Não existe API pública do Kyte: o caminho
+  continua sendo o Kyte Web real dentro do app.
+- **Kyte completo:** novo item no menu ☰ do Kyte que abre o Kyte Web real com o menu dele, para
+  mexer em tudo da conta (o que as telas do GoClient ainda não fazem). Ao sair, as telas releem
+  os dados.
+- **Sem dados fictícios no APK (item 4):** `mocks/data.ts` só tem clientes, produtos, rota de
+  hoje e regiões ("Centro", "Zona Norte"…) no Preview. No APK os clientes vêm só do Kyte; a
+  seção "Recentes" de exemplo do celular some. O Preview continua com os exemplos.
+- **Venda cancelada (item 7):** some do Histórico, do Início, da ficha do cliente, da última
+  venda, do Diferencial e da conta (filtro em `kyte/store.ts`; ids cancelados guardados em
+  `kyte-canceladas.json`). Depois de cancelar, a venda fecha e volta para a lista.
+- **Diferencial (item 13):** com mais de 3 produtos (4 no celular) a lista rola dentro de um
+  card de tamanho fixo e o card não passa da tela; subtítulo "Quer usar esses valores nessa
+  venda?" ("esse valor" com 1 produto).
 
 ### 2026-11-29 17:30 — App destravado no celular e mapa sem + e −
 
