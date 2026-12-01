@@ -1,6 +1,6 @@
 import { usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, Platform, StyleSheet, View } from 'react-native';
+import { AppState, Image, Platform, StyleSheet, View } from 'react-native';
 import { usePhone, useSystemInsets, useTabBarSpace } from '../layout/form-factor';
 import { setBadge } from '../shell/badges';
 import { concentric, useColors } from '../theme';
@@ -69,9 +69,15 @@ function RealWhatsApp() {
   // só a bolinha de não lidas continua. Deixa o app leve nas outras abas.
   const focused = usePathname().startsWith('/whatsapp');
   const logged = live?.logged === true;
+  // App em segundo plano: também para (não gasta bateria nem processador à toa).
+  const [awake, setAwake] = useState(AppState.currentState === 'active');
   useEffect(() => {
-    if (logged) setLiveActive(focused);
-  }, [focused, logged]);
+    const sub = AppState.addEventListener('change', (s) => setAwake(s === 'active'));
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    if (logged) setLiveActive(focused && awake);
+  }, [focused, awake, logged]);
   // Um aviso do Lucas abre a conversa mesmo antes de passar pela apresentação.
   useEffect(() => {
     if (draft) setOpen(true);
