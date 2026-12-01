@@ -26,6 +26,11 @@ interface StopsState {
   add: (s: ExternalStop) => string;
   /** Vai agora até o cliente (rota só até ele). */
   goNow: (s: ExternalStop) => string;
+  /**
+   * Vai até um lugar achado na busca (rua, bairro, loja...): rota só até ele, sem entrar na
+   * rota do dia (pedido de 01/12/2026).
+   */
+  goPlace: (s: ExternalStop) => string;
   remove: (id: string) => void;
   /** Mostra a rota do dia no Mapa. */
   showDay: () => void;
@@ -110,9 +115,12 @@ const idOf = (s: ExternalStop) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')}`;
 
-function toClient(s: ExternalStop): MockClient {
+/** Lugares (busca do Mapa) têm id começando com "p:"; clientes, não. */
+export const isPlace = (id: string | undefined) => !!id?.startsWith('p:');
+
+function toClient(s: ExternalStop, id = idOf(s)): MockClient {
   return {
-    id: idOf(s),
+    id,
     name: s.name,
     tradeName: s.name,
     region: 'Todas',
@@ -131,6 +139,8 @@ export function StopsProvider({ children }: { children: ReactNode }) {
   const _router = useRouter();
   const mapNav = useMapNav();
   const [extra, setExtra] = useState<MockClient[]>([]);
+  // Lugares avulsos da busca (fora da rota do dia).
+  const [places, setPlaces] = useState<MockClient[]>([]);
   const [removed, setRemoved] = useState<string[]>([]);
   // Ordem manual (null = ordem automática, a melhor calculada pelo roteamento).
   const [order, setOrder] = useState<string[] | null>(null);
@@ -156,17 +166,28 @@ export function StopsProvider({ children }: { children: ReactNode }) {
       extra,
       dayIds,
       find: (id) =>
-        id ? (CLIENTS.find((c) => c.id === id) ?? extra.find((c) => c.id === id) ?? null) : null,
+        id
+          ? (CLIENTS.find((c) => c.id === id) ??
+            extra.find((c) => c.id === id) ??
+            places.find((c) => c.id === id) ??
+            null)
+          : null,
       add: (s) => upsert(s),
       goNow: (s) => {
         const id = upsert(s);
         mapNav({ rota: 'cliente', id });
         return id;
       },
+      goPlace: (s) => {
+        const place = toClient(s, `p:${idOf(s).slice(2)}`);
+        setPlaces((cur) => [...cur.filter((x) => x.id !== place.id), place].slice(-10));
+        mapNav({ rota: 'cliente', id: place.id });
+        return place.id;
+      },
       remove: (id) => setRemoved((cur) => [...cur, id]),
       showDay: () => mapNav({ rota: 'dia' }),
       setDay: (list, name) => {
-        setExtra(list.map(toClient));
+        setExtra(list.map((x) => toClient(x)));
         setBase([]);
         setRemoved([]);
         setOrder(null);
@@ -187,7 +208,7 @@ export function StopsProvider({ children }: { children: ReactNode }) {
         const r = saved.find((x) => x.id === id);
         if (!r) return;
         setBase(r.ids);
-        setExtra(r.stops.map(toClient));
+        setExtra(r.stops.map((x) => toClient(x)));
         setRemoved([]);
         // Regra 3: a fila só muda de ordem (mesmas paradas); a ordem vale só se reordenada.
         const ids = savedRouteIds(r);
@@ -198,7 +219,7 @@ export function StopsProvider({ children }: { children: ReactNode }) {
       starting,
       doneStarting: () => setStarting(null),
     };
-  }, [extra, removed, order, upsert, base, saved, mapNav, starting]);
+  }, [extra, places, removed, order, upsert, base, saved, mapNav, starting]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

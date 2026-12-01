@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 07:40 — Lucas por cima de tudo, ouvindo e falando de forma mais robusta no Android e levando a qualquer lugar do mapa pela voz. Antes, no mesmo dia: WhatsApp com o design do GoClient (07:30) e login real do Kyte, APK sem dados fictícios, cancelada some e Diferencial rolável (07:10). Falta testar no aparelho._
+_Última atualização: 2026-12-01 07:45 — **Mapa sem internet**: em Ajustes → Mapa sem internet, baixa o mapa da região (25, 50 ou 100 km); sem internet o mapa, a rota com voz e a busca de lugares usam o que foi baixado. Antes, no mesmo dia: Lucas por cima de tudo e indo a qualquer lugar pela voz (07:40), WhatsApp com o design do GoClient (07:30), busca com "Clientes" e "Lugares" e cartão da rota no celular (07:15), Kyte real (07:10). Falta testar no aparelho._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -29,6 +29,9 @@ _Última atualização: 2026-12-01 07:40 — Lucas por cima de tudo, ouvindo e f
   com a conta real do Kyte na multimídia.
 - **Mapa:** a rota ou o cliente escolhido continua no Mapa ao ir para outra aba e voltar.
   Chegada/min/km vêm da rota real no app; no Preview são números de exemplo.
+  A busca separa "Clientes" e "Lugares" (qualquer endereço); zoom só na pinça (sem + e −).
+  **Sem internet (01/12):** com o mapa da região baixado em Ajustes → Mapa sem internet, o
+  mapa, a rota com voz e a busca funcionam sem internet dentro do raio baixado.
 - **Bolinha de novidade** nos ícones do Kyte e do WhatsApp no menu (celular e multimídia), só
   quando há venda nova ou mensagem não lida; abrir o app limpa. Os botões não tocam mais som
   (removido em 28/11).
@@ -37,6 +40,34 @@ _Última atualização: 2026-12-01 07:40 — Lucas por cima de tudo, ouvindo e f
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-12-01 07:45 — Mapa sem internet (rota, voz e busca na região baixada)
+
+Pedido do usuário: "quero que o mapa seja off-line … eu ando muito em periferia". Obrigatório:
+o mapa e o app continuam fluidos, sem travar.
+
+- **Ajustes → Mapa sem internet:** escolhe o raio (25, 50 ou 100 km, cerca de 45, 150 ou
+  450 MB) e baixa o mapa em volta de onde o aparelho está. Mostra o andamento, pausa e continua
+  de onde parou (também se a internet cair), "Baixar de novo aqui" e "Apagar mapa baixado".
+  Fica na pasta interna do app (`mapa-offline/`): blocos do mapa do OpenFreeMap (níveis 0 a 14,
+  o mesmo desenho do mapa online), letras, ícones, o estilo e o índice da busca. Não vem no APK.
+- **Mapa:** com o pacote, o mapa lê os blocos do aparelho (leitura nativa de arquivo, mais
+  rápida que a internet) e só pede à internet o que estiver fora da região. Sem pacote, nada
+  muda. `map/map-html.ts` (`gcoff://`), `map/live-map.tsx`.
+- **Rota sem internet:** quando não há internet (ou o OpenRouteService não responde em 15 s),
+  a rota é calculada no aparelho a partir das ruas do mapa baixado (mão de direção, tipo de
+  via e velocidade de cada uma), com as instruções de voz em português ("Vire à direita na
+  Rua B"). O cálculo roda numa página invisível com o próprio motor JavaScript, fora da linha
+  do app, que só existe enquanto há trabalho: a tela não trava. `map/offline/engine-core.ts`
+  (com testes), `map/offline/engine-host.tsx`, `computeRoute` em `map/routing.ts`.
+- **Busca sem internet:** ruas, lugares, bairros e cidades da região (com bairro e cidade de
+  cada um), sem precisar de acento nem de "rua", o mais perto primeiro. Serve à busca do Mapa,
+  à busca de endereço dos clientes e ao Lucas. `map/offline/search.ts` (com testes).
+- Sem bibliotecas novas: a leitura dos blocos (`engine-core.ts`) é código próprio, convertido
+  para a página do motor por `scripts/vendor-maplibre.mjs`.
+- Limites: vale só dentro do raio baixado; sem internet a fila não é reordenada pelo
+  OpenRouteService (segue a ordem montada). **Falta testar no aparelho** o download e uma rota
+  sem internet.
 
 ### 2026-12-01 07:40 — Lucas na frente de tudo, ouvindo e falando no Android, e indo a qualquer lugar
 
@@ -69,6 +100,7 @@ botões e cartões, não ouvia nem falava no APK, e só levava até clientes.
   `packages/core/src/offline-brain.ts` (com testes); fluxo em `havena/offline-brain.ts`.
 - Nada pesa mais o app: sem bibliotecas novas; o mapa não foi alterado.
 - Falta testar num aparelho de verdade: falar com o Lucas e ouvir a resposta.
+
 ### 2026-12-01 07:30 — WhatsApp com o design do GoClient, menu da mensagem e onda de áudio
 
 Pedido do usuário: no APK o WhatsApp aparecia como o WhatsApp Web cru, e não com o desenho
@@ -111,6 +143,33 @@ coerentes. Sem deixar o app pesado.
 - Testes: `whatsapp/sim/msg-ops.test.ts`. Conferido no Preview (celular e multimídia). **Falta
   testar no Android com a conta real:** o WhatsApp Web muda de tempos em tempos e a leitura
   depende das marcas da página; se algo falhar, o WhatsApp Web original continua acessível.
+
+### 2026-12-01 07:15 — Busca de lugares, mapa sem + e −, "Começar rota?" e cartão da rota no celular
+
+Pedido do usuário (itens 5, 10, 11 e 12 da lista de 01/12). O motor do mapa não mudou.
+
+- **Mapa sem + e −** (multimídia também): o zoom é só na pinça. O botão de centralizar fica no
+  canto de cima à direita do quadro do mapa, ao lado do cartão do WhatsApp (em rota, logo abaixo
+  da orientação). As margens do mapa na multimídia passaram a contar só o quadro dele (antes
+  contavam a coluna de cartões, e o botão ia parar no meio do mapa). `map/map-html.ts`
+  (`controls`), `map/live-map.tsx`.
+- **Busca com "Clientes" e "Lugares"** (celular e multimídia): além dos clientes, a busca acha
+  ruas, bairros, cidades e lojas (OpenRouteService, perto do carro; espera parar de digitar e só
+  procura com 3 letras ou mais). Tocar num lugar traça a rota até ele, sem colocá-lo na rota do
+  dia; o cartão do lugar não mostra Kyte nem WhatsApp. No APK com o Kyte logado, "Clientes" vem
+  do Kyte. Código: `map/place-search.ts`, `goPlace`/`isPlace` em `map/stops.tsx`. No Preview, o
+  lugar é um exemplo com o texto digitado.
+- **"Começar rota?" reformulada:** uma linha só, tudo na mesma altura — botão de voltar,
+  título com a rota e "Ir". Saíram o cabeçalho "Rotas" repetido e o link "‹ Rotas montadas"
+  (`map/saved-routes.tsx`).
+- **Cartão da rota no celular** (navegando, `map/nav-card.tsx`): o endereço aparece uma vez
+  só, embaixo do nome, em letreiro. Tocar abre as opções da multimídia: "Ver lista" e "Parada
+  1 de 5", Última venda, Histórico, WhatsApp e as setas de parada. A lista (reordenável), a
+  comanda e o histórico abrem no próprio cartão, numa área com rolagem. Saíram o "Pedido", a
+  pílula da região e o bloco "Endereço". O cartão antes de navegar (`RouteSheet`) também ganhou
+  Lista, Última venda, Histórico e WhatsApp, com o endereço em letreiro.
+- Falta conferir no aparelho: o botão de centralizar no quadro da multimídia e a busca de
+  lugares com a chave real do OpenRouteService.
 
 ### 2026-12-01 07:10 — Kyte real, APK sem dados fictícios, cancelada some, Diferencial rolável
 

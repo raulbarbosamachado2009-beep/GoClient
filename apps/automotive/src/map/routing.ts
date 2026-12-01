@@ -1,5 +1,10 @@
+import { isOnline } from '../havena/connectivity';
 import { ORS_API_KEY } from '../integrations/env';
 import { loadGeoCache, savedPlace, savePlace } from './geo-cache';
+import type { EngineRoute } from './offline/engine-core';
+import { engineCall } from './offline/engine-host';
+import { offlinePack } from './offline/pack';
+import { searchOffline } from './offline/search';
 
 /**
  * Rotas e endereços pelo OpenRouteService (plano gratuito, dados do OpenStreetMap):
@@ -26,8 +31,17 @@ export interface LatLng {
 
 const toLngLat = (p: LatLng): [number, number] => [p.longitude, p.latitude];
 
+/** Sem resposta em 15 s (4G fraco): desiste e, com o mapa baixado, usa o do aparelho. */
+const TIMEOUT_MS = 15_000;
+
+/** Usar direto o mapa do aparelho (sem internet e com o mapa da região baixado)? */
+const offlineFirst = () => !isOnline() && !!offlinePack();
+
 async function request<T>(url: string, body?: object): Promise<T> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   const res = await fetch(url, {
+    signal: ctrl.signal,
     method: body ? 'POST' : 'GET',
     headers: {
       Authorization: ORS_API_KEY,
@@ -35,7 +49,7 @@ async function request<T>(url: string, body?: object): Promise<T> {
       ...(body ? { 'Content-Type': 'application/json' } : null),
     },
     body: body ? JSON.stringify(body) : undefined,
-  });
+  }).finally(() => clearTimeout(timer));
   const json = (await res.json().catch(() => ({}))) as T & {
     error?: { message?: string } | string;
   };
@@ -68,15 +82,27 @@ export async function geocode(address: string): Promise<LatLng | null> {
   await loadGeoCache();
   const known = knownPlace(address);
   if (known !== undefined) return known;
+  // Sem internet: procura no mapa baixado (a rua do endereço). Não guarda: com internet, o
+  // endereço exato é procurado de novo.
+  const fromPack = () => {
+    const hit = searchOffline(address.replace(/,?\s*Brasil$/i, ''), null, 1)[0];
+    return hit ? { latitude: hit.latitude, longitude: hit.longitude } : null;
+  };
+  if (offlineFirst()) return fromPack();
   const q = new URLSearchParams({
     text: address,
     'boundary.country': 'BR',
     size: '1',
     lang: 'pt',
   });
-  const json = await request<{ features?: { geometry?: { coordinates?: [number, number] } }[] }>(
-    `${BASE}/pelias/v1/search?${q}`,
-  );
+  let json: { features?: { geometry?: { coordinates?: [number, number] } }[] };
+  try {
+    json = await request(`${BASE}/pelias/v1/search?${q}`);
+  } catch (e) {
+    const p = fromPack();
+    if (p) return p;
+    throw e;
+  }
   const c = json.features?.[0]?.geometry?.coordinates;
   const value = c ? { latitude: c[1], longitude: c[0] } : null;
   geocodeCache.set(address, value);
@@ -96,18 +122,36 @@ export interface PlaceHit {
  * Procura lugares (ruas, bairros, cidades, estabelecimentos) para a Havena, com preferência
  * pelos mais perto de `near` (a posição do carro).
  */
-export async function searchPlaces(text: string, near?: LatLng | null): Promise<PlaceHit[]> {
-  const q = new URLSearchParams({ text, 'boundary.country': 'BR', size: '4', lang: 'pt' });
+export async function searchPlaces(
+  text: string,
+  near?: LatLng | null,
+  size = 4,
+): Promise<PlaceHit[]> {
+  const fromPack = () =>
+    searchOffline(text, near ?? null, size).map((h) => {
+      const coordinate = { latitude: h.latitude, longitude: h.longitude };
+      geocodeCache.set(h.label, coordinate);
+      geocodeCache.set(`${h.label}, Brasil`, coordinate);
+      return { label: h.label, coordinate, km: h.km };
+    });
+  if (offlineFirst()) return fromPack();
+  const q = new URLSearchParams({ text, 'boundary.country': 'BR', size: String(size), lang: 'pt' });
   if (near) {
     q.set('focus.point.lat', String(near.latitude));
     q.set('focus.point.lon', String(near.longitude));
   }
-  const json = await request<{
+  let json: {
     features?: {
       geometry?: { coordinates?: [number, number] };
       properties?: { label?: string; name?: string; distance?: number };
     }[];
-  }>(`${BASE}/pelias/v1/search?${q}`);
+  };
+  try {
+    json = await request(`${BASE}/pelias/v1/search?${q}`);
+  } catch (e) {
+    if (offlinePack()) return fromPack();
+    throw e;
+  }
   const hits: PlaceHit[] = [];
   for (const f of json.features ?? []) {
     const c = f.geometry?.coordinates;
@@ -150,6 +194,8 @@ export interface LiveRoute {
   /** Ordem otimizada das paradas intermediárias (índices da lista enviada). */
   order: number[];
   steps: RouteStep[];
+  /** Calculada no aparelho, sem internet. */
+  offline?: boolean;
 }
 
 /**
@@ -187,6 +233,36 @@ export async function computeRoute(
   stops: LatLng[],
   optimize = false,
 ): Promise<LiveRoute> {
+  if (offlineFirst()) return offlineRoute(origin, stops);
+  try {
+    return await onlineRoute(origin, stops, optimize);
+  } catch (e) {
+    // A internet caiu (ou não respondeu): com o mapa da região baixado, calcula no aparelho.
+    if (offlinePack()) return offlineRoute(origin, stops);
+    throw e;
+  }
+}
+
+/**
+ * Rota calculada no aparelho, com o mapa baixado (motor em `offline/engine-core.ts`). As
+ * paradas seguem a ordem dada (a melhor ordem precisa da internet).
+ */
+export async function offlineRoute(origin: LatLng, stops: LatLng[]): Promise<LiveRoute> {
+  const r = await engineCall<EngineRoute | null>('route', {
+    points: [origin, ...stops].map(toLngLat),
+  });
+  if (!r) throw new Error('Sem internet e sem caminho no mapa baixado até esse destino');
+  return {
+    path: r.path.map(([lon, lat]) => ({ latitude: lat as number, longitude: lon as number })),
+    durationSeconds: r.durationSeconds,
+    distanceMeters: r.distanceMeters,
+    order: stops.slice(0, -1).map((_, i) => i),
+    steps: r.steps,
+    offline: true,
+  };
+}
+
+async function onlineRoute(origin: LatLng, stops: LatLng[], optimize: boolean): Promise<LiveRoute> {
   const destination = stops[stops.length - 1];
   if (!destination) throw new Error('Rota sem destino');
   const middle = stops.slice(0, -1);

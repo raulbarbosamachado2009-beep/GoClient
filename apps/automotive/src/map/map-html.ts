@@ -17,8 +17,11 @@ export interface MapState {
   pins: { id: string; lat: number; lng: number; label: string; stop: boolean }[];
   follow: boolean;
   padding: { top: number; right: number; bottom: number; left: number };
-  /** Botões + e − (multimídia). No celular fica só o de centralizar (pedido de 29/11/2026). */
-  zoomButtons: boolean;
+  /**
+   * Onde fica o botão de centralizar (distância do topo e da direita da página, em pixels).
+   * Não há botões + e −: o zoom é na pinça (pedido do usuário de 01/12/2026).
+   */
+  controls: { top: number; right: number };
 }
 
 /** Cores do mapa (controles, fundo) para o tema claro ou escuro. */
@@ -44,9 +47,7 @@ function themeCss(dark: boolean): string {
         color: ${dark ? '#F2F2F7' : '#1C1C1E'}; font: 400 28px/48px -apple-system, Roboto, sans-serif;
         display: flex; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; }
   #ctl button:active { background: ${dark ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,.06)'}; }
-  #ctl .sep { height: 1px; margin: 0 10px; background: ${dark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.08)'}; }
   #ctl svg { width: 24px; height: 24px; }
-  #ctl.nozoom .zoom { display: none; }
   #ctl .on svg { fill: #0A84FF; }
 `;
 }
@@ -140,10 +141,84 @@ const NIGHT_STYLE = `
   }
 `;
 
-export function mapHtml(dark: boolean): string {
+/**
+ * Mapa baixado no aparelho (ver offline/pack.ts): pasta do pacote e os endereços de origem,
+ * para pedir à internet só o que não estiver no aparelho.
+ */
+export interface OfflineMapConfig {
+  dir: string;
+  tileUrl: string;
+  glyphUrl: string;
+  sprites: Record<string, string>;
+}
+
+/**
+ * Leitura do mapa baixado (endereços "gcoff://"): o arquivo do aparelho primeiro (leitura
+ * nativa, sem passar pelo app) e, se não houver, a internet.
+ */
+function offlineProtocol(o: OfflineMapConfig): string {
+  return `
+  var OFF = ${JSON.stringify(o)};
+  function readLocal(path) {
+    return new Promise(function (res) {
+      var x = new XMLHttpRequest();
+      x.open('GET', path, true);
+      x.responseType = 'arraybuffer';
+      x.onload = function () { res(x.status === 0 || x.status === 200 ? x.response : null); };
+      x.onerror = function () { res(null); };
+      try { x.send(); } catch (e) { res(null); }
+    });
+  }
+  function gunzip(buf) {
+    var u = new Uint8Array(buf);
+    if (u[0] !== 0x1f || u[1] !== 0x8b) return Promise.resolve(buf);
+    return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  }
+  function remote(url, signal) {
+    return fetch(url, { signal: signal }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.arrayBuffer();
+    });
+  }
+  function fontFile(stack) { return stack.replace(/[^a-z0-9,]/gi, '_'); }
+  maplibregl.addProtocol('gcoff', function (params, ctrl) {
+    var parts = params.url.replace('gcoff://', '').split('/');
+    var kind = parts[0], local, net;
+    if (kind === 't') {
+      local = OFF.dir + 't/' + parts[1] + '-' + parts[2] + '-' + parts[3] + '.pbf';
+      net = OFF.tileUrl.replace('{z}', parts[1]).replace('{x}', parts[2]).replace('{y}', parts[3]);
+    } else if (kind === 'g') {
+      var stack = decodeURIComponent(parts[1]);
+      local = OFF.dir + 'g/' + fontFile(stack) + '-' + parts[2] + '.pbf';
+      net = OFF.glyphUrl.replace('{fontstack}', encodeURIComponent(stack)).replace('{range}', parts[2]);
+    } else {
+      var m = /^(.*?)((@2x)?.(json|png))$/.exec(parts[1]);
+      var id = m ? m[1] : parts[1], suffix = m ? m[2] : '';
+      local = OFF.dir + 's/' + id + suffix;
+      net = (OFF.sprites[id] || '') + suffix;
+    }
+    return readLocal(local)
+      .then(function (buf) {
+        // Arquivo vazio ou ausente (no Android, "não existe" também chega vazio): internet.
+        if (buf && buf.byteLength) return buf;
+        return remote(net, ctrl && ctrl.signal);
+      })
+      .then(gunzip)
+      .then(function (buf) {
+        if (params.type === 'json') return { data: JSON.parse(new TextDecoder().decode(buf)) };
+        if (params.type === 'string') return { data: new TextDecoder().decode(buf) };
+        return { data: buf };
+      });
+  });`;
+}
+
+const ONLINE_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+
+export function mapHtml(dark: boolean, offline?: OfflineMapConfig | null): string {
   // Base: estilo "liberty" do OpenFreeMap (tem lugares, prédios e nomes de rua); no escuro,
-  // recolorido no tom do Apple Maps à noite (ver NIGHT_STYLE).
-  const style = 'https://tiles.openfreemap.org/styles/liberty';
+  // recolorido no tom do Apple Maps à noite (ver NIGHT_STYLE). Com o mapa baixado, o mesmo
+  // estilo vem do aparelho (blocos, letras e ícones lidos da pasta do pacote).
+  const style = offline ? `${offline.dir}style.json` : ONLINE_STYLE;
   return `<!DOCTYPE html>
 <html><head>
 <meta charset="utf-8" />
@@ -155,8 +230,6 @@ export function mapHtml(dark: boolean): string {
 </head><body><div id="map"></div>
 <div id="ctl">
   <div class="grp">
-    <button id="zin" class="zoom" aria-label="Aproximar">+</button><div class="sep zoom"></div>
-    <button id="zout" class="zoom" aria-label="Afastar">&minus;</button><div class="sep zoom"></div>
     <button id="loc" aria-label="Minha localização">
     <svg viewBox="0 0 24 24" fill="none" stroke="#0A84FF" stroke-width="2" stroke-linejoin="round"><path d="M21 3 3 10.5l7.5 3L13.5 21z"/></svg>
   </button></div>
@@ -165,12 +238,17 @@ export function mapHtml(dark: boolean): string {
   function post(m) { try { window.ReactNativeWebView.postMessage(JSON.stringify(m)); } catch (e) {} }
   // O estilo é pedido antes de a biblioteca (que vem dentro do app, sem baixar da internet;
   // ver vendor-maplibre.mjs) ser lida, para os dois andarem juntos.
-  var styleReq = fetch('${style}').then(function (r) { return r.json(); });
+  var styleReq = ${
+    offline
+      ? `new Promise(function (res, rej) { var x = new XMLHttpRequest(); x.open('GET', '${style}', true); x.onload = function () { try { res(JSON.parse(x.responseText)); } catch (e) { rej(e); } }; x.onerror = rej; x.send(); })`
+      : `fetch('${style}').then(function (r) { return r.json(); })`
+  };
 </script>
 <script>${MAPLIBRE_JS}</script>
+<script>${offline ? offlineProtocol(offline) : ''}</script>
 <script>
   var state = null, map = null, me = null, markers = {}, lastRoute = '', centered = false, wasFollow = false;
-  // Navegando: zoom escolhido pela pessoa (pinça ou botões) e pausa quando ela arrasta o mapa.
+  // Navegando: zoom escolhido pela pessoa (pinça) e pausa quando ela arrasta o mapa.
   var followZoom = 17, paused = false;
   var styled = false;
   window.__gc = function (s) {
@@ -203,7 +281,7 @@ export function mapHtml(dark: boolean): string {
   // Carregamento rápido: o estilo é pedido junto com a biblioteca (não depois dela) e fica
   // guardado no aparelho; da segunda vez em diante o mapa abre com o estilo salvo na hora e
   // a cópia é atualizada por trás.
-  var STYLE_KEY = 'gc-style-v1';
+  var STYLE_KEY = ${offline ? "'gc-style-off-v1'" : "'gc-style-v1'"};
   var styleJson = null, libReady = typeof maplibregl !== 'undefined', curDark = ${dark};
   try { styleJson = JSON.parse(localStorage.getItem(STYLE_KEY) || 'null'); } catch (e) {}
   styleReq
@@ -211,7 +289,7 @@ export function mapHtml(dark: boolean): string {
       try { localStorage.setItem(STYLE_KEY, JSON.stringify(st)); } catch (e) {}
       if (!styleJson) { styleJson = st; start(); }
     })
-    .catch(function () { if (!styleJson) { styleJson = '${style}'; start(); } });
+    .catch(function () { if (!styleJson) { styleJson = '${ONLINE_STYLE}'; start(); } });
   if (!libReady) post({ type: 'error', message: 'Não foi possível carregar o mapa' });
 
   function start() {
@@ -250,8 +328,6 @@ ${NIGHT_STYLE}
     // Gestos da pessoa (não os movimentos de câmera do app).
     map.on('dragstart', function (e) { if (e.originalEvent && state && state.follow) { paused = true; mark(); } });
     map.on('zoomend', function (e) { if (e.originalEvent && state && state.follow) followZoom = map.getZoom(); });
-    document.getElementById('zin').onclick = function () { zoomBy(1); };
-    document.getElementById('zout').onclick = function () { zoomBy(-1); };
     document.getElementById('loc').onclick = function () {
       paused = false; mark();
       if (!state || !state.user) return;
@@ -264,20 +340,11 @@ ${NIGHT_STYLE}
     map.on('error', function (e) { post({ type: 'error', message: String(e && e.error && e.error.message || e) }); });
   }
 
-  var zTarget = null;
-  function zoomBy(d) {
-    // Toques seguidos somam a partir do zoom de destino, não do meio da animação.
-    var base = zTarget != null && map.isEasing() ? zTarget : map.getZoom();
-    var z = zTarget = Math.max(3, Math.min(20, Math.round(base) + d));
-    if (state && state.follow) followZoom = z;
-    map.easeTo({ zoom: z, duration: 300 });
-  }
   function mark() { document.getElementById('loc').className = paused ? '' : 'on'; }
-  function place(p, zoom) {
+  function place(p) {
     var c = document.getElementById('ctl'); c.style.display = 'flex';
-    c.className = zoom ? '' : 'nozoom';
-    c.style.right = (p.right > 120 ? p.right + 16 : 16) + 'px';
-    c.style.top = Math.max(p.top, 16) + 'px';
+    c.style.right = p.right + 'px';
+    c.style.top = p.top + 'px';
   }
 
   function line(coords) {
@@ -286,7 +353,7 @@ ${NIGHT_STYLE}
 
   function apply() {
     var s = state;
-    place(s.padding, s.zoomButtons);
+    place(s.controls);
     var src = map.getSource('route');
     if (src) src.setData(line(s.path));
 

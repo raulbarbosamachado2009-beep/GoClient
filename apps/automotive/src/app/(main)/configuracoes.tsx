@@ -9,6 +9,7 @@ import { MAPS_ENABLED } from '../../integrations/env';
 import { kyteAgent, noteKyteLogged, reloadKyteAgent } from '../../kyte/agent';
 import { clearKyteData } from '../../kyte/store';
 import { usePhone } from '../../layout/form-factor';
+import { OfflineMapSection } from '../../map/offline/settings-section';
 import { perfEntries } from '../../perf';
 import { usePrototype } from '../../prototype/state';
 import { spacing, type ThemePreference, useColors, useTheme } from '../../theme';
@@ -194,6 +195,8 @@ export default function SettingsScreen() {
         )}
       </Group>
     </View>,
+
+    <OfflineMapSection key="mapa-offline" ic={ic} inset={inset} />,
 
     ...speedSection(inset),
 

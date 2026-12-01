@@ -11,21 +11,25 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { callPhone, openWhatsApp } from '../integrations/contact';
+import { openWhatsApp } from '../integrations/contact';
 import { kyteAgent, kyteAgentAvailable, kyteLogged } from '../kyte/agent';
 import { customerAddress, findCustomer, useKyteList } from '../kyte/store';
 import { TAB_BAR_HEIGHT, useSystemInsets, useTabBarSpace } from '../layout/form-factor';
 import { CLIENTS, type MockClient, REGIONS } from '../mocks/data';
 import { useFrameScale } from '../preview/automotive-frame';
 import { concentric, spacing, useColors } from '../theme';
+import { Marquee } from '../ui/marquee';
 import { useSwap } from '../ui/motion';
 import { Avatar, Blur, Icon, type IconName, Text, Touchable } from '../ui/primitives';
+import { ClientHistory } from './client-history';
+import { LastSale } from './last-sale';
 import { useMapNav } from './map-nav';
+import { type PlaceResult, usePlaceSearch } from './place-search';
 import { RoutePlanner } from './route-planner';
 import { RouteQueue } from './route-queue';
 import { SavedRoutes } from './saved-routes';
 import { DraggedContext, REORDER_HANDLE, SheetLock, Tap } from './sheet-context';
-import { useStops } from './stops';
+import { isPlace, useStops } from './stops';
 
 /**
  * Aba puxável do Mapa no celular (referência: Apple Maps). Três alturas: recolhida (só a
@@ -509,12 +513,19 @@ export function ExploreSheet() {
   const [query, setQuery] = useState('');
   const [region, setRegion] = useState<string | null>(null);
   const stops = useStops();
-  const kyte = useKyteNames(query, mode === 'clients');
+  // Clientes do Kyte (app instalado e logado) na lista "Clientes" e também na busca digitada.
+  const kyte = useKyteNames(
+    query,
+    mode === 'clients' || (mode === 'search' && query.trim() !== ''),
+  );
+  // Lugares (ruas, bairros, lojas...) para a seção "Lugares" da busca (01/12/2026).
+  const placeSearch = usePlaceSearch(mode === 'search' ? query : '');
   const [notice, setNotice] = useState<string | null>(null);
   // Montar a rota do dia dentro da própria aba (sem página separada).
   const [planning, setPlanning] = useState(false);
   // "Rotas": montar uma nova ou começar uma já montada.
   const [hub, setHub] = useState(false);
+  const [hubPicked, setHubPicked] = useState(false);
   // Trocar de conteúdo (atalhos → rota do dia / clientes) tem transição: o atual sai
   // deslizando e o novo entra pelo outro lado.
   const swap = useSwap();
@@ -696,20 +707,24 @@ export function ExploreSheet() {
           />
         ) : hub ? (
           <View style={{ gap: spacing[5] }}>
-            <View style={styles.hubHead}>
-              <Text variant="title2" style={TYPE.section}>
-                Rotas
-              </Text>
-              <Tap
-                accessibilityRole="button"
-                accessibilityLabel="Fechar"
-                onPress={closeHub}
-                style={[styles.close, { backgroundColor: c.fill }]}
-              >
-                <Icon name="close" size={30} color={c.textSecondary} />
-              </Tap>
-            </View>
+            {/* Em "Começar rota?" o cabeçalho "Rotas" sai: a tela tem o próprio topo. */}
+            {!hubPicked && (
+              <View style={styles.hubHead}>
+                <Text variant="title2" style={TYPE.section}>
+                  Rotas
+                </Text>
+                <Tap
+                  accessibilityRole="button"
+                  accessibilityLabel="Fechar"
+                  onPress={closeHub}
+                  style={[styles.close, { backgroundColor: c.fill }]}
+                >
+                  <Icon name="close" size={30} color={c.textSecondary} />
+                </Tap>
+              </View>
+            )}
             <SavedRoutes
+              onPickChange={setHubPicked}
               onBuild={openPlanner}
               outerRadius={SHEET_RADIUS}
               outerPadding={SHEET_PAD}
@@ -718,7 +733,13 @@ export function ExploreSheet() {
         ) : searching ? (
           <SearchBody
             clientsMode={mode === 'clients'}
-            kyteNames={mode === 'clients' ? kyte.names : null}
+            kyteNames={kyte.names}
+            places={placeSearch.places}
+            placesLoading={placeSearch.loading}
+            onPickPlace={(p) => {
+              Keyboard.dismiss();
+              stops.goPlace({ name: p.title, address: p.label });
+            }}
             kyteLoading={kyte.loading}
             notice={notice}
             onPickKyte={pickKyte}
@@ -873,6 +894,9 @@ export function useKyteNames(query: string, active: boolean) {
 function SearchBody({
   clientsMode = false,
   kyteNames,
+  places,
+  placesLoading,
+  onPickPlace,
   kyteLoading,
   notice,
   onPickKyte,
@@ -889,6 +913,10 @@ function SearchBody({
   /** Nomes vindos do Kyte (app instalado e logado); `null` = clientes de exemplo. */
   kyteNames: string[] | null;
   kyteLoading: boolean;
+  /** Lugares achados para o texto digitado (seção "Lugares"). */
+  places: PlaceResult[];
+  placesLoading: boolean;
+  onPickPlace: (p: PlaceResult) => void;
   notice: string | null;
   onPickKyte: (name: string) => void;
   onMore: () => void;
@@ -901,7 +929,8 @@ function SearchBody({
   onDayRoute: () => void;
 }) {
   const c = useColors();
-  const filtering = clientsMode || query.trim() !== '' || region !== null;
+  const typed = query.trim() !== '';
+  const filtering = clientsMode || typed || region !== null;
   const list = filtering ? results : recent;
   return (
     <>
@@ -982,9 +1011,11 @@ function SearchBody({
           <Text variant="headline" style={TYPE.rowTitle}>
             Nenhum cliente encontrado
           </Text>
-          <Text variant="callout" tone="secondary" style={[TYPE.rowSub, { textAlign: 'center' }]}>
-            Confira o nome ou tente outra região.
-          </Text>
+          {!typed && (
+            <Text variant="callout" tone="secondary" style={[TYPE.rowSub, { textAlign: 'center' }]}>
+              Confira o nome ou tente outra região.
+            </Text>
+          )}
         </View>
       ) : (
         <View style={[styles.card, { backgroundColor: c.fill }]}>
@@ -1021,6 +1052,59 @@ function SearchBody({
             </View>
           ))}
         </View>
+      )}
+
+      {/* Lugares (ruas, bairros, lojas...): tocar traça a rota até lá (01/12/2026). */}
+      {typed && !clientsMode && (
+        <>
+          <View style={styles.sectionRow}>
+            <Section title="Lugares" />
+          </View>
+          <View style={[styles.card, { backgroundColor: c.fill }]}>
+            {places.length === 0 ? (
+              <View style={styles.empty}>
+                <Text variant="callout" tone="secondary" style={TYPE.rowSub}>
+                  {placesLoading || query.trim().length < 3
+                    ? 'Procurando lugares…'
+                    : 'Nenhum lugar encontrado.'}
+                </Text>
+              </View>
+            ) : (
+              places.map((p, i) => (
+                <View key={p.label}>
+                  {i > 0 && <View style={[styles.sep, { backgroundColor: c.separator }]} />}
+                  <Tap
+                    accessibilityRole="button"
+                    accessibilityLabel={`Ir até ${p.title}`}
+                    onPress={() => onPickPlace(p)}
+                    scaleTo={0.98}
+                    style={styles.recent}
+                  >
+                    <View style={[styles.pin, { backgroundColor: '#FF375F' }]}>
+                      <Icon name="location-sharp" size={32} color="#FFFFFF" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text variant="headline" style={TYPE.rowTitle} numberOfLines={1}>
+                        {p.title}
+                      </Text>
+                      <Text
+                        variant="callout"
+                        tone="secondary"
+                        style={TYPE.rowSub}
+                        numberOfLines={1}
+                      >
+                        {[p.distance, p.sub].filter(Boolean).join(' · ')}
+                      </Text>
+                    </View>
+                    <View style={ARROW}>
+                      <Icon name="arrow-up-outline" size={32} color={c.textTertiary} />
+                    </View>
+                  </Tap>
+                </View>
+              ))
+            )}
+          </View>
+        </>
       )}
     </>
   );
@@ -1094,17 +1178,18 @@ export function RouteSheet({
   onNavigate: () => void;
   onEnd: () => void;
 }) {
-  const router = useRouter();
   const c = useColors();
   const active = client.status === 'Ativo';
   // "Rota" troca o conteúdo do cartão (pedido e detalhes) pela lista das paradas.
   const sheet = useRef<SheetController | null>(null);
   const swap = useSwap();
-  const [view, setView] = useState<'client' | 'route'>('client');
-  const toggleRoute = () => {
-    const next = view === 'route' ? 'client' : 'route';
-    swap.run(next === 'route' ? 1 : -1, () => setView(next));
-    if (next === 'route') sheet.current?.snap(2);
+  const [view, setView] = useState<'client' | 'route' | 'last' | 'hist'>('client');
+  const place = isPlace(client.id);
+  // Cada opção troca o conteúdo da aba; tocar de novo volta para o cliente.
+  const show = (which: 'route' | 'last' | 'hist') => {
+    const next = view === which ? 'client' : which;
+    swap.run(next === 'client' ? -1 : 1, () => setView(next));
+    if (next !== 'client') sheet.current?.snap(2);
   };
   return (
     <DragSheet
@@ -1116,19 +1201,33 @@ export function RouteSheet({
       header={
         <View style={{ gap: spacing[5] }}>
           <View style={styles.titleRow}>
-            <Avatar name={client.name} size={80} radius={SHEET_INNER} />
-            <View style={{ flex: 1 }}>
+            {place ? (
+              <View style={[styles.placeIcon, { backgroundColor: '#FF375F' }]}>
+                <Icon name="location-sharp" size={44} color="#FFFFFF" />
+              </View>
+            ) : (
+              <Avatar name={client.name} size={80} radius={SHEET_INNER} />
+            )}
+            <View style={{ flex: 1, minWidth: 0 }}>
               <Text variant="title2" numberOfLines={1}>
                 {client.tradeName}
               </Text>
+              {/* Endereço uma vez só, embaixo do nome, em letreiro (pedido de 01/12/2026). */}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
-                <View
-                  style={[styles.dot, { backgroundColor: active ? c.success : c.textTertiary }]}
-                />
-                <Text variant="callout" tone="secondary" numberOfLines={1}>
-                  {stopLabel ? `${stopLabel} · ` : ''}
-                  {client.name}
-                </Text>
+                {!place && (
+                  <View
+                    style={[styles.dot, { backgroundColor: active ? c.success : c.textTertiary }]}
+                  />
+                )}
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Marquee
+                    text={[client.address, client.district.split(' · ')[0]]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    lineHeight={TYPE.rowSub.lineHeight}
+                    style={[TYPE.rowSub, { color: c.textSecondary }]}
+                  />
+                </View>
               </View>
             </View>
             <Tap
@@ -1181,16 +1280,30 @@ export function RouteSheet({
         </View>
       }
     >
-      <View style={styles.quickRow}>
-        <Quick icon="call" label="Ligar" onPress={() => callPhone(client.phone)} />
-        <Quick icon="logo-whatsapp" label="WhatsApp" onPress={() => openWhatsApp(client.phone)} />
-        <Quick icon="list" label="Rota" active={view === 'route'} onPress={toggleRoute} />
-        <Quick
-          icon="storefront"
-          label="Ficha"
-          onPress={() => router.replace({ pathname: '/kyte', params: { secao: 'clientes' } })}
-        />
-      </View>
+      {/* Opções da multimídia (01/12/2026): lista da rota, última venda, histórico e WhatsApp. */}
+      {!place && (
+        <View style={styles.quickRow}>
+          <Quick
+            icon="list"
+            label="Lista"
+            active={view === 'route'}
+            onPress={() => show('route')}
+          />
+          <Quick
+            icon="receipt"
+            label="Última venda"
+            active={view === 'last'}
+            onPress={() => show('last')}
+          />
+          <Quick
+            icon="receipt-outline"
+            label="Histórico"
+            active={view === 'hist'}
+            onPress={() => show('hist')}
+          />
+          <Quick icon="logo-whatsapp" label="WhatsApp" onPress={() => openWhatsApp(client.phone)} />
+        </View>
+      )}
 
       <Animated.View style={swap.style}>
         {view === 'route' ? (
@@ -1200,7 +1313,7 @@ export function RouteSheet({
                 Rota
               </Text>
               <Text variant="callout" tone="secondary">
-                {queue.length === 1 ? '1 parada' : `${queue.length} paradas`}
+                {stopLabel ?? (queue.length === 1 ? '1 parada' : `${queue.length} paradas`)}
               </Text>
             </View>
             {queue.length > 1 && (
@@ -1218,33 +1331,30 @@ export function RouteSheet({
               }}
             />
           </>
-        ) : (
+        ) : view === 'last' ? (
+          <LastSale
+            client={client}
+            tile={c.fill}
+            radius={CARD_INNER}
+            onClose={() => show('last')}
+          />
+        ) : view === 'hist' ? (
+          <ClientHistory
+            client={client}
+            tile={c.fill}
+            radius={CARD_INNER}
+            onClose={() => show('hist')}
+          />
+        ) : place ? null : (
           <>
-            {client.order.length > 0 && (
-              <>
-                <Section title="Pedido" />
-                <View
-                  style={[
-                    styles.card,
-                    { backgroundColor: c.fill, padding: spacing[6], gap: spacing[2] },
-                  ]}
-                >
-                  {client.order.map((line) => (
-                    <Text key={line} variant="body">
-                      {line}
-                    </Text>
-                  ))}
-                </View>
-              </>
-            )}
-
             <Section title="Detalhes" />
             <View style={[styles.card, { backgroundColor: c.fill }]}>
-              <Detail
-                label="Endereço"
-                value={[client.address, client.district].filter(Boolean).join('\n')}
-              />
-              <View style={[styles.sep, { backgroundColor: c.separator }]} />
+              {stopLabel ? (
+                <>
+                  <Detail label="Parada" value={stopLabel} />
+                  <View style={[styles.sep, { backgroundColor: c.separator }]} />
+                </>
+              ) : null}
               <Detail label="Telefone" value={client.phone || '—'} tone="accent" />
               <View style={[styles.sep, { backgroundColor: c.separator }]} />
               <Detail label="Última visita" value={client.lastVisit} />
@@ -1412,6 +1522,13 @@ const TYPE = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  placeIcon: {
+    width: 80,
+    height: 80,
+    borderRadius: SHEET_INNER,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   area: {
     position: 'absolute',
     left: 0,

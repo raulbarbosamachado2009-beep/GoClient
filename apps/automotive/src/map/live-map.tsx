@@ -7,6 +7,7 @@ import { perfFirst } from '../perf';
 import { useFrameScale } from '../preview/automotive-frame';
 import { layout } from '../theme';
 import { type MapState, mapHtml, warmupHtml } from './map-html';
+import { packDir, useOfflinePack } from './offline/pack';
 import type { LatLng } from './routing';
 
 export interface MapPin {
@@ -31,6 +32,7 @@ export function LiveMap({
   path,
   pins,
   follow = false,
+  controlsTop,
 }: {
   dark: boolean;
   user: LatLng | null;
@@ -38,6 +40,11 @@ export function LiveMap({
   path: LatLng[];
   pins: MapPin[];
   follow?: boolean;
+  /**
+   * Multimídia: distância do topo do quadro do mapa até o botão de centralizar (fica no canto
+   * de cima à direita, ao lado do cartão do WhatsApp; desce quando há orientação no topo).
+   */
+  controlsTop?: number;
 }) {
   const ref = useRef<ComponentRef<typeof WebView>>(null);
   const ready = useRef(false);
@@ -47,8 +54,27 @@ export function LiveMap({
   const scale = useFrameScale();
   // A página é montada uma vez (com o tema de quando abriu); trocar o tema depois só troca o
   // estilo dentro dela, sem recarregar (ver `restyle` em map-html.ts).
+  // Com o mapa baixado (Ajustes → Mapa sem internet), a página lê os blocos da pasta do
+  // aparelho; ela é montada de novo só quando um download termina.
+  const meta = useOfflinePack().meta;
+  const packKey = meta?.date ?? '';
   // biome-ignore lint/correctness/useExhaustiveDependencies: o tema vai pelo estado, não pela página
-  const html = useMemo(() => mapHtml(dark), []);
+  const html = useMemo(
+    () =>
+      mapHtml(
+        dark,
+        meta
+          ? {
+              dir: packDir(),
+              tileUrl: meta.tileUrl,
+              glyphUrl: meta.glyphUrl,
+              sprites: meta.sprites,
+            }
+          : null,
+      ),
+    [packKey],
+  );
+  const baseUrl = meta ? packDir() : 'https://goclient.local/';
   // Se o Android fechar a janela do mapa (falta de memória), ela é montada de novo.
   const [gen, setGen] = useState(0);
 
@@ -57,7 +83,12 @@ export function LiveMap({
     ? follow
       ? { top: 300 + system.top, right: 40, bottom: tabSpace + 420, left: 40 }
       : { top: 160 + system.top, right: 60, bottom: tabSpace + 700, left: 60 }
-    : { top: 80, right: 560, bottom: 80, left: layout.sidebarWidth + 60 };
+    : // Multimídia: o mapa fica num quadro só dele (entre o menu e a coluna de cartões).
+      { top: 180, right: 60, bottom: 140, left: 60 };
+  // Botão de centralizar, em pixels da WebView (no celular, como antes: 16 px da borda).
+  const ctl = phone
+    ? { top: Math.max(pad.top * scale, 16), right: 16 }
+    : { top: (controlsTop ?? layout.gutter) * scale, right: layout.gutter * scale };
   const state: MapState = {
     dark,
     user: user ? { lat: user.latitude, lng: user.longitude } : null,
@@ -71,7 +102,7 @@ export function LiveMap({
       stop: p.kind === 'stop',
     })),
     follow,
-    zoomButtons: !phone,
+    controls: ctl,
     padding: {
       top: pad.top * scale,
       right: pad.right * scale,
@@ -98,9 +129,13 @@ export function LiveMap({
         ]}
       >
         <WebView
-          key={gen}
+          key={`${gen}-${packKey}`}
           ref={ref}
-          source={{ html, baseUrl: 'https://goclient.local/' }}
+          source={{ html, baseUrl }}
+          // Leitura dos blocos baixados (pasta interna do app).
+          allowFileAccess={!!meta}
+          allowFileAccessFromFileURLs={!!meta}
+          allowUniversalAccessFromFileURLs={!!meta}
           onRenderProcessGone={() => {
             ready.current = false;
             setGen((g) => g + 1);

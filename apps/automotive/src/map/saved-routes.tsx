@@ -5,7 +5,7 @@ import { usePhone } from '../layout/form-factor';
 import type { MockClient } from '../mocks/data';
 import { concentric, spacing, useColors } from '../theme';
 import { Swap } from '../ui/motion';
-import { Button, Icon, type IconName, Text, Touchable } from '../ui/primitives';
+import { Icon, type IconName, Text, Touchable } from '../ui/primitives';
 import { RouteQueue } from './route-queue';
 import { type SavedRoute, savedRouteIds, useStops } from './stops';
 
@@ -219,21 +219,27 @@ function StartRoute({
   const queue = ids.map((id) => all.find((x) => x.id === id)).filter((x): x is MockClient => !!x);
   const inner = concentric(outerRadius, outerPadding);
   const count = queue.length === 1 ? '1 parada' : `${queue.length} paradas`;
+  // Altura comum dos três elementos do topo.
+  const ctl = big ? 88 : 76;
   return (
     <>
-      <Touchable accessibilityRole="button" onPress={onBack} style={styles.back}>
-        <Icon name="chevron-back" size={big ? 32 : 28} color={c.accent} />
-        <Text variant="headline" tone="accent" style={{ fontSize: big ? 28 : 26 }}>
-          Rotas montadas
-        </Text>
-      </Touchable>
-      {/* Título e "Ir" na mesma linha: o botão fica sempre à vista, mesmo com a fila longa. */}
-      <View style={styles.head}>
-        <View style={{ flex: 1, minWidth: 0, gap: spacing[1] }}>
+      {/* Uma linha só, tudo na mesma altura e centralizado (pedido de 01/12/2026): voltar,
+          título com a rota e "Ir". Antes eram três linhas desalinhadas. */}
+      <View style={[styles.head, { height: ctl }]}>
+        <Touchable
+          accessibilityRole="button"
+          accessibilityLabel="Voltar para as rotas montadas"
+          onPress={onBack}
+          scaleTo={0.92}
+          style={[styles.round, { width: ctl, height: ctl, backgroundColor: c.fill }]}
+        >
+          <Icon name="chevron-back" size={big ? 40 : 34} color={c.text} />
+        </Touchable>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Text
-            variant="largeTitle"
+            variant="title2"
             numberOfLines={1}
-            style={big ? { fontSize: 44, lineHeight: 52 } : { fontSize: 38, lineHeight: 46 }}
+            style={big ? { fontSize: 38, lineHeight: 46 } : { fontSize: 34, lineHeight: 41 }}
           >
             Começar rota?
           </Text>
@@ -241,19 +247,27 @@ function StartRoute({
             variant="callout"
             tone="secondary"
             numberOfLines={1}
-            style={big ? { fontSize: 28, lineHeight: 34 } : { fontSize: 25, lineHeight: 31 }}
+            style={big ? { fontSize: 26, lineHeight: 32 } : { fontSize: 25, lineHeight: 31 }}
           >
             {route.name} · {count}
           </Text>
         </View>
-        <Button
-          label="Ir"
-          icon="navigate"
-          size={big ? 'xl' : 'lg'}
+        <Touchable
+          accessibilityRole="button"
           accessibilityLabel={`Ir: começar ${route.name}`}
-          style={[styles.go, big ? { height: 104, width: 200 } : { width: 150 }]}
           onPress={() => onGo(ids)}
-        />
+          scaleTo={0.95}
+          style={[styles.go, { height: ctl, backgroundColor: c.accent }]}
+        >
+          <Icon name="navigate" size={big ? 38 : 32} color="#FFFFFF" />
+          <Text
+            variant="headline"
+            color="#FFFFFF"
+            style={big ? { fontSize: 32, lineHeight: 38 } : { fontSize: 30, lineHeight: 36 }}
+          >
+            Ir
+          </Text>
+        </Touchable>
       </View>
       <View style={{ backgroundColor: t.group, borderRadius: inner, overflow: 'hidden' }}>
         <RouteQueue
@@ -368,7 +382,14 @@ const styles = StyleSheet.create({
   group: { paddingLeft: spacing[5], overflow: 'hidden' },
   note: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing[4] },
+  round: { borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   // Pílula: raio = metade da altura (concêntrica com qualquer cartão em volta).
-  go: { borderRadius: 999 },
-  back: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', height: 64 },
+  go: {
+    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing[2],
+    paddingHorizontal: spacing[6],
+  },
 });
