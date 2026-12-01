@@ -5,23 +5,26 @@
  * (px/dp) e cores hex, consumíveis diretamente pelo React Native e convertidos em
  * variáveis CSS para a Web (`toCssVariables`).
  *
- * Direção: escuro por padrão, superfícies em camadas sutis, um único acento, sem
- * gradientes ou neon. Profundidade vem de contraste de superfície e bordas finas.
+ * Direção: design system da Apple (Human Interface Guidelines, iOS 26): cores de sistema,
+ * SF Pro com a escala do Dynamic Type, listas agrupadas e cantos generosos. Um único
+ * acento, sem gradientes ou neon. Profundidade vem de contraste de superfície e bordas finas.
  */
 
 export const colors = {
-  /** Fundo da aplicação. */
+  /** Fundo da aplicação (systemBackground escuro). */
   background: '#000000',
-  /** Superfícies em camadas (cartões, painéis, folhas). */
-  surface: '#111113',
-  surfaceRaised: '#1C1C1F',
-  surfaceOverlay: '#2A2A2E',
-  border: '#2C2C30',
-  borderStrong: '#3A3A3F',
-  text: '#F5F5F7',
-  textSecondary: '#A1A1A6',
-  textTertiary: '#6E6E73',
-  /** Acento único, usado com parcimônia em ações primárias e estados ativos. */
+  /** Superfícies em camadas, com os cinzas de sistema da Apple (escuro). */
+  surface: '#1C1C1E',
+  surfaceRaised: '#2C2C2E',
+  surfaceOverlay: '#3A3A3C',
+  /** Separador opaco e borda mais forte (opaqueSeparator / systemGray4). */
+  border: '#38383A',
+  borderStrong: '#48484A',
+  text: '#FFFFFF',
+  /** secondaryLabel e tertiaryLabel do iOS sobre o preto, já opacos. */
+  textSecondary: '#98989F',
+  textTertiary: '#5C5C61',
+  /** Acento único (systemBlue), usado com parcimônia em ações primárias e estados ativos. */
   accent: '#0A84FF',
   accentPressed: '#0071E3',
   onAccent: '#FFFFFF',
@@ -29,6 +32,28 @@ export const colors = {
   warning: '#FFD60A',
   danger: '#FF453A',
 } as const;
+
+/**
+ * Cores de sistema da Apple no modo claro, para as plataformas que oferecem os dois modos.
+ * Mesmas chaves de `colors`.
+ */
+export const lightColors = {
+  background: '#F2F2F7',
+  surface: '#FFFFFF',
+  surfaceRaised: '#FFFFFF',
+  surfaceOverlay: '#E5E5EA',
+  border: '#C6C6C8',
+  borderStrong: '#AEAEB2',
+  text: '#000000',
+  textSecondary: '#8A8A8E',
+  textTertiary: '#C4C4C7',
+  accent: '#007AFF',
+  accentPressed: '#0062CC',
+  onAccent: '#FFFFFF',
+  success: '#34C759',
+  warning: '#FFCC00',
+  danger: '#FF3B30',
+} as const satisfies Record<keyof typeof colors, string>;
 
 /** Escala de espaçamento em múltiplos de 4. */
 export const spacing = {
@@ -45,24 +70,26 @@ export const spacing = {
   16: 64,
 } as const;
 
+/** Raios no estilo iOS 26: cantos generosos e botões em cápsula (`full`). */
 export const radius = {
   sm: 8,
   md: 12,
   lg: 16,
-  xl: 24,
+  xl: 26,
   full: 9999,
 } as const;
 
 export const fontFamily = {
   /** Fonte do sistema: SF no Apple, Roboto no Android, system-ui na Web. */
   sans: 'System',
-  web: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif',
+  web: 'system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", "Segoe UI", Roboto, sans-serif',
 } as const;
 
 export const fontWeight = {
   regular: '400',
   medium: '500',
   semibold: '600',
+  bold: '700',
 } as const;
 
 export interface TypeStyle {
@@ -72,15 +99,22 @@ export interface TypeStyle {
   letterSpacing?: number;
 }
 
-/** Escala tipográfica base (Mobile/Web). */
+/**
+ * Escala tipográfica do iOS (Dynamic Type no tamanho padrão "Large"), em pontos, com o
+ * espaçamento entre letras (tracking) do SF Pro em cada tamanho.
+ */
 export const typography = {
-  largeTitle: { fontSize: 34, lineHeight: 41, fontWeight: '600', letterSpacing: 0.37 },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: '600' },
-  headline: { fontSize: 17, lineHeight: 22, fontWeight: '600' },
-  body: { fontSize: 17, lineHeight: 22, fontWeight: '400' },
-  callout: { fontSize: 16, lineHeight: 21, fontWeight: '400' },
-  footnote: { fontSize: 13, lineHeight: 18, fontWeight: '400' },
-  caption: { fontSize: 12, lineHeight: 16, fontWeight: '400' },
+  largeTitle: { fontSize: 34, lineHeight: 41, fontWeight: '700', letterSpacing: 0.4 },
+  title: { fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: 0.38 },
+  title2: { fontSize: 22, lineHeight: 28, fontWeight: '700', letterSpacing: -0.26 },
+  title3: { fontSize: 20, lineHeight: 25, fontWeight: '600', letterSpacing: -0.45 },
+  headline: { fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.43 },
+  body: { fontSize: 17, lineHeight: 22, fontWeight: '400', letterSpacing: -0.43 },
+  callout: { fontSize: 16, lineHeight: 21, fontWeight: '400', letterSpacing: -0.31 },
+  subheadline: { fontSize: 15, lineHeight: 20, fontWeight: '400', letterSpacing: -0.23 },
+  footnote: { fontSize: 13, lineHeight: 18, fontWeight: '400', letterSpacing: -0.08 },
+  caption: { fontSize: 12, lineHeight: 16, fontWeight: '400', letterSpacing: 0 },
+  caption2: { fontSize: 11, lineHeight: 13, fontWeight: '400', letterSpacing: 0.06 },
 } as const satisfies Record<string, TypeStyle>;
 
 /** Durações e curvas de animação — sutis, nunca decorativas. */
@@ -90,6 +124,11 @@ export const motion = {
     standard: [0.2, 0, 0, 1] as const,
     decelerate: [0, 0, 0, 1] as const,
     accelerate: [0.3, 0, 1, 1] as const,
+  },
+  /** Molas no estilo do UIKit/SwiftUI (`.smooth` e `.snappy`), para o React Native. */
+  spring: {
+    smooth: { damping: 26, stiffness: 260, mass: 1 },
+    snappy: { damping: 22, stiffness: 380, mass: 1 },
   },
 } as const;
 
@@ -118,6 +157,7 @@ export const mobile = {
 
 export const tokens = {
   colors,
+  lightColors,
   spacing,
   radius,
   fontFamily,

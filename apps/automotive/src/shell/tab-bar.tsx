@@ -9,10 +9,7 @@ import { useFrameScale } from '../preview/automotive-frame';
 import { usePrototype } from '../prototype/state';
 import { useColors } from '../theme';
 import { LIVE_BLUR } from '../ui/blur-target';
-import { KyteLogo } from '../ui/brand';
-import { Blur, Touchable } from '../ui/primitives';
-import { WhatsAppLogo } from '../whatsapp/brand';
-import { OutlineGlyph } from './app-icons';
+import { Blur, Icon, type IconName, Text, Touchable } from '../ui/primitives';
 import { BadgeDot } from './badge-dot';
 
 /** Telas abertas a partir da aba puxável do Mapa (a aba Mapa fica marcada nelas). */
@@ -26,21 +23,32 @@ const BOTTOM = TAB_BAR_BOTTOM;
 interface TabDef {
   key: string;
   label: string;
+  /** Nome curto embaixo do ícone (como na barra de abas do iOS). */
+  short: string;
+  /** Símbolo cheio, monocromático, tingido pela cor da aba (padrão do iOS). */
+  icon?: IconName;
   href?: Href;
 }
 
 const TABS: TabDef[] = [
-  { key: 'mapa', label: 'Mapa', href: '/mapa' },
-  { key: 'kyte', label: 'Kyte', href: '/kyte' },
+  { key: 'mapa', label: 'Mapa', short: 'Mapa', icon: 'map', href: '/mapa' },
+  { key: 'kyte', label: 'Kyte', short: 'Kyte', icon: 'storefront', href: '/kyte' },
   // O Lucas fica no meio da barra (pedido do usuário em 26/11/2026).
-  { key: 'havena', label: 'Falar com o Lucas' },
-  { key: 'whatsapp', label: 'WhatsApp', href: '/whatsapp' },
-  { key: 'ajustes', label: 'Ajustes', href: '/configuracoes' },
+  { key: 'havena', label: 'Falar com o Lucas', short: 'Lucas' },
+  {
+    key: 'whatsapp',
+    label: 'WhatsApp',
+    short: 'WhatsApp',
+    icon: 'logo-whatsapp',
+    href: '/whatsapp',
+  },
+  { key: 'ajustes', label: 'Ajustes', short: 'Ajustes', icon: 'settings', href: '/configuracoes' },
 ];
 
 /**
- * Barra de abas do celular em pé (referência: Instagram no iOS 26): pílula flutuante de
- * vidro, só ícones, com uma bolha clara atrás do ícone ativo. A bolha desliza ao trocar de
+ * Barra de abas do celular em pé, no padrão do iOS 26: pílula flutuante de vidro, símbolos
+ * cheios monocromáticos com o nome embaixo, a aba ativa no azul do sistema e uma bolha
+ * clara atrás dela. A bolha desliza ao trocar de
  * aba; arrastando o dedo pela barra ela acompanha (um pouco maior, como uma lente) e a tela
  * troca ao soltar. O Lucas abre por cima, sem trocar de tela.
  */
@@ -63,8 +71,9 @@ export function TabBar() {
   }, [immersive, hide]);
   const lift = useTabBarLift();
   const dark = c.mode === 'dark';
-  const ink = dark ? '#F2F2F7' : '#1C1C1E';
-  const muted = dark ? '#9A9AA0' : '#6C6C70';
+  // Aba ativa no acento do sistema; as outras no rótulo primário, como no iOS 26.
+  const ink = c.accent;
+  const muted = dark ? '#F2F2F7' : '#1C1C1E';
 
   const is = (p: string) => pathname.startsWith(p);
   // O índice vem da posição em TABS (o Lucas no meio não é uma tela e nunca fica ativo).
@@ -187,18 +196,9 @@ export function TabBar() {
 
   const highlighted = hover ?? active;
   const icon = (i: number, col: string): ReactNode => {
-    switch (TABS[i]?.key) {
-      case 'mapa':
-        return <OutlineGlyph glyph="mapa" size={46} color={col} />;
-      case 'havena':
-        return <LucasCloud size={72} ambient />;
-      case 'kyte':
-        return <KyteLogo size={50} />;
-      case 'whatsapp':
-        return <WhatsAppLogo size={50} />;
-      default:
-        return <OutlineGlyph glyph="ajustes" size={46} color={col} />;
-    }
+    const t = TABS[i];
+    if (!t?.icon) return <LucasCloud size={62} ambient />;
+    return <Icon name={t.icon} size={42} color={col} />;
   };
 
   return (
@@ -266,7 +266,7 @@ export function TabBar() {
             scaleTo={0.88}
             style={styles.tab}
           >
-            <View>
+            <View style={styles.glyph}>
               {icon(i, i === highlighted ? ink : muted)}
               {(t.key === 'kyte' || t.key === 'whatsapp') && (
                 <BadgeDot
@@ -277,6 +277,14 @@ export function TabBar() {
                 />
               )}
             </View>
+            <Text
+              variant="footnote"
+              numberOfLines={1}
+              color={i === highlighted && t.icon ? ink : muted}
+              style={styles.label}
+            >
+              {t.short}
+            </Text>
           </Touchable>
         ))}
       </View>
@@ -316,5 +324,8 @@ const styles = StyleSheet.create({
     bottom: 10,
     borderRadius: (BAR_H - 20) / 2,
   },
-  tab: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center' },
+  tab: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center', gap: 2 },
+  glyph: { height: 50, alignItems: 'center', justifyContent: 'center' },
+  // Rótulo da aba: 10 pt semibold do iOS na tela de 720.
+  label: { fontSize: 19, lineHeight: 22, letterSpacing: 0.1 },
 });

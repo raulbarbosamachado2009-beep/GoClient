@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 07:45 — **Mapa sem internet**: em Ajustes → Mapa sem internet, baixa o mapa da região (25, 50 ou 100 km); sem internet o mapa, a rota com voz e a busca de lugares usam o que foi baixado. Antes, no mesmo dia: Lucas por cima de tudo e indo a qualquer lugar pela voz (07:40), WhatsApp com o design do GoClient (07:30), busca com "Clientes" e "Lugares" e cartão da rota no celular (07:15), Kyte real (07:10). Falta testar no aparelho._
+_Última atualização: 2026-12-01 14:35 — **Design system da Apple (teste)**: barra de abas do celular no padrão do iOS 26 (símbolos com nome embaixo, aba ativa em azul), botões, buscas e seletores em cápsula, listas com cantos maiores e títulos grandes do iOS. Para voltar ao visual de antes, peça "retroceder o design Apple" (ponto de retorno: commit `c55b57f`). Antes, no mesmo dia: mapa sem internet (07:45)._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -40,6 +40,25 @@ _Última atualização: 2026-12-01 07:45 — **Mapa sem internet**: em Ajustes �
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-12-01 14:35 — Design system da Apple (para testar)
+
+Pedido do usuário: deixar o app com a cara da Apple (iOS 26), no celular e na multimídia,
+podendo voltar atrás se não gostar. O WhatsApp fica de fora (segue o visual do WhatsApp).
+
+- **Ponto de retorno:** commit `c55b57f` (última versão da main antes desta mudança). Para
+  voltar, basta reverter o PR "Design system da Apple"; as outras mudanças do dia continuam.
+- **Barra de abas do celular:** como no iOS 26, cada aba tem símbolo cheio monocromático e o
+  nome embaixo (Mapa, Kyte, Lucas, WhatsApp, Ajustes); a aba ativa fica no azul do sistema.
+- **Componentes:** botões, campos de busca e controle segmentado em cápsula; listas agrupadas
+  com cantos mais arredondados no celular (na multimídia continuam concêntricas à moldura);
+  células com a altura do iOS no celular; título grande de 34 pt, sem a linha de subtítulo
+  embaixo (fica só para leitores de tela).
+- **Tokens (`@goclient/design-tokens`):** cores de sistema da Apple no escuro e no claro
+  (`lightColors`), escala do Dynamic Type com o espaçamento entre letras do SF Pro, raio de
+  26 e molas no estilo do iOS.
+- O mapa não mudou (nada a mais é desenhado nele). Código: `ui/primitives.tsx`,
+  `shell/tab-bar.tsx`, `packages/design-tokens`. Documentação em `docs/design.md`.
 
 ### 2026-12-01 07:45 — Mapa sem internet (rota, voz e busca na região baixada)
 

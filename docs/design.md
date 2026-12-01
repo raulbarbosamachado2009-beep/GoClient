@@ -158,9 +158,10 @@ O app do Automotive tem dois formatos, escolhidos pela orientação da tela
   real do aparelho (≈0,55× num celular comum). Assim os mesmos componentes ficam do tamanho
   usual de apps de celular, sem uma segunda biblioteca de interface.
 
-No celular, a barra lateral vira **barra de abas flutuante** (referência: Instagram no iOS 26):
-pílula de vidro só com ícones — Mapa · Kyte · Lucas (orbe) · Ajustes —,
-bolha clara atrás do ícone ativo que desliza; arrastar o dedo pela barra move a bolha e troca a
+No celular, a barra lateral vira **barra de abas flutuante** no padrão do iOS 26 (desde
+01/12): pílula de vidro com símbolos cheios monocromáticos e o nome embaixo — Mapa · Kyte ·
+Lucas (nuvem) · WhatsApp · Ajustes —, a aba ativa no azul do sistema, bolha clara atrás dela
+que desliza; arrastar o dedo pela barra move a bolha e troca a
 tela ao soltar. Clientes, Produtos e Rotas abrem pela aba puxável do Mapa.
 
 **Mapa no celular (referência: Apple Maps):** mapa aberto e uma aba puxável com três alturas,
@@ -184,3 +185,17 @@ embaixo; login empilhado.
 Cuidado de implementação: para desfazer um `flex: 1` ao empilhar em coluna, use `NO_FLEX`
 (`flexGrow: 0, flexShrink: 0, flexBasis: 'auto'`). `flex: 0` mantém a base 0% na web e o bloco
 some.
+
+## Design system da Apple (01/12/2026)
+
+Pedido do usuário: deixar o app mais fiel ao design system da Apple (Human Interface
+Guidelines, iOS 26). O WhatsApp é exceção: segue o visual do próprio WhatsApp.
+
+- **Tokens (`@goclient/design-tokens`):** cores de sistema da Apple no escuro (`colors`) e no
+  claro (`lightColors`), escala tipográfica do Dynamic Type com o tracking do SF Pro, raio
+  `xl` de 26 e molas `smooth`/`snappy`.
+- **Componentes (`ui/primitives.tsx`):** botões, campos de busca e controle segmentado em
+  cápsula; listas agrupadas com cantos de 26 pt no celular (na multimídia, concêntricos à
+  moldura); células com a altura do iOS no celular; título grande de 34 pt sem subtítulo.
+- **Para voltar ao visual anterior:** reverter o PR "Design system da Apple" (ver CHANGELOG),
+  ou comparar com o commit `c55b57f`, o último da main antes dessa mudança.
