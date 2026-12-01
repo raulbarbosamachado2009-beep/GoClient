@@ -1,8 +1,9 @@
 import { automotive } from '@goclient/design-tokens';
-import { createContext, type ReactNode, useContext, useMemo } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef } from 'react';
 import { Platform, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FormFactorProvider, PHONE_WIDTH, SystemInsetsProvider } from '../layout/form-factor';
+import { preventWebZoom } from './no-zoom';
 
 const { width: BASE_W, height: BASE_H } = automotive.viewport;
 
@@ -56,6 +57,10 @@ export function AutomotiveFrame({
     ? Math.min(availW / PHONE_WIDTH, 1)
     : Math.min(availW / BASE_W, availH / BASE_H, 1);
   const width = availW / scale;
+  // Navegador: sem zoom ao tocar num campo de texto (nem com dois toques).
+  const scaleRef = useRef(scale);
+  scaleRef.current = scale;
+  useEffect(() => (web ? preventWebZoom(() => scaleRef.current) : undefined), [web]);
   const height = availH / scale;
   const system = useMemo(
     () => ({

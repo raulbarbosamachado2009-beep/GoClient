@@ -1,11 +1,16 @@
 import { Slot, usePathname } from 'expo-router';
-import { type ComponentRef, useEffect, useRef } from 'react';
+import { type ComponentRef, useEffect, useMemo, useRef } from 'react';
 import { Animated, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { warmVoice } from '../../havena/voice';
 import { WakeListener } from '../../havena/wake';
 import { KyteAgentHost } from '../../kyte/agent';
 import { pollKyteSales, restoreKyteCache } from '../../kyte/store';
-import { usePhone, useSystemInsets, useTabBarSpace } from '../../layout/form-factor';
+import {
+  SystemInsetsProvider,
+  usePhone,
+  useSystemInsets,
+  useTabBarSpace,
+} from '../../layout/form-factor';
 import { OfflineEngineHost } from '../../map/offline/engine-host';
 import { StopsProvider } from '../../map/stops';
 import { usePrototype } from '../../prototype/state';
@@ -17,7 +22,8 @@ import { TabBar } from '../../shell/tab-bar';
 import { layout, useColors } from '../../theme';
 import { BlurArea, BlurTargetProvider } from '../../ui/blur-target';
 import { ScreenTransition, usePageTransition } from '../../ui/motion';
-import { CallMini, CallScreen } from '../../whatsapp/sim/call-layer';
+import { useLiveCall } from '../../whatsapp/sim/call';
+import { CALL_BAR_H, CallBar, CallScreen } from '../../whatsapp/sim/call-layer';
 import { CHATS } from '../../whatsapp/sim/data';
 
 /**
@@ -36,7 +42,15 @@ export default function MainLayout() {
   const content = useRef<ComponentRef<typeof View>>(null);
   const screen = useRef<ComponentRef<typeof View>>(null);
   const phone = usePhone();
-  const system = useSystemInsets();
+  const outer = useSystemInsets();
+  // Celular com ligação minimizada: a faixa da ligação fica no alto e todas as páginas
+  // descem para ela caber (como no WhatsApp do iPhone).
+  const call = useLiveCall();
+  const callBar = phone && !!call?.minimized;
+  const system = useMemo(
+    () => (callBar ? { ...outer, top: outer.top + CALL_BAR_H } : outer),
+    [callBar, outer],
+  );
   const tabSpace = useTabBarSpace();
   // Margens de cada seção. O Mapa passa por baixo da barra (lateral ou de abas), que é
   // translúcida. No celular, o Kyte também vai até o rodapé, por trás da barra de abas
@@ -108,42 +122,45 @@ export default function MainLayout() {
             target={() => (isKept(section) ? keptNodes.current[section] : slotNode.current) ?? null}
           />
         )}
-        <BlurArea targetRef={screen} style={StyleSheet.absoluteFill}>
-          {/* Área do conteúdo: ocupa a tela toda; cada camada (a rota atual e as telas
+        <SystemInsetsProvider value={system}>
+          <BlurArea targetRef={screen} style={StyleSheet.absoluteFill}>
+            {/* Área do conteúdo: ocupa a tela toda; cada camada (a rota atual e as telas
               mantidas) põe a própria margem, conforme a seção dela. */}
-          <BlurArea targetRef={content} style={{ flex: 1 }}>
-            {/* Dentro das telas não há área definida: cada tela define a sua (ex.: o Mapa). */}
-            <BlurTargetProvider value={null}>
-              <View
-                ref={slotNode}
-                collapsable={false}
-                style={[
-                  StyleSheet.absoluteFill,
-                  frame(section),
-                  { zIndex: isKept(section) ? 0 : 2 },
-                ]}
-                pointerEvents="box-none"
-              >
-                <ScreenTransition routeKey={section}>
-                  <Slot />
-                </ScreenTransition>
-              </View>
-              {/* Mapa, Kyte e WhatsApp ficam abertos por trás: trocar de aba é instantâneo. */}
-              <KeptScreens
-                section={section}
-                frame={frame}
-                nodeRef={(s, n) => {
-                  keptNodes.current[s] = n;
-                }}
-              />
+            <BlurArea targetRef={content} style={{ flex: 1 }}>
+              {/* Dentro das telas não há área definida: cada tela define a sua (ex.: o Mapa). */}
+              <BlurTargetProvider value={null}>
+                <View
+                  ref={slotNode}
+                  collapsable={false}
+                  style={[
+                    StyleSheet.absoluteFill,
+                    frame(section),
+                    { zIndex: isKept(section) ? 0 : 2 },
+                  ]}
+                  pointerEvents="box-none"
+                >
+                  <ScreenTransition routeKey={section}>
+                    <Slot />
+                  </ScreenTransition>
+                </View>
+                {/* Mapa, Kyte e WhatsApp ficam abertos por trás: trocar de aba é instantâneo. */}
+                <KeptScreens
+                  section={section}
+                  frame={frame}
+                  nodeRef={(s, n) => {
+                    keptNodes.current[s] = n;
+                  }}
+                />
+              </BlurTargetProvider>
+            </BlurArea>
+            <BlurTargetProvider value={content}>
+              {phone ? <TabBar /> : <Sidebar />}
             </BlurTargetProvider>
           </BlurArea>
-          <BlurTargetProvider value={content}>
-            {phone ? <TabBar /> : <Sidebar />}
-          </BlurTargetProvider>
-        </BlurArea>
-        {/* Ligação do WhatsApp em andamento: fora do WhatsApp vira um cartão mínimo. */}
-        <CallMini onWhatsApp={section === 'whatsapp'} />
+        </SystemInsetsProvider>
+        {/* Ligação do WhatsApp minimizada: faixa no alto (celular) ou cápsula no canto
+            (multimídia, fora do WhatsApp). */}
+        <CallBar onWhatsApp={section === 'whatsapp'} />
         {/* Celular: a ligação abre em tela cheia, por cima da barra de abas. */}
         {phone && <CallScreen />}
         {/* Lucas e janelas: sempre por cima de tudo (botões, cartões, barra de abas e barra
