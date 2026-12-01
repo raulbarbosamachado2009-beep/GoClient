@@ -377,7 +377,9 @@ export function Morph({
     // Sem parar na limpeza: `stop()` pararia qualquer animação do valor (inclusive a entrada
     // que começa logo depois). Uma troca nova chama `timing` de novo, que substitui a atual.
   }, [id, shown, mode, delay, v]);
-  const web = Platform.OS === 'web';
+  // Web: o filtro só existe durante a troca (parado, `blur(0px)` ainda pesa; ver useMotionBlur).
+  const moving = useWebMoving(v, (x) => x < 0.998);
+  const web = Platform.OS === 'web' && moving;
   const anim =
     mode === 'scene'
       ? {
@@ -411,4 +413,46 @@ export function Morph({
       {shown === id ? children : frozen.current}
     </Animated.View>
   );
+}
+
+/**
+ * Desfoque de movimento de uma troca de forma (valor `p` de 0 a 1, máximo no meio).
+ *
+ * Na Web, `filter: blur(0px)` e as camadas de vidro com opacidade 0 continuam custando: o
+ * navegador desenha o cartão inteiro numa camada à parte a cada quadro (no Safari, o mapa
+ * perdia a fluidez com o cartão parado). Por isso o filtro e a camada de vidro só existem
+ * enquanto a troca acontece (`moving`); parado, o cartão é desenhado direto (01/12/2026).
+ * No aparelho nada muda: lá o desfoque é nativo e `moving` fica sempre ligado.
+ */
+export function useMotionBlur(p: Animated.Value, px: number) {
+  const web = Platform.OS === 'web';
+  const moving = useWebMoving(p, (x) => x > 0.002 && x < 0.998);
+  const live = !web || moving;
+  const filter =
+    web && moving
+      ? {
+          filter: p.interpolate({
+            inputRange: [0, 0.5, 1],
+            outputRange: ['blur(0px)', `blur(${px}px)`, 'blur(0px)'],
+          }),
+        }
+      : null;
+  const opacity = p.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 1, 0] });
+  return { live, filter: filter as object | null, opacity };
+}
+
+/** Web: acompanha o valor e diz se ele está "em movimento" (só re-renderiza ao mudar). */
+function useWebMoving(v: Animated.Value, mid: (x: number) => boolean): boolean {
+  const test = useRef(mid);
+  test.current = mid;
+  const [moving, setMoving] = useState(() => mid((v as unknown as { _value: number })._value));
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const id = v.addListener(({ value }) => {
+      const m = test.current(value);
+      setMoving((o) => (o === m ? o : m));
+    });
+    return () => v.removeListener(id);
+  }, [v]);
+  return moving;
 }
