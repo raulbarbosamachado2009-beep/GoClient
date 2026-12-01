@@ -407,12 +407,7 @@ export function NavCard({
                   showsVerticalScrollIndicator={false}
                   nestedScrollEnabled
                 >
-                  <Situation
-                    client={client}
-                    tile={tile}
-                    radius={INNER}
-                    onClose={() => setLevel(1)}
-                  />
+                  <Situation client={client} tile={tile} radius={INNER} />
                 </ScrollView>
               )}
             </Swap>

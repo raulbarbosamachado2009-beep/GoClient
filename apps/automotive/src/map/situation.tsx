@@ -37,7 +37,11 @@ export function Situation({
   tile: string;
   /** Raio dos blocos internos (concêntrico com o cartão). */
   radius: number;
-  onClose: () => void;
+  /**
+   * Volta para o cliente (seta "<" com o título). Só na multimídia, onde a Situação cobre o
+   * botão; no celular o próprio botão "Situação" fecha (pedido do usuário em 01/12/2026).
+   */
+  onClose?: () => void;
 }) {
   const c = useColors();
   const router = useRouter();
@@ -73,7 +77,7 @@ export function Situation({
       },
     });
 
-  const header = (
+  const header = onClose ? (
     <View style={styles.header}>
       <IconButton
         icon="chevron-back"
@@ -91,7 +95,7 @@ export function Situation({
         Situação
       </Text>
     </View>
-  );
+  ) : null;
 
   if (loading) {
     return (

@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 19:35 — **Situação do cliente no Mapa**: no cartão do cliente (celular e multimídia) "Última venda" e "Histórico" viraram um botão só, **Situação**, que mostra quanto o cliente deve (Conta do Kyte), as vendas em aberto e a observação de cada venda (onde ficam as parcelas). Saiu a palavra "Destino" e os botões ficam colados nas informações do cliente. Antes, no mesmo dia: 19:30 — **App fluido de novo** (fundo desfocado sem copiar a página no Preview). 15:00 — Ajustes funcionando. 14:45 — Comanda do Kyte com PDF._
+_Última atualização: 2026-12-01 20:00 — **Cartão do cliente no celular**: um cliente só não mostra Lista de outros, Situação fecha tocando no próprio botão e a aba fica do tamanho do conteúdo. Antes, 19:35: **Situação do cliente no Mapa**: no cartão do cliente (celular e multimídia) "Última venda" e "Histórico" viraram um botão só, **Situação**, que mostra quanto o cliente deve (Conta do Kyte), as vendas em aberto e a observação de cada venda (onde ficam as parcelas). Saiu a palavra "Destino" e os botões ficam colados nas informações do cliente. Antes, no mesmo dia: 19:30 — **App fluido de novo** (fundo desfocado sem copiar a página no Preview). 15:00 — Ajustes funcionando. 14:45 — Comanda do Kyte com PDF._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -40,6 +40,20 @@ _Última atualização: 2026-12-01 19:35 — **Situação do cliente no Mapa**: 
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-12-01 20:00 — Cartão do cliente: Lista, Situação e altura (celular)
+
+Pedido do usuário, testando o Preview no celular:
+
+- **Um cliente só não puxa outros:** ao escolher um cliente fora da rota do dia, o cartão não
+  mostra mais "Lista" (antes listava as paradas da rota planejada). Na rota do dia com mais
+  de um cliente a Lista continua.
+- **Situação sem seta de voltar** no celular (aba e cartão de navegação): tocar de novo no
+  botão Situação fecha. Na multimídia, onde a Situação cobre o botão, a seta continua.
+- **Aba do celular do tamanho do conteúdo:** com pouca informação, a aba do cliente para
+  onde o conteúdo acaba em vez de subir até o topo da tela; com mais conteúdo (Situação com
+  várias vendas), cresce até o topo e rola. Opção `fit` do `DragSheet` em
+  `map/phone-sheet.tsx` (mede o cabeçalho e o conteúdo).
 
 ### 2026-12-01 19:35 — Situação do cliente no cartão do Mapa
 

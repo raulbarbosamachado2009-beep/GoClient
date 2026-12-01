@@ -346,7 +346,8 @@ export default function MapScreen() {
                 client={client}
                 stopLabel={stopLabel}
                 trip={trip}
-                queue={mode === 'day' ? routeClients : plannedDay}
+                // Um cliente só (fora da rota do dia): a lista não mostra outros clientes.
+                queue={mode === 'day' ? routeClients : []}
                 onReorder={(ids) => {
                   stops.reorder(ids);
                   if (mode === 'day') setStop(Math.max(0, ids.indexOf(client.id)));
