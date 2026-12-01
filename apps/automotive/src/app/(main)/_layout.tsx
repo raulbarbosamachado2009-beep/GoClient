@@ -40,11 +40,12 @@ export default function MainLayout() {
   const tabSpace = useTabBarSpace();
   // Margens de cada seção. O Mapa passa por baixo da barra (lateral ou de abas), que é
   // translúcida. No celular, o Kyte também vai até o rodapé, por trás da barra de abas
-  // flutuante. O WhatsApp simulado do celular (Preview) também é tela cheia: passa por trás
-  // da barra de abas e vai até a borda de cima, afastando só o próprio conteúdo.
+  // flutuante. O WhatsApp do celular também é tela cheia: passa por trás da barra de abas e
+  // vai até a borda de cima, afastando só o próprio conteúdo (no app, as telas de conectar e
+  // o WhatsApp Web original põem a própria margem: ver screens/whatsapp.tsx).
   const frame = (s: string): ViewStyle => {
     const underBar = s === 'mapa';
-    const waFull = phone && s === 'whatsapp' && Platform.OS === 'web';
+    const waFull = phone && s === 'whatsapp';
     const fullHeight = underBar || s === 'kyte' || waFull;
     // Multimídia: as outras páginas ficam numa moldura de cantos arredondados, como o painel
     // do Mapa (mesmo raio e mesmo afastamento da barra lateral e das bordas).
@@ -144,9 +145,16 @@ export default function MainLayout() {
         <CallMini onWhatsApp={section === 'whatsapp'} />
         {/* Celular: a ligação abre em tela cheia, por cima da barra de abas. */}
         {phone && <CallScreen />}
+        {/* Lucas e janelas: sempre por cima de tudo (botões, cartões, barra de abas e barra
+            lateral). No Android, a ordem de desenho vem da elevação: a barra de abas tem 50 e
+            os cartões têm sombra, então esta camada precisa de elevação maior. collapsable
+            impede o Android de "achatar" esta View (aí ela perdia o zIndex e o Lucas ficava
+            atrás dos elementos da página, 01/12/2026). */}
         {overlay && (
           <BlurTargetProvider value={screen}>
-            <View style={StyleSheet.absoluteFill}>{overlay}</View>
+            <View collapsable={false} style={[StyleSheet.absoluteFill, styles.overlay]}>
+              {overlay}
+            </View>
           </BlurTargetProvider>
         )}
       </Animated.View>
@@ -156,4 +164,5 @@ export default function MainLayout() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  overlay: { zIndex: 1000, elevation: 1000 },
 });

@@ -4,6 +4,7 @@ import { PHONE_SCROLL_END, useSystemInsets } from '../../layout/form-factor';
 import { usePrototype } from '../../prototype/state';
 import { FONT, nativeDriver } from '../../theme';
 import { Touchable } from '../../ui/primitives';
+import { liveCmd, setRawWhatsApp, useLive } from '../live/store';
 import { previewOf } from './attach';
 import { startCall } from './call';
 import {
@@ -15,7 +16,16 @@ import {
   type SimContact,
   type SimMessage,
 } from './data';
-import { attachMessage, useOpenRequest, useOutbox } from './outbox';
+import { quoteText } from './msg-actions';
+import {
+  deletedForAll,
+  edited,
+  forwardCopy,
+  quoteFor,
+  toggleReaction,
+  updateMessage,
+} from './msg-ops';
+import { attachMessage, simNow, useOpenRequest, useOutbox } from './outbox';
 import { ChatScreen, pushEase, type SendStatus, STATUS_STEPS } from './phone-chat';
 import {
   Avatar,
@@ -54,14 +64,20 @@ export function PhoneWhatsApp() {
   const [tab, setTab] = useState<'chats' | 'calls'>('chats');
   const [stack, setStack] = useState<Screen[]>([{ kind: 'root' }]);
   const [back, setBack] = useState(false);
-  const [contacts, setContacts] = useState<SimContact[]>(CONTACTS);
-  const [chats, setChats] = useState<SimChat[]>(CHATS);
+  const [simContacts, setContacts] = useState<SimContact[]>(CONTACTS);
+  const [simChats, setChats] = useState<SimChat[]>(CHATS);
+  // App instalado: as conversas reais (WhatsApp Web escondido); Preview: as fictícias.
+  const live = useLive();
+  const contacts = live ? live.contacts : simContacts;
+  const chats = live ? live.chats : simChats;
   const [blocked, setBlocked] = useState<Set<string>>(new Set());
   // Mensagens enviadas agora: relógio → ✓ → ✓✓ (as antigas aparecem lidas).
   const [status, setStatus] = useState<Record<string, SendStatus>>({});
   // Não lidas de cada conversa no momento em que foi aberta (faixa "Mensagens não lidas").
   const [unreadAt, setUnreadAt] = useState<Record<string, number>>({});
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  // Minha reação em cada mensagem (reagir de novo com o mesmo emoji tira).
+  const [mine, setMine] = useState<Record<string, string>>({});
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const top = stack[stack.length - 1] as Screen;
   // Dentro de uma conversa (e das telas que saem dela) a barra de abas do app some e a
@@ -114,6 +130,7 @@ export function PhoneWhatsApp() {
   });
 
   const openChat = (id: string) => {
+    if (live) void liveCmd({ cmd: 'open', name: id });
     const n = chats.find((c) => c.id === id)?.unread ?? 0;
     setUnreadAt((cur) => ({ ...cur, [id]: n }));
     setChats((cur) => cur.map((c) => (c.id === id ? { ...c, unread: 0 } : c)));
@@ -126,7 +143,7 @@ export function PhoneWhatsApp() {
   });
   const ring = (contactId: string) => {
     const who = contactOf(contactId);
-    if (!who) return;
+    if (!who || live) return;
     startCall({ contact: who.id, name: who.name, group: !!who.members });
     append(contactId, {
       id: `c${Date.now()}`,
@@ -159,13 +176,13 @@ export function PhoneWhatsApp() {
       />
     );
   } else if (top.kind === 'chat') {
-    const contact = contactOf(top.id) as SimContact;
-    const chat = chats.find((c) => c.id === top.id) ?? {
-      id: top.id,
-      contact: top.id,
-      unread: 0,
-      messages: [],
-    };
+    const contact = contactOf(top.id) ?? { id: top.id, name: top.id, phone: '' };
+    const found = chats.find((c) => c.id === top.id);
+    // App instalado: até o WhatsApp Web abrir a conversa, ela fica vazia (sem a prévia da lista).
+    const chat =
+      found && (!live || live.open === top.id)
+        ? found
+        : { id: top.id, contact: top.id, unread: 0, messages: [] };
     screen = (
       <ChatScreen
         P={P}
@@ -176,22 +193,64 @@ export function PhoneWhatsApp() {
         statusOf={(id) => status[id] ?? 'read'}
         onBack={pop}
         onProfile={() => push({ kind: 'profile', id: top.id, from: 'chat' })}
-        onCall={() => ring(top.id)}
-        onSend={(text) => {
+        onCall={live ? undefined : () => ring(top.id)}
+        onSend={(text, replyTo) => {
+          if (live) {
+            void liveCmd({ cmd: 'send', text, replyTo: replyTo?.id });
+            return;
+          }
           const id = `n${Date.now()}`;
           setStatus((cur) => ({ ...cur, [id]: 'sending' }));
           for (const step of STATUS_STEPS)
             timers.current.push(
               setTimeout(() => setStatus((cur) => ({ ...cur, [id]: step.status })), step.after),
             );
-          append(top.id, { id, out: true, text, time: now(), day: 'Hoje' });
+          append(top.id, {
+            id,
+            out: true,
+            text,
+            time: now(),
+            day: 'Hoje',
+            quote: replyTo ? quoteFor(replyTo, contact.name, quoteText(replyTo).text) : undefined,
+          });
         }}
-        onAttach={(kind) => sendOut(top.id, [attachMessage(kind)])}
+        onReact={(m, emoji) => {
+          if (live) void liveCmd({ cmd: 'react', id: m.id, emoji });
+          else
+            setChats((cur) =>
+              updateMessage(cur, top.id, m.id, (x) => toggleReaction(x, emoji, mine[m.id])),
+            );
+          setMine((cur) => ({ ...cur, [m.id]: cur[m.id] === emoji ? '' : emoji }));
+        }}
+        onDelete={(m, everyone) => {
+          if (live) void liveCmd({ cmd: 'delete', id: m.id, everyone });
+          else
+            setChats((cur) =>
+              updateMessage(cur, top.id, m.id, (x) => (everyone ? deletedForAll(x) : null)),
+            );
+        }}
+        onEdit={(m, text) => {
+          if (live) void liveCmd({ cmd: 'edit', id: m.id, text });
+          else setChats((cur) => updateMessage(cur, top.id, m.id, (x) => edited(x, text)));
+        }}
+        onForward={(m, ids) => {
+          if (live) {
+            void liveCmd({ cmd: 'forward', id: m.id, to: ids });
+            return;
+          }
+          ids.forEach((to, i) => {
+            append(to, forwardCopy(m, `f${Date.now()}${i}`, simNow()));
+          });
+        }}
+        forwardTo={chats
+          .filter((c) => c.id !== top.id)
+          .map((c) => ({ id: c.id, name: contactOf(c.contact)?.name ?? c.id }))}
+        onAttach={(kind) => (live ? setRawWhatsApp(true) : sendOut(top.id, [attachMessage(kind)]))}
         onVoice={(clip) => sendOut(top.id, [voiceMessage(clip)])}
       />
     );
   } else if (top.kind === 'profile') {
-    const contact = contactOf(top.id) as SimContact;
+    const contact = contactOf(top.id) ?? { id: top.id, name: top.id, phone: '' };
     const chat = chats.find((c) => c.id === top.id);
     screen = (
       <ProfileScreen
@@ -212,15 +271,31 @@ export function PhoneWhatsApp() {
           )
         }
         onClear={() =>
-          setChats((cur) => cur.map((c) => (c.id === top.id ? { ...c, messages: [] } : c)))
+          live
+            ? void liveCmd({ cmd: 'chatAction', kind: 'clear' })
+            : setChats((cur) => cur.map((c) => (c.id === top.id ? { ...c, messages: [] } : c)))
         }
         onBlock={() =>
-          setBlocked((cur) => {
-            const next = new Set(cur);
-            if (next.has(top.id)) next.delete(top.id);
-            else next.add(top.id);
-            return next;
-          })
+          live
+            ? void liveCmd({
+                cmd: 'chatAction',
+                kind: blocked.has(top.id) ? 'unblock' : 'block',
+              }).then(
+                (ok) =>
+                  ok &&
+                  setBlocked((cur) => {
+                    const next = new Set(cur);
+                    if (next.has(top.id)) next.delete(top.id);
+                    else next.add(top.id);
+                    return next;
+                  }),
+              )
+            : setBlocked((cur) => {
+                const next = new Set(cur);
+                if (next.has(top.id)) next.delete(top.id);
+                else next.add(top.id);
+                return next;
+              })
         }
       />
     );
@@ -235,6 +310,7 @@ export function PhoneWhatsApp() {
         onNew={() => push({ kind: 'new', mode: 'call' })}
         onCall={ring}
         onInfo={(id) => push({ kind: 'profile', id, from: 'calls' })}
+        calls={live ? [] : CALLS}
       />
     );
   } else {
@@ -473,7 +549,7 @@ function ChatsScreen({
               { paddingLeft: u(16), backgroundColor: pressed ? P.press : 'transparent' },
             ]}
           >
-            <Avatar P={P} pt={56} group={!!who.members} />
+            <Avatar P={P} pt={56} group={!!who.members} uri={who.photo} />
             <View
               style={{
                 flex: 1,
@@ -673,11 +749,14 @@ function CallsScreen({
   onNew,
   onCall,
   onInfo,
+  calls,
 }: {
   P: Palette;
   contacts: SimContact[];
   contactOf: (id: string) => SimContact | undefined;
   unread: number;
+  /** Ligações recentes (o WhatsApp Web não liga: no app instalado a lista fica vazia). */
+  calls: SimCall[];
   onToggle: () => void;
   onNew: () => void;
   onCall: (id: string) => void;
@@ -738,7 +817,12 @@ function CallsScreen({
       >
         Ligações recentes
       </Text>
-      {CALLS.map((k, i) => {
+      {calls.length === 0 && (
+        <Text pt={15} color={P.sub} style={{ paddingHorizontal: u(16), marginTop: u(8) }}>
+          As ligações ficam no celular dono do número: o WhatsApp Web não faz ligações.
+        </Text>
+      )}
+      {calls.map((k, i) => {
         const who = contactOf(k.contact);
         if (!who) return null;
         const missed = k.kind === 'missed';
@@ -762,7 +846,7 @@ function CallsScreen({
                 marginLeft: u(12),
                 paddingVertical: u(10),
                 paddingRight: u(8),
-                borderBottomWidth: i < CALLS.length - 1 ? 1 : 0,
+                borderBottomWidth: i < calls.length - 1 ? 1 : 0,
                 borderBottomColor: P.line,
               }}
             >

@@ -5,15 +5,16 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 07:15 — Busca do Mapa com "Clientes" e "Lugares", mapa sem + e − (zoom na pinça), "Começar rota?" alinhada e cartão da rota do celular com as opções da multimídia._
+_Última atualização: 2026-12-01 07:45 — **Mapa sem internet**: em Ajustes → Mapa sem internet, baixa o mapa da região (25, 50 ou 100 km); sem internet o mapa, a rota com voz e a busca de lugares usam o que foi baixado. Antes, no mesmo dia: Lucas por cima de tudo e indo a qualquer lugar pela voz (07:40), WhatsApp com o design do GoClient (07:30), busca com "Clientes" e "Lugares" e cartão da rota no celular (07:15), Kyte real (07:10). Falta testar no aparelho._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
   **Lucas sem internet:** quando a internet cai, o app troca sozinho para a IA do aparelho
   (IA de comandos + Qwen 0,5B que conversa) e volta para a nuvem quando a internet volta.
   Desde 29/11 o modelo (~390 MB) não vem no APK (48,7 MB): é baixado em Ajustes → Lucas →
-  "Lucas sem internet" (ou sozinho no Wi‑Fi). Sem ele, sem internet fica só a IA de comandos. Não há mais Música/Spotify; no lugar entrou a aba **WhatsApp** (WhatsApp Web dentro do
-  app, número da equipe). O Lucas (a nuvenzinha do logo) avisa o próximo cliente da rota pelo WhatsApp. Roda no carro (paisagem) e no celular (em pé, com aba puxável estilo Apple Maps).
+  "Lucas sem internet" (ou sozinho no Wi‑Fi). Sem ele, sem internet fica só a IA de comandos. Não há mais Música/Spotify; no lugar entrou a aba **WhatsApp** (número da equipe): desde
+  01/12 o app instalado mostra as telas do próprio GoClient com as conversas reais, e o
+  WhatsApp Web roda escondido por trás (a página original só aparece se a pessoa pedir). O Lucas (a nuvenzinha do logo) avisa o próximo cliente da rota pelo WhatsApp. Roda no carro (paisagem) e no celular (em pé, com aba puxável estilo Apple Maps).
 - **Kyte → Vender** tem o fluxo de vendas inteiro do Kyte em telas próprias (Vender, cliente,
   carrinho, pagamento, dinheiro, venda concluída, recibo); ao concluir, a venda é registrada no
   Kyte por trás. **Imprimir** manda a comanda para a impressora térmica Bluetooth pareada.
@@ -29,6 +30,8 @@ _Última atualização: 2026-12-01 07:15 — Busca do Mapa com "Clientes" e "Lug
 - **Mapa:** a rota ou o cliente escolhido continua no Mapa ao ir para outra aba e voltar.
   Chegada/min/km vêm da rota real no app; no Preview são números de exemplo.
   A busca separa "Clientes" e "Lugares" (qualquer endereço); zoom só na pinça (sem + e −).
+  **Sem internet (01/12):** com o mapa da região baixado em Ajustes → Mapa sem internet, o
+  mapa, a rota com voz e a busca funcionam sem internet dentro do raio baixado.
 - **Bolinha de novidade** nos ícones do Kyte e do WhatsApp no menu (celular e multimídia), só
   quando há venda nova ou mensagem não lida; abrir o app limpa. Os botões não tocam mais som
   (removido em 28/11).
@@ -37,6 +40,109 @@ _Última atualização: 2026-12-01 07:15 — Busca do Mapa com "Clientes" e "Lug
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-12-01 07:45 — Mapa sem internet (rota, voz e busca na região baixada)
+
+Pedido do usuário: "quero que o mapa seja off-line … eu ando muito em periferia". Obrigatório:
+o mapa e o app continuam fluidos, sem travar.
+
+- **Ajustes → Mapa sem internet:** escolhe o raio (25, 50 ou 100 km, cerca de 45, 150 ou
+  450 MB) e baixa o mapa em volta de onde o aparelho está. Mostra o andamento, pausa e continua
+  de onde parou (também se a internet cair), "Baixar de novo aqui" e "Apagar mapa baixado".
+  Fica na pasta interna do app (`mapa-offline/`): blocos do mapa do OpenFreeMap (níveis 0 a 14,
+  o mesmo desenho do mapa online), letras, ícones, o estilo e o índice da busca. Não vem no APK.
+- **Mapa:** com o pacote, o mapa lê os blocos do aparelho (leitura nativa de arquivo, mais
+  rápida que a internet) e só pede à internet o que estiver fora da região. Sem pacote, nada
+  muda. `map/map-html.ts` (`gcoff://`), `map/live-map.tsx`.
+- **Rota sem internet:** quando não há internet (ou o OpenRouteService não responde em 15 s),
+  a rota é calculada no aparelho a partir das ruas do mapa baixado (mão de direção, tipo de
+  via e velocidade de cada uma), com as instruções de voz em português ("Vire à direita na
+  Rua B"). O cálculo roda numa página invisível com o próprio motor JavaScript, fora da linha
+  do app, que só existe enquanto há trabalho: a tela não trava. `map/offline/engine-core.ts`
+  (com testes), `map/offline/engine-host.tsx`, `computeRoute` em `map/routing.ts`.
+- **Busca sem internet:** ruas, lugares, bairros e cidades da região (com bairro e cidade de
+  cada um), sem precisar de acento nem de "rua", o mais perto primeiro. Serve à busca do Mapa,
+  à busca de endereço dos clientes e ao Lucas. `map/offline/search.ts` (com testes).
+- Sem bibliotecas novas: a leitura dos blocos (`engine-core.ts`) é código próprio, convertido
+  para a página do motor por `scripts/vendor-maplibre.mjs`.
+- Limites: vale só dentro do raio baixado; sem internet a fila não é reordenada pelo
+  OpenRouteService (segue a ordem montada). **Falta testar no aparelho** o download e uma rota
+  sem internet.
+
+### 2026-12-01 07:40 — Lucas na frente de tudo, ouvindo e falando no Android, e indo a qualquer lugar
+
+Pedido do usuário (itens 2, 3 e parte do 10 da lista de 01/12): o Lucas aparecia atrás de
+botões e cartões, não ouvia nem falava no APK, e só levava até clientes.
+
+- **Lucas por cima de tudo** (celular e multimídia): a camada do Lucas e das janelas ganhou
+  `zIndex` e `elevation` 1000 e `collapsable={false}`. No Android a View era "achatada" e a
+  página (zIndex 2), os cartões com sombra e a barra de abas (elevação 50) eram desenhados por
+  cima dele. Arquivo: `src/app/(main)/_layout.tsx`.
+- **Ouvir:** o Lucas usa o reconhecimento de voz do Google quando ele está instalado (muitos
+  aparelhos vêm com o da marca como padrão, que não entende pt-BR ou não funciona com outros
+  apps). Se o do Google não tiver pt-BR, volta para o padrão. Sem nenhum serviço, ele avisa
+  para instalar/atualizar o app Google. Abrir o Lucas sempre pega o microfone, mesmo se a
+  página do WhatsApp Web tiver ficado presa nele (antes ele ficava surdo para sempre); a
+  ativação por voz volta depois de 10 min nessa situação. Erro "ocupado" fecha e reabre.
+- **Falar:** se a voz masculina escolhida falhar ou o motor de voz não der sinal em 3,5 s, ele
+  fala de novo com a voz padrão do aparelho (antes a falha era muda e a resposta ficava só na
+  legenda). Problemas do microfone agora são ditos em voz alta, com o motivo (sem permissão,
+  sem serviço de voz, sem conexão).
+- **Registro para diagnóstico:** linhas `[gc-lucas]` no logcat (serviço de voz, permissão,
+  erros, voz escolhida). O teste no emulador (`scripts/smoke-phone.sh`) agora abre o Lucas,
+  tira print e mostra esses registros.
+- **Ir a qualquer lugar pela voz:** "me leva até a Avenida Paulista", "vamos pro shopping",
+  "coloca o posto da Rua X na rota" procuram no mapa (com internet), e não só nos clientes. O
+  que parece lugar (rua, avenida, bairro, shopping, posto, números…) é procurado no mapa
+  primeiro; o resto, nos clientes do Kyte e depois no mapa. Escolhe o resultado mais perto do
+  carro e pergunta antes de traçar ("Traço a rota até Avenida Paulista, São Paulo, agora?").
+  Não depende da IA da nuvem, então responde mais rápido. Regra `looksLikePlace` em
+  `packages/core/src/offline-brain.ts` (com testes); fluxo em `havena/offline-brain.ts`.
+- Nada pesa mais o app: sem bibliotecas novas; o mapa não foi alterado.
+- Falta testar num aparelho de verdade: falar com o Lucas e ouvir a resposta.
+
+### 2026-12-01 07:30 — WhatsApp com o design do GoClient, menu da mensagem e onda de áudio
+
+Pedido do usuário: no APK o WhatsApp aparecia como o WhatsApp Web cru, e não com o desenho
+preparado; segurar a mensagem deve abrir um menu (copiar, responder, reagir, encaminhar,
+editar, apagar) com o fundo desfocado; arrastar responde; mensagens com animação de entrada e
+saída; onda da gravação de áudio como a do WhatsApp, com barras de alturas diferentes mas
+coerentes. Sem deixar o app pesado.
+
+- **Telas do GoClient com as conversas reais:** o WhatsApp Web continua rodando (sessão salva,
+  QR só na primeira vez), agora escondido. Um script (`whatsapp/live/script.ts`) lê a lista de
+  conversas, as mensagens da conversa aberta e o QR code, e manda ao app só quando algo muda;
+  as telas do celular e da multimídia (as mesmas do Preview) mostram esses dados
+  (`whatsapp/live/store.ts`). Cada toque vira a ação lá: abrir conversa, enviar, responder,
+  reagir, encaminhar, editar, apagar, gravar e tocar áudio, limpar/bloquear/apagar conversa.
+  Nada sai sem um toque da pessoa. Fotos de perfil e miniaturas das fotos vêm da página.
+- **Conectar:** antes do vínculo, tela própria com o QR code do WhatsApp Web e os três passos.
+  "Conectar com número de telefone" (e o "+" de anexos, que as telas ainda não fazem) abre o
+  WhatsApp Web original, com o botão "Voltar ao GoClient".
+- **Sem dados fictícios no app:** no aparelho não há mais conversas nem ligações de exemplo;
+  as Ligações ficam vazias com o aviso de que o WhatsApp Web não faz ligações.
+- **Segurar a mensagem** (`whatsapp/sim/msg-actions.tsx`): fundo desfocado (no Android, uma
+  foto pequena da conversa borrada uma vez, sem desfoque ao vivo), a mensagem em destaque,
+  reações rápidas em cima (👍 ❤️ 😂 😮 😢 🙏 e "+") e o menu Copiar, Responder, Reagir,
+  Encaminhar, Editar (só nas próprias mensagens de texto, como no WhatsApp) e Apagar (em
+  vermelho; "para todos" ou "para mim"). Encaminhar escolhe uma ou mais conversas.
+- **Arrastar para responder:** a própria mensagem para a esquerda, a da outra pessoa para a
+  direita; aparece a setinha e, ao soltar, a barra "respondendo" em cima do campo (nome
+  colorido, texto ou "Mensagem de voz (0:04)" e o X). A resposta sai com a citação no balão.
+  A mesma barra serve para "Editar mensagem".
+- **Animações:** mensagens novas sobem com mola; apagadas encolhem e somem, e a lista fecha
+  o espaço. Reações aparecem com um pulo. Tudo no driver nativo.
+- **Onda da gravação** (`whatsapp/sim/voice.tsx`): barras que entram pela direita e andam
+  para a esquerda, cada uma nascendo baixinha e crescendo até a sua altura; o volume é
+  suavizado entre vizinhas e cada barra tem uma pequena variação própria. No aparelho o
+  volume vem do microfone que o WhatsApp Web está usando.
+- **Leveza:** a leitura roda a cada 0,7 s só com a aba WhatsApp aberta (nas outras abas só a
+  bolinha de não lidas) e só manda dados quando mudam.
+  07:35: também para com o app em segundo plano, e as miniaturas das fotos ficaram menores
+  (240 px), para o app não travar (reforço do usuário).
+- Testes: `whatsapp/sim/msg-ops.test.ts`. Conferido no Preview (celular e multimídia). **Falta
+  testar no Android com a conta real:** o WhatsApp Web muda de tempos em tempos e a leitura
+  depende das marcas da página; se algo falhar, o WhatsApp Web original continua acessível.
 
 ### 2026-12-01 07:15 — Busca de lugares, mapa sem + e −, "Começar rota?" e cartão da rota no celular
 
@@ -64,6 +170,7 @@ Pedido do usuário (itens 5, 10, 11 e 12 da lista de 01/12). O motor do mapa nã
   Lista, Última venda, Histórico e WhatsApp, com o endereço em letreiro.
 - Falta conferir no aparelho: o botão de centralizar no quadro da multimídia e a busca de
   lugares com a chave real do OpenRouteService.
+
 ### 2026-12-01 07:10 — Kyte real, APK sem dados fictícios, cancelada some, Diferencial rolável
 
 Pedido do usuário (itens 4, 6, 7 e 13 da lista de 01/12).

@@ -178,6 +178,19 @@ compartilhado pela equipe.
 - **Preview (web):** o WhatsApp Web não abre dentro de outra página; a aba mostra um aviso com
   link para abrir em outra aba.
 
+## Mapa sem internet (OpenFreeMap baixado)
+
+- Desde 01/12/2026, Ajustes → Mapa sem internet baixa os blocos vetoriais do OpenFreeMap
+  (estilo "liberty", níveis 0 a 14) num raio de 25, 50 ou 100 km em volta do aparelho, mais
+  letras, ícones e o estilo, para `Paths.document/mapa-offline/`. O OpenFreeMap é gratuito e
+  sem chave; não há limite documentado, mas o download vai em 8 pedidos por vez e continua de
+  onde parou.
+- Rota e busca sem internet não usam serviço nenhum: são calculadas no aparelho a partir das
+  camadas `transportation`, `transportation_name`, `poi` e `place` dos blocos (esquema
+  OpenMapTiles). Sem trânsito em tempo real e sem otimização da ordem das paradas (VROOM).
+- Com internet, tudo continua igual (OpenRouteService para rota e busca); o pacote só torna a
+  leitura dos blocos local.
+
 ## Fontes
 
 - OpenRouteService — planos: https://openrouteservice.org/plans/
