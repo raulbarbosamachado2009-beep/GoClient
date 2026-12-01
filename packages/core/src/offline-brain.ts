@@ -284,6 +284,19 @@ function priceIn(t: string): string | undefined {
   return `${m[1]},${(m[2] ?? '00').padEnd(2, '0')}`;
 }
 
+/**
+ * O destino falado parece um lugar (rua, avenida, bairro, loja, ponto conhecido…) e não um
+ * cliente? Aí o Lucas procura no mapa antes de procurar nos clientes. Recebe o destino já
+ * normalizado (sem acento, minúsculo), como `parseOfflineIntent` devolve.
+ */
+export function looksLikePlace(target: string): boolean {
+  return (
+    /\b(rua|avenida|av|alameda|travessa|estrada|rodovia|praca|largo|bairro|vila|jardim|centro|cidade|shopping|mercado|supermercado|posto|farmacia|padaria|restaurante|hospital|aeroporto|rodoviaria|estacao|metro|parque|escola|faculdade|igreja|banco|hotel|loja|academia|cep)\b/.test(
+      target,
+    ) || /\d{2,}/.test(target)
+  );
+}
+
 /** Entende um pedido sem internet. `null` = não entendeu com segurança. */
 export function parseOfflineIntent(text: string): OfflineIntent | null {
   const t = normalizeSpeech(text).replace(/^(?:lucas|ei lucas|oi lucas)\s+/, '');

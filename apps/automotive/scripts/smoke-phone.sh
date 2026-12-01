@@ -44,7 +44,19 @@ echo "toque em Ajustes: $(tab 4)"; adb shell input tap $(tab 4)
 sleep 6
 shot 4-ajustes
 probe 4-ajustes
+# Lucas: abre pela aba do meio e confere que ele fica por cima da página (01/12/2026). Os
+# registros [gc-lucas] mostram o serviço de voz escolhido, o microfone e o motor de voz.
+echo "serviço de voz padrão: $(adb shell settings get secure voice_recognition_service)"
+echo "motor de fala padrão: $(adb shell settings get secure tts_default_synth)"
+echo "toque no Lucas: $(tab 2)"; adb shell input tap $(tab 2)
+sleep 4
+shot 5-lucas
+sleep 14
+shot 6-lucas-depois
+probe 6-lucas
 adb logcat -d > $O/logcat.txt
+echo "=== registros do Lucas"
+grep -E "gc-lucas|ExpoSpeechService|TextToSpeech" $O/logcat.txt | tail -60
 grep -E "ANR in|Application Not Responding|FATAL EXCEPTION|Choreographer.*Skipped" $O/logcat.txt | head -20
 grep -E "ReactNativeJS" $O/logcat.txt | tail -60
 adb shell pidof $P || (echo "O app fechou sozinho"; grep -A40 "FATAL EXCEPTION" $O/logcat.txt; exit 1)

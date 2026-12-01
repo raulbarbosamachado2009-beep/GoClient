@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseOfflineIntent } from './offline-brain';
+import { looksLikePlace, parseOfflineIntent } from './offline-brain';
 
 describe('parseOfflineIntent', () => {
   it.each([
@@ -51,5 +51,14 @@ describe('parseOfflineIntent', () => {
     expect(parseOfflineIntent('qual a capital da França')).toBeNull();
     expect(parseOfflineIntent('quem ganhou o jogo')).toBeNull();
     expect(parseOfflineIntent('')).toBeNull();
+  });
+
+  it('reconhece destinos que são lugares, não clientes', () => {
+    expect(looksLikePlace('avenida paulista 1000')).toBe(true);
+    expect(looksLikePlace('shopping iguatemi')).toBe(true);
+    expect(looksLikePlace('posto de gasolina mais perto')).toBe(true);
+    expect(looksLikePlace('rua das flores')).toBe(true);
+    expect(looksLikePlace('barbearia do adilson')).toBe(false);
+    expect(looksLikePlace('marcos')).toBe(false);
   });
 });

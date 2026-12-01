@@ -1,4 +1,4 @@
-import { parseOfflineIntent } from '@goclient/core';
+import { looksLikePlace, parseOfflineIntent } from '@goclient/core';
 import { type Done, type HavenaDeps, runTool, type ToolOutcome } from './tools';
 
 /**
@@ -45,13 +45,50 @@ const orList = (names: string[]) => {
 const asAnswer = (o: ToolOutcome, fallback: string): OfflineAnswer =>
   'confirm' in o ? o : { say: 'result' in o && typeof o.result === 'string' ? o.result : fallback };
 
-async function routeTo(target: string, now: boolean, d: HavenaDeps): Promise<OfflineAnswer> {
+/** Melhor lugar do mapa para o destino falado (o mais perto do carro), ou null. */
+async function findPlace(target: string, d: HavenaDeps): Promise<string | null> {
+  const out = await runTool('lugar_buscar', { busca: target }, d).catch(() => null);
+  const r = out && 'result' in out ? out.result : null;
+  if (!Array.isArray(r) || !r.length) return null;
+  const hits = r as { endereco: string; km_do_carro: number | null }[];
+  const near = [...hits].sort((a, b) => (a.km_do_carro ?? 1e9) - (b.km_do_carro ?? 1e9))[0];
+  return near?.endereco ?? null;
+}
+
+/** Rota até um lugar do mapa (endereço completo); pergunta antes, como para os clientes. */
+async function routeToPlace(label: string, now: boolean, d: HavenaDeps): Promise<OfflineAnswer> {
+  // "Avenida Paulista, São Paulo, SP": o nome é o primeiro trecho.
+  const name = label.split(',')[0]?.trim() || label;
+  const o = await runTool('rota_colocar', { nome: name, endereco: label, agora: now }, d);
+  return asAnswer(o, 'Pronto.');
+}
+
+/**
+ * Leva até um cliente ou a qualquer lugar. Com internet, o que não é cliente é procurado no
+ * mapa (rua, bairro, loja, ponto conhecido); destino com cara de lugar ("avenida…",
+ * "shopping…", "posto…") é procurado no mapa primeiro. Sem internet, só clientes.
+ */
+async function routeTo(
+  target: string,
+  now: boolean,
+  d: HavenaDeps,
+  online = false,
+): Promise<OfflineAnswer> {
+  if (online && looksLikePlace(target)) {
+    const place = await findPlace(target, d);
+    if (place) return routeToPlace(place, now, d);
+  }
   const f = await findClient(target, d);
   if (f.kind === 'many') return { say: `Achei ${orList(f.names)}. Qual deles? Diga o nome todo.` };
-  if (f.kind === 'none')
+  if (f.kind === 'none') {
+    const place = online && !looksLikePlace(target) ? await findPlace(target, d) : null;
+    if (place) return routeToPlace(place, now, d);
     return {
-      say: `Estou sem internet e não achei ${cap(target)} nos clientes. Endereços novos só com internet.`,
+      say: online
+        ? `Não achei ${cap(target)} nos clientes nem no mapa. Tente com o nome da rua e o bairro.`
+        : `Estou sem internet e não achei ${cap(target)} nos clientes. Endereços novos só com internet.`,
     };
+  }
   const go = async (name: string, address?: string, phone?: string) => {
     if (!address) return { say: `${name} não tem endereço no Kyte.` } as OfflineAnswer;
     const o = await runTool(
@@ -76,6 +113,19 @@ async function routeTo(target: string, now: boolean, d: HavenaDeps): Promise<Off
       },
     },
   };
+}
+
+/**
+ * Com internet: "me leva até X" / "coloca X na rota" resolvidos na hora, sem esperar a IA da
+ * nuvem (cliente do Kyte ou qualquer lugar do mapa). `null` = não é pedido de destino.
+ */
+export async function answerDestination(
+  text: string,
+  d: HavenaDeps,
+): Promise<OfflineAnswer | null> {
+  const intent = parseOfflineIntent(text);
+  if (!intent || (intent.kind !== 'go_to' && intent.kind !== 'add_stop')) return null;
+  return routeTo(intent.target, intent.kind === 'go_to', d, true);
 }
 
 const HELP =

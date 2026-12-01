@@ -289,9 +289,14 @@ export async function runTool(
       const now = !!args.agora;
       return {
         confirm: {
-          summary: now
-            ? `Traço a rota até ${stop.name}, em ${stop.address}, agora?`
-            : `Coloco ${stop.name}, em ${stop.address}, na rota do dia?`,
+          // Lugar do mapa: o nome já é o começo do endereço; não repete.
+          summary: stop.address.startsWith(stop.name)
+            ? now
+              ? `Traço a rota até ${stop.address} agora?`
+              : `Coloco ${stop.address} na rota do dia?`
+            : now
+              ? `Traço a rota até ${stop.name}, em ${stop.address}, agora?`
+              : `Coloco ${stop.name}, em ${stop.address}, na rota do dia?`,
           run: async () => {
             if (now) {
               d.stops.goNow(stop);
