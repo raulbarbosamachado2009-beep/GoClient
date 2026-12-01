@@ -16,6 +16,7 @@ import {
   useCallStatus,
   useLiveCall,
 } from './call';
+import { Wallpaper } from './wallpaper';
 
 /**
  * Painel da ligação de voz (simulada), no visual do WhatsApp Web: cartão escuro com foto,
@@ -296,10 +297,12 @@ export function CallMini({ onWhatsApp }: { onWhatsApp: boolean }) {
 }
 
 /**
- * Celular: ligação em tela cheia, no desenho do WhatsApp do iPhone: minimizar no canto,
- * nome e "Chamando…"/duração no alto, a foto no meio e o painel de botões embaixo
- * (alto-falante, encerrar e silenciar). Sem vídeo. Fica por cima de tudo, inclusive da
- * barra de abas; "minimizar" deixa só o cartão mínimo.
+ * Celular: ligação em tela cheia, no desenho da ligação de voz do WhatsApp (refeito em
+ * 01/12/2026): fundo escuro com os desenhos do papel de parede, "minimizar" no canto, cadeado
+ * "Criptografada de ponta a ponta", nome grande e "Chamando…"/duração, a foto no meio e a
+ * barra arredondada embaixo só com ícones (mensagem, alto-falante, silenciar e o vermelho de
+ * encerrar). Sem vídeo. Fica por cima de tudo, inclusive da barra de abas; "minimizar" (ou
+ * "mensagem") deixa só o cartão mínimo.
  */
 export function CallScreen() {
   const call = useLiveCall();
@@ -314,103 +317,118 @@ export function CallScreen() {
     onPress: () => void,
     opts: { on?: boolean; red?: boolean } = {},
   ) => (
-    <View style={{ alignItems: 'center', gap: u(8), flex: 1 }}>
-      <Touchable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ selected: !!opts.on }}
-        onPress={onPress}
-        scaleTo={0.92}
-        style={[
-          styles.center,
-          {
-            width: u(72),
-            height: u(72),
-            borderRadius: u(36),
-            backgroundColor: opts.red ? '#D92D3A' : opts.on ? '#FFFFFF' : '#0B0B0B',
-          },
-        ]}
-      >
-        {opts.red ? (
-          <HangUpIcon size={u(30)} />
-        ) : (
-          <Ionicons name={icon} size={u(28)} color={opts.on ? '#111111' : '#FFFFFF'} />
-        )}
-      </Touchable>
-      <Text style={{ fontFamily: FONT.displayRegular, fontSize: u(15), color: '#FFFFFF' }}>
-        {label}
-      </Text>
-    </View>
+    <Touchable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: !!opts.on }}
+      onPress={onPress}
+      scaleTo={0.9}
+      style={[
+        styles.center,
+        {
+          width: u(56),
+          height: u(56),
+          borderRadius: u(28),
+          backgroundColor: opts.red ? '#F15C6D' : opts.on ? '#FFFFFF' : 'transparent',
+        },
+      ]}
+    >
+      {opts.red ? (
+        <HangUpIcon size={u(26)} />
+      ) : (
+        <Ionicons name={icon} size={u(26)} color={opts.on ? '#111B21' : '#FFFFFF'} />
+      )}
+    </Touchable>
   );
   return (
     <Presence show={show} distance={40} style={StyleSheet.absoluteFill}>
       {call && (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#0B0B0B' }]}>
-          <View style={{ paddingTop: system.top + u(16), paddingHorizontal: u(20) }}>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#0B141A' }]}>
+          <Wallpaper dark />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(11,20,26,0.82)' }]} />
+          {/* Alto: minimizar e o aviso de criptografia */}
+          <View
+            style={{
+              paddingTop: system.top + u(10),
+              paddingHorizontal: u(12),
+              height: system.top + u(54),
+              flexDirection: 'row',
+              alignItems: 'center',
+            }}
+          >
             <Touchable
               accessibilityRole="button"
               accessibilityLabel="Minimizar ligação"
               onPress={() => minimizeCall(true)}
               scaleTo={0.9}
-              style={[
-                styles.center,
-                {
-                  position: 'absolute',
-                  left: u(20),
-                  top: system.top + u(16),
-                  width: u(48),
-                  height: u(48),
-                  borderRadius: u(24),
-                  backgroundColor: '#1C1D1D',
-                  zIndex: 1,
-                },
-              ]}
+              style={[styles.center, { width: u(44), height: u(44), borderRadius: u(22) }]}
             >
-              <Ionicons name="contract" size={u(22)} color="#FFFFFF" />
+              <Ionicons name="chevron-down" size={u(26)} color="#FFFFFF" />
             </Touchable>
-            <View style={{ alignItems: 'center', paddingHorizontal: u(60) }}>
-              <Text
-                numberOfLines={1}
-                style={{ fontFamily: FONT.displaySemibold, fontSize: u(24), color: '#FFFFFF' }}
-              >
-                {call.name}
-              </Text>
-              <Text
-                style={{
-                  fontFamily: FONT.displayRegular,
-                  fontSize: u(16),
-                  color: '#9A9EA1',
-                  fontVariant: ['tabular-nums'],
-                }}
-              >
-                {call.status === 'ringing' ? 'Chamando…' : status}
+            <View
+              style={{
+                flex: 1,
+                flexDirection: 'row',
+                justifyContent: 'center',
+                alignItems: 'center',
+                gap: u(5),
+                marginRight: u(44),
+              }}
+            >
+              <Ionicons name="lock-closed" size={u(12)} color="#8696A0" />
+              <Text style={{ fontFamily: FONT.displayRegular, fontSize: u(13), color: '#8696A0' }}>
+                Criptografada de ponta a ponta
               </Text>
             </View>
           </View>
-          <View style={[styles.center, { flex: 1 }]}>
-            <View style={[styles.center, { width: u(200), height: u(200) }]}>
-              <Ringing size={u(200)} on={call.status === 'ringing'} />
-              <Avatar size={u(200)} group={call.group} />
-            </View>
+          <View style={{ alignItems: 'center', paddingHorizontal: u(24), marginTop: u(22) }}>
+            <Text
+              numberOfLines={1}
+              style={{ fontFamily: FONT.displaySemibold, fontSize: u(28), color: '#FFFFFF' }}
+            >
+              {call.name}
+            </Text>
+            <Text
+              style={{
+                marginTop: u(4),
+                fontFamily: FONT.displayRegular,
+                fontSize: u(17),
+                color: '#D1D7DB',
+                fontVariant: ['tabular-nums'],
+              }}
+            >
+              {call.status === 'ringing' ? 'Chamando…' : status}
+            </Text>
+          </View>
+          <View style={[styles.center, { flex: 1, paddingBottom: u(40) }]}>
+            <Avatar size={u(128)} group={call.group} />
           </View>
           <View
             style={{
-              marginHorizontal: u(16),
-              marginBottom: u(28),
-              paddingVertical: u(24),
-              paddingHorizontal: u(12),
-              borderRadius: u(36),
-              backgroundColor: '#1C1D1D',
+              marginHorizontal: u(12),
+              marginBottom: Math.max(system.bottom, u(12)) + u(8),
+              paddingVertical: u(14),
+              paddingHorizontal: u(18),
+              borderRadius: u(34),
+              backgroundColor: '#1F272A',
               flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
             }}
           >
-            {button(call.speaker ? 'volume-high' : 'volume-medium', 'Alto-falante', toggleSpeaker, {
-              on: call.speaker,
-            })}
-            {button('call', 'Encerrar', hangUp, { red: true })}
+            {button('chatbubble-outline', 'Mensagem', () => minimizeCall(true))}
+            {button(
+              call.speaker ? 'volume-high' : 'volume-medium-outline',
+              'Alto-falante',
+              toggleSpeaker,
+              {
+                on: call.speaker,
+              },
+            )}
             {button(call.muted ? 'mic-off' : 'mic-off-outline', 'Silenciar', toggleMute, {
               on: call.muted,
             })}
+            {button('call', 'Encerrar', hangUp, { red: true })}
           </View>
         </View>
       )}

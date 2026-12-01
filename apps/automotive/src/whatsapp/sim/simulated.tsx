@@ -25,7 +25,14 @@ import { usePhone } from '../../layout/form-factor';
 import { FONT, useColors } from '../../theme';
 import { Appear, Presence } from '../../ui/motion';
 import { Touchable } from '../../ui/primitives';
-import { LIVE_ENABLED, liveCmd, livePhoto, setRawWhatsApp, useLive } from '../live/store';
+import {
+  LIVE_ENABLED,
+  liveCmd,
+  liveForward,
+  livePhoto,
+  setRawWhatsApp,
+  useLive,
+} from '../live/store';
 import { AttachBody, AttachMenu, previewOf, showsText } from './attach';
 import { startCall } from './call';
 import { CallPanel } from './call-layer';
@@ -44,6 +51,7 @@ import {
   copyText,
   DeleteSheet,
   ForwardSheet,
+  type ForwardTarget,
   MessageMenu,
   MessageMotion,
   QuoteInBubble,
@@ -56,7 +64,7 @@ import {
 import {
   deletedForAll,
   edited,
-  forwardCopy,
+  forwardBatch,
   quoteFor,
   toggleReaction,
   updateMessage,
@@ -542,18 +550,27 @@ function WhatsAppCar() {
             if (live) void liveCmd({ cmd: 'edit', id: m.id, text });
             else setChats((cur) => updateMessage(cur, chat.id, m.id, (x) => edited(x, text)));
           }}
-          onForward={(m, ids) => {
+          onForward={(m, ids, note) => {
             if (live) {
-              void liveCmd({ cmd: 'forward', id: m.id, to: ids });
+              void liveForward(m.id, ids, note, chat.id);
               return;
             }
             ids.forEach((to, i) => {
-              push(to, [forwardCopy(m, `f${Date.now()}${i}`, simNow())]);
+              push(to, forwardBatch(m, note, Date.now() * 10 + i, simNow()));
             });
           }}
           forwardTo={chats
             .filter((c) => c.id !== chat.id)
-            .map((c) => ({ id: c.id, name: contactOf(c.contact)?.name ?? c.id }))}
+            .map((c) => {
+              const who = contactOf(c.contact);
+              return {
+                id: c.id,
+                name: who?.name ?? c.id,
+                photo: who?.photo,
+                group: !!who?.members,
+                sub: who?.members?.join(', ') || who?.about,
+              };
+            })}
           onAttach={(kind) => (live ? setRawWhatsApp(true) : push(chat.id, [attachMessage(kind)]))}
           onVoice={(clip) => chat && push(chat.id, [voiceMessage(clip)])}
           onUnblock={() =>
@@ -1338,8 +1355,8 @@ function Conversation({
   onReact: (msg: SimMessage, emoji: string) => void;
   onDelete: (msg: SimMessage, everyone: boolean) => void;
   onEdit: (msg: SimMessage, text: string) => void;
-  onForward: (msg: SimMessage, chatIds: string[]) => void;
-  forwardTo: { id: string; name: string }[];
+  onForward: (msg: SimMessage, chatIds: string[], note: string) => void;
+  forwardTo: ForwardTarget[];
 }) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const root = useRef<ComponentRef<typeof View>>(null);
@@ -1655,7 +1672,8 @@ function Conversation({
           T={T}
           px={px}
           chats={forwardTo}
-          onSend={(ids) => onForward(forwarding, ids)}
+          phone={S.phone}
+          onSend={(ids, note) => onForward(forwarding, ids, note)}
           onClose={() => setForwarding(null)}
         />
       )}

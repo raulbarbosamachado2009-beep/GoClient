@@ -3,6 +3,7 @@ import type { SimChat, SimMessage } from './data';
 import {
   DELETED_OUT,
   deletedForAll,
+  forwardBatch,
   forwardCopy,
   quoteFor,
   toggleReaction,
@@ -51,5 +52,13 @@ describe('ações nas mensagens do WhatsApp simulado', () => {
   it('citação diz "Você" nas próprias', () => {
     expect(quoteFor(msg('2', true), 'Ana', 't').from).toBe('Você');
     expect(quoteFor(msg('1'), 'Ana', 't').from).toBe('Ana');
+  });
+
+  it('encaminhar com mensagem extra manda a cópia e depois o texto', () => {
+    const [copy, note, ...rest] = forwardBatch(msg('1'), '  Olha isso ', 7, '10:00');
+    expect(copy?.forwarded).toBe(true);
+    expect(note?.text).toBe('Olha isso');
+    expect(rest).toHaveLength(0);
+    expect(forwardBatch(msg('1'), '   ', 8, '10:00')).toHaveLength(1);
   });
 });

@@ -20,6 +20,7 @@ import {
   copyText,
   DeleteSheet,
   ForwardSheet,
+  type ForwardTarget,
   MessageMenu,
   MessageMotion,
   QuoteInBubble,
@@ -177,9 +178,9 @@ export function ChatScreen({
   onReact: (msg: SimMessage, emoji: string) => void;
   onDelete: (msg: SimMessage, everyone: boolean) => void;
   onEdit: (msg: SimMessage, text: string) => void;
-  onForward: (msg: SimMessage, chatIds: string[]) => void;
+  onForward: (msg: SimMessage, chatIds: string[], note: string) => void;
   /** Conversas para onde dá para encaminhar. */
-  forwardTo: { id: string; name: string }[];
+  forwardTo: ForwardTarget[];
 }) {
   const C = chatColors(P);
   const T: ActionTheme = {
@@ -439,7 +440,8 @@ export function ChatScreen({
           T={T}
           px={u}
           chats={forwardTo}
-          onSend={(ids) => onForward(forwarding, ids)}
+          phone
+          onSend={(ids, note) => onForward(forwarding, ids, note)}
           onClose={() => setForwarding(null)}
         />
       )}

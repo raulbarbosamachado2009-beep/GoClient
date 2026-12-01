@@ -168,6 +168,27 @@ export function liveCmd(c: LiveCommand): Promise<boolean> {
   });
 }
 
+/**
+ * Encaminha uma mensagem no WhatsApp Web e, se houver "Adicionar mensagem", manda o texto em
+ * cada conversa escolhida (o envio parte do toque da pessoa em Enviar). Depois volta para a
+ * conversa em que ela estava.
+ */
+export async function liveForward(
+  id: string,
+  to: string[],
+  note: string,
+  back: string | null,
+): Promise<boolean> {
+  const ok = await liveCmd({ cmd: 'forward', id, to });
+  const text = note.trim();
+  if (!ok || !text) return ok;
+  for (const name of to) {
+    if (await liveCmd({ cmd: 'open', name })) await liveCmd({ cmd: 'send', text });
+  }
+  if (back) await liveCmd({ cmd: 'open', name: back });
+  return ok;
+}
+
 /** Liga/desliga a leitura de conversas (fora do WhatsApp só a bolinha de não lidas conta). */
 export function setLiveActive(on: boolean) {
   inject?.(`window.__gcLiveActive && window.__gcLiveActive(${on}); true;`);

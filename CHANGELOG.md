@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 07:45 — **Mapa sem internet**: em Ajustes → Mapa sem internet, baixa o mapa da região (25, 50 ou 100 km); sem internet o mapa, a rota com voz e a busca de lugares usam o que foi baixado. Antes, no mesmo dia: Lucas por cima de tudo e indo a qualquer lugar pela voz (07:40), WhatsApp com o design do GoClient (07:30), busca com "Clientes" e "Lugares" e cartão da rota no celular (07:15), Kyte real (07:10). Falta testar no aparelho._
+_Última atualização: 2026-12-01 14:30 — **WhatsApp mais fiel ao original**: menu de segurar a mensagem sempre inteiro na tela (fecha tocando fora), reação aparecendo no balão, sem zoom ao tocar nos campos do Preview, lista de Conversas, "Encaminhar para" e tela de ligação no desenho do WhatsApp. Antes, no mesmo dia: mapa sem internet (07:45), Lucas por cima de tudo (07:40), WhatsApp com o design do GoClient (07:30). Falta testar no aparelho._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -40,6 +40,37 @@ _Última atualização: 2026-12-01 07:45 — **Mapa sem internet**: em Ajustes �
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-12-01 14:30 — WhatsApp mais fiel ao original (menu, reações, encaminhar, ligação, sem zoom)
+
+Pedido do usuário (prints do celular e da multimídia): o menu de segurar a mensagem saía da
+tela, a reação não aparecia no balão, não dava para fechar o menu tocando fora, a tela
+aproximava sozinha ao tocar na caixa de texto, e a lista de conversas, o encaminhar e a
+ligação não estavam iguais aos do WhatsApp.
+
+- **Menu ao segurar** (celular e multimídia, `sim/msg-actions.tsx`): reações, mensagem e
+  opções sempre inteiras na tela. Mensagem alta (localização, foto) aparece cortada embaixo e,
+  se ainda não couber, o conjunto inteiro diminui por igual. Tocar em qualquer lugar fora das
+  reações e das opções fecha o menu (antes só fechava escolhendo uma opção).
+- **Reação no balão:** no Safari do iPhone o emoji da reação não desenhava (só o fundo
+  branco aparecia) por causa da animação de crescer do zero; agora entra com opacidade.
+- **Sem zoom no Preview** (`preview/no-zoom.ts`): viewport sem escala, sem zoom de dois
+  toques e, ao tocar num campo de texto, a letra sobe só o bastante para o iPhone não
+  aproximar a tela. Vale para todos os campos do app.
+- **Conversas no celular** (`sim/phone.tsx`), como no WhatsApp do iPhone: "…" à esquerda
+  (Ligações, Ler tudo, Nova conversa), câmera e "+" verde à direita, título grande embaixo,
+  filtros Tudo/Não lidas/Favoritas/Grupos sem borda, prévia da última mensagem em até duas
+  linhas. A câmera escolhe a conversa e manda a foto.
+- **Encaminhar para** (celular e multimídia): Cancelar e título, busca, "Conversas
+  recentes" com foto, nome e recado, círculo de seleção à direita; com alguém escolhido sobe
+  a barra com "Adicionar mensagem", os nomes e o botão verde de enviar. A mensagem extra vai
+  logo depois do encaminhamento (`forwardBatch` em `msg-ops.ts`, com teste; no app
+  instalado, `liveForward` em `live/store.ts`).
+- **Ligação no celular** (`sim/call-layer.tsx`), no desenho do WhatsApp: fundo escuro com os
+  desenhos do papel de parede, minimizar, "Criptografada de ponta a ponta", nome grande,
+  foto no meio e a barra arredondada só com ícones (mensagem, alto-falante, silenciar e
+  encerrar). Continua sem vídeo.
+- Falta testar no Android com a conta real (encaminhar com mensagem extra pelo WhatsApp Web).
 
 ### 2026-12-01 07:45 — Mapa sem internet (rota, voz e busca na região baixada)
 
