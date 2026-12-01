@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 14:45 — **Comanda do Kyte**: o botão PDF baixa o PDF da comanda (no Android grava em Download), o Email saiu, e a janela "Enviar para" para de rolar no último contato e entra e sai sem tranco. Antes, no mesmo dia: busca do Mapa reorganizada (14:33), mapa sem internet (07:45)._
+_Última atualização: 2026-12-01 15:00 — **Ajustes funcionando**: toda opção faz algo de verdade (Conta com Kyte, WhatsApp e impressora; respostas por voz do Lucas; navegação com voz; modo offline; Permissões; Sobre com versão e download do APK novo; sair com confirmação). Antes, no mesmo dia: 14:45 — **Comanda do Kyte**: o botão PDF baixa o PDF da comanda (no Android grava em Download), o Email saiu, e a janela "Enviar para" para de rolar no último contato e entra e sai sem tranco. Antes, no mesmo dia: busca do Mapa reorganizada (14:33), mapa sem internet (07:45)._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -88,6 +88,35 @@ localização" não faziam nada.
   `map/share-host.tsx` ("Enviar para" por cima do Mapa), `map/phone-sheet.tsx`,
   `map/car-search.tsx`, `map/stops.tsx` (grava os recentes).
 - Falta testar no aparelho: a localização atual (GPS) no texto compartilhado.
+
+### 2026-12-01 14:30 — Ajustes: toda opção com função de verdade
+
+Pedido do usuário: a tela de Ajustes tinha botões que não faziam nada. Agora cada linha faz
+algo no app instalado (sem dados de exemplo) e o que não tinha como funcionar saiu.
+
+- **Conta** (linha do topo): mostra o nome da loja do Kyte (antes era um nome fixo e um
+  "plano Pro" que não existe). Abre a subpágina Conta: Kyte (entrar/abrir, diagnóstico, sair),
+  WhatsApp (abrir/conectar) e a impressora da comanda escolhida.
+- **Respostas por voz** (Lucas): desligado, o Lucas responde só pela legenda e volta a ouvir
+  depois do tempo de leitura. Fica salvo no aparelho.
+- **Navegação com voz**: liga/desliga a fala das manobras na rota (fica salvo).
+- **Modo offline**: ligado, o Lucas e o mapa usam só o que está no aparelho (IA offline,
+  mapa baixado), mesmo com internet. Desligado por padrão (antes era um botão sem efeito).
+- **Permissões**: subpágina com o estado real de Localização, Microfone e Dispositivos por
+  perto (impressora Bluetooth). Toque pede a permissão; recusada de vez, abre os ajustes do
+  aparelho. Lê de novo ao voltar dos ajustes.
+- **Sobre**: versão e número da compilação do APK, commit, aparelho, "Baixar a versão mais
+  nova" (APK do automotive-latest), serviços usados e o tempo de resposta (antes ficava solto
+  na lista).
+- **Sair da conta**: pede confirmação; sai do Kyte neste aparelho e volta para o início (o
+  WhatsApp continua vinculado).
+- **Saíram**: Idioma (o app só tem português) e as linhas só informativas "Mapa" e "Kyte" de
+  integrações (o Kyte foi para a Conta; os serviços, para Sobre).
+- Subpáginas abrem com "‹ Ajustes" e o voltar do Android volta para a lista.
+- Código: `src/settings/` (prefs com teste, permissions, bluetooth, pages),
+  `app/(main)/configuracoes.tsx`, `havena/voice.ts`, `havena/connectivity.ts`,
+  `map/navigation.ts`; o workflow do APK passa número da compilação e commit para o app.
+- Falta testar no aparelho: pedidos de permissão e o download do APK pelo navegador.
 
 ### 2026-12-01 07:45 — Mapa sem internet (rota, voz e busca na região baixada)
 
