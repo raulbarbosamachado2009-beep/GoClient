@@ -42,6 +42,11 @@ export interface KyteSale {
   canceled: boolean;
   customer: { name: string; phone: string; district: string } | null;
   items: KyteSaleItem[];
+  /**
+   * Observação da venda no Kyte. Na Brasil Cosméticos é ali que ficam as parcelas
+   * ("3x de R$ 100,00 — 10/12, 10/01, 10/02"). Vazio quando a venda não tem.
+   */
+  note?: string;
 }
 
 export const brl = (v: number | null | undefined) =>
@@ -214,4 +219,120 @@ export function accountTimeline(
     });
   }
   return moves.sort((a, b) => b.date - a.date).slice(0, limit);
+}
+
+/** Quantas parcelas a observação da venda descreve ("3x", "3 parcelas", "1/3"…), ou null. */
+export function installmentsIn(note: string): number | null {
+  const t = norm(note);
+  const ok = (n: number) => (n >= 1 && n <= 48 ? n : null);
+  // "3x", "3 vezes", "3 parcelas", "parcelado em 3".
+  const direct =
+    /\b(\d{1,2})\s*(?:x|vezes|parcelas)\b/.exec(t) ?? /parcelad[oa]s?\s+em\s+(\d{1,2})\b/.exec(t);
+  if (direct) return ok(Number(direct[1]));
+  // "parcela 2/3", "parcela 2 de 3": o segundo número é o total.
+  const of = /parc(?:ela|\.)?\s*(\d{1,2})\s*(?:\/|de)\s*(\d{1,2})\b/.exec(t);
+  if (of) return ok(Number(of[2]));
+  // Lista de parcelas ("1ª parcela…", "2ª …"): conta as linhas.
+  const ordinals = new Set(
+    [...t.matchAll(/\b(\d{1,2})\s*(?:[ªº°]|a\s+parcela|o\s+parcela)/g)].map((m) => m[1]),
+  );
+  return ordinals.size >= 2 ? ok(ordinals.size) : null;
+}
+
+/** Cliente do Kyte que corresponde ao cliente do Mapa (nome, nome fantasia ou telefone). */
+export function customerFor(
+  customers: KyteCustomer[],
+  who: { name: string; tradeName?: string; phone?: string },
+): KyteCustomer | null {
+  const key = (t: string) => norm(t).replace(/\s+/g, ' ').trim();
+  const names = [who.name, who.tradeName ?? ''].map(key).filter(Boolean);
+  const byName = customers.find((c) => names.includes(key(c.name)));
+  if (byName) return byName;
+  const tail = (t: string) => onlyDigits(t).slice(-8);
+  const phone = who.phone ? tail(who.phone) : '';
+  if (phone.length !== 8) return null;
+  return customers.find((c) => tail(c.phone) === phone) ?? null;
+}
+
+/** Uma venda que explica a dívida do cliente (cartão "Situação" do Mapa). */
+export interface OpenSale {
+  sale: KyteSale;
+  /** Quanto dessa venda ainda está em aberto (centavos). Menor que o total se já pagou parte. */
+  openCents: number;
+  /** Observação da venda (parcelas), sem espaços sobrando. */
+  note: string;
+  installments: number | null;
+}
+
+/** Situação financeira de um cliente: quanto deve e por quê. */
+export interface CustomerSituation {
+  /** Quanto deve, em centavos (0 se está em dia). */
+  owesCents: number;
+  /** Crédito a favor do cliente, em centavos. */
+  creditCents: number;
+  /** true quando o Kyte não mandou o saldo e o valor foi calculado pelas vendas fiado. */
+  estimated: boolean;
+  /** Vendas que explicam a dívida, mais novas primeiro. */
+  open: OpenSale[];
+  /** Vendas recentes com observação que não entram na dívida (já pagas). */
+  notes: OpenSale[];
+}
+
+/**
+ * "Situação" do cliente (pedido do usuário em 01/12/2026): quanto ele deve e por quê.
+ *
+ * - O saldo oficial é o da CONTA do Kyte (`balance`, negativo = deve). Sem ele, soma as vendas
+ *   fiado e desconta os recebimentos registrados pelo GoClient.
+ * - As vendas que explicam a dívida são as fiado mais recentes, até cobrir o valor devido (a
+ *   mais antiga delas pode estar paga em parte). Se nenhuma venda é fiado, usa as que têm
+ *   observação. Cada uma leva a observação, onde a loja anota as parcelas.
+ */
+export function customerSituation(
+  sales: KyteSale[],
+  payments: AccountPayment[],
+  who: { name: string; tradeName?: string; phone?: string },
+  balance: number | null,
+): CustomerSituation {
+  const cents = (v: number | null | undefined) => Math.round((v ?? 0) * 100);
+  const mine = salesForCustomer(sales, who, 200);
+  const fiado = mine.filter((s) => paymentKind(s.payment) === 'credit');
+  let owesCents: number;
+  let creditCents = 0;
+  let estimated = false;
+  if (balance != null) {
+    owesCents = balance < 0 ? cents(-balance) : 0;
+    creditCents = balance > 0 ? cents(balance) : 0;
+  } else {
+    estimated = true;
+    const name = norm(who.name).replace(/\s+/g, ' ').trim();
+    const paid = payments
+      .filter((p) => norm(p.customer).replace(/\s+/g, ' ').trim() === name)
+      .reduce((sum, p) => sum + p.cents, 0);
+    const net = fiado.reduce((sum, s) => sum + cents(s.total), 0) - paid;
+    owesCents = Math.max(0, net);
+    creditCents = Math.max(0, -net);
+  }
+  const noteOf = (s: KyteSale) => (s.note ?? '').replace(/[ \t]+/g, ' ').trim();
+  const pool = fiado.length > 0 ? fiado : mine.filter((s) => noteOf(s));
+  const open: OpenSale[] = [];
+  let left = owesCents;
+  for (const s of pool) {
+    if (left <= 0) break;
+    const total = cents(s.total);
+    const openCents = Math.min(total, left);
+    left -= openCents;
+    const note = noteOf(s);
+    open.push({ sale: s, openCents, note, installments: note ? installmentsIn(note) : null });
+  }
+  const inOpen = new Set(open.map((o) => o.sale));
+  const notes = mine
+    .filter((s) => !inOpen.has(s) && noteOf(s))
+    .slice(0, 3)
+    .map((s) => ({
+      sale: s,
+      openCents: 0,
+      note: noteOf(s),
+      installments: installmentsIn(noteOf(s)),
+    }));
+  return { owesCents, creditCents, estimated, open, notes };
 }

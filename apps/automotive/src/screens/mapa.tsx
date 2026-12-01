@@ -6,9 +6,7 @@ import { openWhatsApp } from '../integrations/contact';
 import { MAPS_ENABLED } from '../integrations/env';
 import { usePhone, useSystemInsets } from '../layout/form-factor';
 import { CarSearch } from '../map/car-search';
-import { ClientHistory } from '../map/client-history';
 import { ClientPicker } from '../map/client-picker';
-import { LastSale } from '../map/last-sale';
 import { LiveMap, type MapPin } from '../map/live-map';
 import { rememberMap, useMapNav } from '../map/map-nav';
 import { NavCard } from '../map/nav-card';
@@ -31,6 +29,7 @@ import {
 import { OptionGroup, OptionRow, SavedRoutes } from '../map/saved-routes';
 import { ShareHost } from '../map/share-host';
 import { SheetLock } from '../map/sheet-context';
+import { Situation } from '../map/situation';
 import { isPlace, useStops } from '../map/stops';
 import { districtOf, publishTrip } from '../map/trip';
 import { useCarPosition, useClientPlaces, useLiveRoute } from '../map/use-live-map';
@@ -347,7 +346,8 @@ export default function MapScreen() {
                 client={client}
                 stopLabel={stopLabel}
                 trip={trip}
-                queue={mode === 'day' ? routeClients : plannedDay}
+                // Um cliente só (fora da rota do dia): a lista não mostra outros clientes.
+                queue={mode === 'day' ? routeClients : []}
                 onReorder={(ids) => {
                   stops.reorder(ids);
                   if (mode === 'day') setStop(Math.max(0, ids.indexOf(client.id)));
@@ -1060,10 +1060,15 @@ function ClientCard({
 }) {
   const c = useColors();
   const [list, setList] = useState(false);
-  // Histórico do cliente (últimas vendas do Kyte), no lugar do antigo "Ligar" (29/11/2026).
-  const [hist, setHist] = useState(false);
-  // Comanda da última venda do cliente no Kyte, no lugar do antigo "Próxima parada" (29/11/2026).
-  const [last, setLast] = useState(false);
+  // Situação do cliente (quanto deve e por quê), no lugar de "Última venda" e "Histórico"
+  // (pedido do usuário em 01/12/2026).
+  const [sit, setSit] = useState(false);
+  // Destino único: a Situação pode ser longa (várias vendas com parcelas), então o cartão
+  // cresce até o máximo da coluna e a Situação rola por dentro. Ao voltar, mede de novo.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: só quando abre a Situação
+  useEffect(() => {
+    if (sit && queue.length <= 1) onFit?.(100_000);
+  }, [sit]);
   const [dragging, setDragging] = useState(false);
   const lockScroll = useCallback((locked: boolean) => setDragging(locked), []);
   const tile = c.mode === 'dark' ? 'rgba(255,255,255,0.1)' : '#FFFFFF';
@@ -1086,17 +1091,19 @@ function ClientCard({
     // Destino único: cartão baixo e horizontal, do tamanho do que tem para mostrar.
     return (
       <View
-        style={styles.fitCard}
-        onLayout={(e) => onFit?.(Math.ceil(e.nativeEvent.layout.height))}
+        style={[styles.fitCard, sit && { flex: 1 }]}
+        onLayout={sit ? undefined : (e) => onFit?.(Math.ceil(e.nativeEvent.layout.height))}
       >
-        <Swap id={hist ? 'hist' : 'card'} index={hist ? 1 : 0}>
-          {hist ? (
-            <ClientHistory
-              client={client}
-              tile={tile}
-              radius={COMPACT_INNER}
-              onClose={() => setHist(false)}
-            />
+        <Swap id={sit ? 'sit' : 'card'} index={sit ? 1 : 0} style={sit ? { flex: 1 } : undefined}>
+          {sit ? (
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Situation
+                client={client}
+                tile={tile}
+                radius={COMPACT_INNER}
+                onClose={() => setSit(false)}
+              />
+            </ScrollView>
           ) : (
             <View style={{ gap: spacing[4] }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[4] }}>
@@ -1113,13 +1120,15 @@ function ClientCard({
                   <Avatar name={client.name} size={132} radius={COMPACT_INNER} />
                 )}
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                  <Text
-                    variant="headline"
-                    tone="secondary"
-                    style={{ fontSize: 28, lineHeight: 34 }}
-                  >
-                    {stopLabel ?? 'Destino'}
-                  </Text>
+                  {stopLabel ? (
+                    <Text
+                      variant="headline"
+                      tone="secondary"
+                      style={{ fontSize: 28, lineHeight: 34 }}
+                    >
+                      {stopLabel}
+                    </Text>
+                  ) : null}
                   <Text variant="title" numberOfLines={1} style={{ fontSize: 46, lineHeight: 54 }}>
                     {client.tradeName || client.name}
                   </Text>
@@ -1143,17 +1152,17 @@ function ClientCard({
                 <Stat value={trip.duration.value} label={trip.duration.unit} />
                 <Stat value={trip.km} label="km" />
               </View>
-              {/* Lugar da busca (rua, loja...): não tem histórico nem WhatsApp. */}
+              {/* Lugar da busca (rua, loja...): não tem situação nem WhatsApp. */}
               {!place && (
                 <View style={{ flexDirection: 'row', gap: spacing[3] }}>
                   <Touchable
                     accessibilityRole="button"
-                    onPress={() => setHist(true)}
+                    onPress={() => setSit(true)}
                     style={[styles.wideAction, { backgroundColor: tile }]}
                   >
-                    <Icon name="receipt-outline" size={44} />
+                    <Icon name="wallet" size={44} color={c.accent} />
                     <Text variant="headline" style={{ fontSize: 34 }}>
-                      Histórico
+                      Situação
                     </Text>
                   </Touchable>
                   {client.phone ? (
@@ -1185,8 +1194,7 @@ function ClientCard({
             accessibilityRole="button"
             accessibilityLabel={list ? 'Voltar' : 'Ver lista'}
             onPress={() => {
-              setHist(false);
-              setLast(false);
+              setSit(false);
               setList((v) => !v);
             }}
             style={styles.topLink}
@@ -1208,31 +1216,24 @@ function ClientCard({
             onPress={onClose}
           />
         )}
-        <Text variant="headline" tone="secondary" style={{ fontSize: 30, lineHeight: 36 }}>
-          {stopLabel ?? 'Destino'}
-        </Text>
+        {stopLabel ? (
+          <Text variant="headline" tone="secondary" style={{ fontSize: 30, lineHeight: 36 }}>
+            {stopLabel}
+          </Text>
+        ) : null}
       </View>
       <Swap
-        id={list ? 'list' : hist ? 'hist' : last ? 'last' : 'card'}
-        dir={list || hist || last ? 1 : -1}
+        id={list ? 'list' : sit ? 'sit' : 'card'}
+        dir={list || sit ? 1 : -1}
         style={{ flex: 1 }}
       >
-        {last && !list ? (
+        {sit && !list ? (
           <ScrollView showsVerticalScrollIndicator={false}>
-            <LastSale
+            <Situation
               client={client}
               tile={tile}
               radius={COMPACT_INNER}
-              onClose={() => setLast(false)}
-            />
-          </ScrollView>
-        ) : hist && !list ? (
-          <ScrollView showsVerticalScrollIndicator={false}>
-            <ClientHistory
-              client={client}
-              tile={tile}
-              radius={COMPACT_INNER}
-              onClose={() => setHist(false)}
+              onClose={() => setSit(false)}
             />
           </ScrollView>
         ) : list ? (
@@ -1281,20 +1282,21 @@ function ClientCard({
                 onPress={onClose}
               />
             </View>
-            {/* Última venda (no lugar de "Próxima parada", 29/11/2026): abre a comanda do Kyte. */}
+            {/* Situação (01/12/2026, no lugar de "Última venda" e "Histórico"): quanto o
+                cliente deve, as vendas em aberto e a observação delas (parcelas). */}
             <Touchable
               accessibilityRole="button"
-              accessibilityLabel="Última venda"
+              accessibilityLabel="Situação"
               scaleTo={0.98}
-              onPress={() => setLast(true)}
+              onPress={() => setSit(true)}
               style={[styles.nextStop, { backgroundColor: tile }]}
             >
               <View style={[styles.queueDot, { backgroundColor: soft }]}>
-                <Icon name="receipt" size={38} color={c.accent} />
+                <Icon name="wallet" size={38} color={c.accent} />
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text variant="headline" style={{ fontSize: 36, lineHeight: 44 }}>
-                  Última venda
+                  Situação
                 </Text>
                 <Text
                   variant="callout"
@@ -1302,14 +1304,13 @@ function ClientCard({
                   numberOfLines={1}
                   style={{ fontSize: 28, lineHeight: 34 }}
                 >
-                  Ver a comanda do Kyte
+                  Quanto deve e as parcelas
                 </Text>
               </View>
               <Icon name="chevron-forward" size={38} color={c.textTertiary} />
             </Touchable>
             <View style={{ gap: spacing[4] }}>
               <View style={{ flexDirection: 'row', gap: spacing[3] }}>
-                {square('receipt-outline', 'Histórico', () => setHist(true))}
                 {client.phone
                   ? square('logo-whatsapp', 'WhatsApp', () => openWhatsApp(client.phone))
                   : null}

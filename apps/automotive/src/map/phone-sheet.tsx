@@ -21,8 +21,6 @@ import { concentric, spacing, useColors } from '../theme';
 import { Marquee } from '../ui/marquee';
 import { useSwap } from '../ui/motion';
 import { Avatar, Blur, Icon, type IconName, Text, Touchable } from '../ui/primitives';
-import { ClientHistory } from './client-history';
-import { LastSale } from './last-sale';
 import { useMapNav } from './map-nav';
 import { type PlaceResult, usePlaceSearch } from './place-search';
 import { FIXED_LABEL, fromClient, noteRecent, places, usePlaces } from './places';
@@ -33,6 +31,7 @@ import { SavedRoutes } from './saved-routes';
 import { Favorites, type QuickClient, QuickClients, RecentPlaces } from './search-parts';
 import { shareMyLocation } from './share-host';
 import { DraggedContext, REORDER_HANDLE, SheetLock, Tap } from './sheet-context';
+import { Situation } from './situation';
 import { type ExternalStop, isPlace, useStops } from './stops';
 
 /**
@@ -72,6 +71,7 @@ export function DragSheet({
   collapsed = 200,
   controller,
   onDetent,
+  fit = false,
 }: {
   header: ReactNode;
   children: ReactNode;
@@ -82,6 +82,11 @@ export function DragSheet({
   controller?: { current: SheetController | null };
   /** Avisa quando a aba para numa altura. */
   onDetent?: (d: Detent) => void;
+  /**
+   * Aba do tamanho do conteúdo (pedido do usuário em 01/12/2026): com pouca informação, a aba
+   * para onde o conteúdo acaba em vez de subir até o topo da tela.
+   */
+  fit?: boolean;
 }) {
   const c = useColors();
   // Altura da tela do Mapa (a aba se adapta a qualquer celular).
@@ -93,7 +98,12 @@ export function DragSheet({
   const GAP = useTabBarSpace() + 12;
   // Cheia: para logo abaixo da câmera/entalhe (o fundo continua até a borda).
   const safeTop = useSystemInsets().top;
-  const heights = [collapsed + GAP, Math.round(screen * 0.6), screen - safeTop];
+  // Altura do conteúdo (alça + cabeçalho + lista), medida; 0 enquanto não mediu.
+  const [headH, setHeadH] = useState(0);
+  const [bodyH, setBodyH] = useState(0);
+  const need = fit && headH > 0 && bodyH > 0 ? Math.ceil(headH + bodyH) : 0;
+  const cap = (v: number) => (need > 0 ? Math.min(v, Math.max(need, collapsed + GAP + 1)) : v);
+  const heights = [collapsed + GAP, cap(Math.round(screen * 0.6)), cap(screen - safeTop)];
   const heightsRef = useRef(heights);
   heightsRef.current = heights;
   const scale = useFrameScale();
@@ -221,6 +231,12 @@ export function DragSheet({
     }
     setValue(heightsRef.current[detentRef.current] ?? collapsed);
   }, [screen, width]);
+  // Conteúdo mudou de tamanho (abriu a Situação, a lista…): a aba aberta acompanha.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: só quando a altura muda
+  useEffect(() => {
+    if (!fit || !entered.current || detentRef.current === 0) return;
+    snapRef.current(detentRef.current);
+  }, [need]);
 
   // ── Gesto ────────────────────────────────────────────────────────────────────────────
   const start = useRef(0);
@@ -460,7 +476,11 @@ export function DragSheet({
                 ]}
               >
                 {/* Cabeçalho fixo: a busca nunca rola junto com a lista. */}
-                <View ref={headerRef} {...(WEB ? null : pan.panHandlers)}>
+                <View
+                  ref={headerRef}
+                  {...(WEB ? null : pan.panHandlers)}
+                  onLayout={fit ? (e) => setHeadH(e.nativeEvent.layout.height) : undefined}
+                >
                   <Touchable
                     accessibilityRole="button"
                     accessibilityLabel={detent === 2 ? 'Recolher aba' : 'Expandir aba'}
@@ -479,6 +499,7 @@ export function DragSheet({
                   showsVerticalScrollIndicator={detent === 2}
                   contentContainerStyle={styles.content}
                   scrollEventThrottle={16}
+                  onContentSizeChange={fit ? (_w, hh) => setBodyH(hh) : undefined}
                   onScroll={(e) => {
                     scrollTop.current = e.nativeEvent.contentOffset.y;
                   }}
@@ -1241,10 +1262,10 @@ export function RouteSheet({
   // "Rota" troca o conteúdo do cartão (pedido e detalhes) pela lista das paradas.
   const sheet = useRef<SheetController | null>(null);
   const swap = useSwap();
-  const [view, setView] = useState<'client' | 'route' | 'last' | 'hist'>('client');
+  const [view, setView] = useState<'client' | 'route' | 'sit'>('client');
   const place = isPlace(client.id);
   // Cada opção troca o conteúdo da aba; tocar de novo volta para o cliente.
-  const show = (which: 'route' | 'last' | 'hist') => {
+  const show = (which: 'route' | 'sit') => {
     const next = view === which ? 'client' : which;
     swap.run(next === 'client' ? -1 : 1, () => setView(next));
     if (next !== 'client') sheet.current?.snap(2);
@@ -1255,6 +1276,7 @@ export function RouteSheet({
       // Abre recolhida (nome + Navegar): o mapa fica livre; puxar mostra o resto.
       initial={0}
       collapsed={240}
+      fit
       controller={sheet}
       header={
         <View style={{ gap: spacing[5] }}>
@@ -1338,26 +1360,24 @@ export function RouteSheet({
         </View>
       }
     >
-      {/* Opções da multimídia (01/12/2026): lista da rota, última venda, histórico e WhatsApp. */}
+      {/* Opções da multimídia: lista da rota, situação (01/12/2026: no lugar de última venda e
+          histórico) e WhatsApp. */}
       {!place && (
         <View style={styles.quickRow}>
+          {/* Lista só numa rota com mais de um cliente: com um cliente só, não há outros. */}
+          {queue.length > 1 && (
+            <Quick
+              icon="list"
+              label="Lista"
+              active={view === 'route'}
+              onPress={() => show('route')}
+            />
+          )}
           <Quick
-            icon="list"
-            label="Lista"
-            active={view === 'route'}
-            onPress={() => show('route')}
-          />
-          <Quick
-            icon="receipt"
-            label="Última venda"
-            active={view === 'last'}
-            onPress={() => show('last')}
-          />
-          <Quick
-            icon="receipt-outline"
-            label="Histórico"
-            active={view === 'hist'}
-            onPress={() => show('hist')}
+            icon="wallet"
+            label="Situação"
+            active={view === 'sit'}
+            onPress={() => show('sit')}
           />
           <Quick icon="logo-whatsapp" label="WhatsApp" onPress={() => openWhatsApp(client.phone)} />
         </View>
@@ -1389,20 +1409,8 @@ export function RouteSheet({
               }}
             />
           </>
-        ) : view === 'last' ? (
-          <LastSale
-            client={client}
-            tile={c.fill}
-            radius={CARD_INNER}
-            onClose={() => show('last')}
-          />
-        ) : view === 'hist' ? (
-          <ClientHistory
-            client={client}
-            tile={c.fill}
-            radius={CARD_INNER}
-            onClose={() => show('hist')}
-          />
+        ) : view === 'sit' ? (
+          <Situation client={client} tile={c.fill} radius={CARD_INNER} />
         ) : place ? null : (
           <>
             <Section title="Detalhes" />

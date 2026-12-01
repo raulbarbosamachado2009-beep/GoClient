@@ -243,6 +243,8 @@ export function SellFlow({ onOpenKyte }: { onOpenKyte: (p: SellPlan) => void }) 
         unitPrice: l.unitCents / 100,
         total: lineCents(l) / 100,
       })),
+      // Observação (parcelas): aparece na "Situação" do cliente no Mapa.
+      note: cart.note.trim() || undefined,
     };
     if (mode !== 'order') addLocalSale(sale);
     setDone({
