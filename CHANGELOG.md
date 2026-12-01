@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 20:00 — **Cartão do cliente no celular**: um cliente só não mostra Lista de outros, Situação fecha tocando no próprio botão e a aba fica do tamanho do conteúdo. Antes, 19:35: **Situação do cliente no Mapa**: no cartão do cliente (celular e multimídia) "Última venda" e "Histórico" viraram um botão só, **Situação**, que mostra quanto o cliente deve (Conta do Kyte), as vendas em aberto e a observação de cada venda (onde ficam as parcelas). Saiu a palavra "Destino" e os botões ficam colados nas informações do cliente. Antes, no mesmo dia: 19:30 — **App fluido de novo** (fundo desfocado sem copiar a página no Preview). 15:00 — Ajustes funcionando. 14:45 — Comanda do Kyte com PDF._
+_Última atualização: 2026-12-01 20:05 — **WhatsApp mais fiel ao original na main (PR #47)**: menu de segurar com a mensagem parada e sem cobrir a barra de digitar, reações aparecendo no Safari, Conversas/Encaminhar/ligação como no WhatsApp do iPhone, faixa da ligação minimizada e sem zoom nos campos. Antes: cartão do cliente com Situação (20:00) e app fluido de novo (19:30). Falta testar no aparelho._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -104,6 +104,71 @@ de antes das mudanças do dia e com o design Apple + WhatsApp (#46 e #47).
 - Nenhuma função saiu. As mudanças do dia (Ajustes, busca do Mapa, comanda) não pioraram os
   tempos; o peso vinha do fundo desfocado somado às páginas mais pesadas do WhatsApp.
 
+### 2026-12-01 19:20 — WhatsApp: menu de segurar sem cobrir a barra de digitar
+
+Pedido do usuário (print do celular): ao segurar a mensagem, as opções cobriam a barra de
+digitar e o conjunto ficava confuso.
+
+- O menu fica entre o cabeçalho e a barra de digitar (`safe` em `MessageMenu`), sem cobrir
+  nenhum dos dois. Ordem: lista embaixo da mensagem, lista em cima, lista ao lado do balão
+  e, se nada couber, uma **barra compacta** (ícone e nome numa fileira só: Copiar,
+  Responder, Encaminhar, Editar, Apagar).
+- O fundo escurece mais, para só a mensagem (que continua parada) ficar em destaque.
+- Tamanhos das opções calculados, sem medir na tela: nada pula de lugar ao abrir.
+
+### 2026-12-01 15:25 — WhatsApp, segunda rodada (mensagem parada, reações, ligação, leveza)
+
+Pedido do usuário depois de testar o Preview: o app travava, as reações às vezes não
+apareciam (ou só o coração), ao segurar a mensagem ela mudava de lugar e o menu ainda
+saía da tela, e a ligação não estava igual à do WhatsApp.
+
+- **Segurar a mensagem** (`MessageMenu` em `sim/msg-actions.tsx`): a mensagem fica no mesmo
+  lugar e do mesmo tamanho (medida com `measureLayout` ao segurar). O fundo só escurece (sem
+  desfoque nem foto da tela, mais leve). Reações em cima da mensagem; opções embaixo, ou em
+  cima, ou ao lado do balão quando não cabem; nunca fora da tela.
+- **Reações no balão:** o emoji é desenhado grande e reduzido (`SmallEmoji`), porque o Safari
+  do iPhone não desenhava emojis pequenos com a tela reduzida (só o coração aparecia).
+- **Ligação no celular** (`sim/call-layer.tsx`) igual às fotos do WhatsApp do iPhone:
+  minimizar, nome e "Chamando…", adicionar pessoa e mensagem no alto; foto grande; painel com
+  Alto-falante, Vídeo, Silenciar, Mais, Encerrar e Compartilhar (Vídeo, Mais, Compartilhar e
+  adicionar pessoa ficam apagados: o GoClient não tem vídeo nem tela).
+- **Ligação minimizada:** faixa escura no alto com silenciar, "📞 Nome - Chamando" (ou a
+  duração) em verde e encerrar (`CallBar`). No celular aparece em qualquer página e as páginas
+  descem para ela caber; na multimídia, fora do WhatsApp, vira uma cápsula no canto de cima.
+  Substitui o cartão mínimo antigo (`CallMini`).
+- **Leveza:** no Preview o fundo da multimídia não tira mais foto da página a cada 3 s (a
+  cópia da página travava a tela); no aparelho, a cada 15 s (`shell/page-backdrop.tsx`).
+
+### 2026-12-01 14:30 — WhatsApp mais fiel ao original (menu, reações, encaminhar, ligação, sem zoom)
+
+Pedido do usuário (prints do celular e da multimídia): o menu de segurar a mensagem saía da
+tela, a reação não aparecia no balão, não dava para fechar o menu tocando fora, a tela
+aproximava sozinha ao tocar na caixa de texto, e a lista de conversas, o encaminhar e a
+ligação não estavam iguais aos do WhatsApp.
+
+- **Menu ao segurar** (celular e multimídia, `sim/msg-actions.tsx`): reações, mensagem e
+  opções sempre inteiras na tela. Mensagem alta (localização, foto) aparece cortada embaixo e,
+  se ainda não couber, o conjunto inteiro diminui por igual. Tocar em qualquer lugar fora das
+  reações e das opções fecha o menu (antes só fechava escolhendo uma opção).
+- **Reação no balão:** no Safari do iPhone o emoji da reação não desenhava (só o fundo
+  branco aparecia) por causa da animação de crescer do zero; agora entra com opacidade.
+- **Sem zoom no Preview** (`preview/no-zoom.ts`): viewport sem escala, sem zoom de dois
+  toques e, ao tocar num campo de texto, a letra sobe só o bastante para o iPhone não
+  aproximar a tela. Vale para todos os campos do app.
+- **Conversas no celular** (`sim/phone.tsx`), como no WhatsApp do iPhone: "…" à esquerda
+  (Ligações, Ler tudo, Nova conversa), câmera e "+" verde à direita, título grande embaixo,
+  filtros Tudo/Não lidas/Favoritas/Grupos sem borda, prévia da última mensagem em até duas
+  linhas. A câmera escolhe a conversa e manda a foto.
+- **Encaminhar para** (celular e multimídia): Cancelar e título, busca, "Conversas
+  recentes" com foto, nome e recado, círculo de seleção à direita; com alguém escolhido sobe
+  a barra com "Adicionar mensagem", os nomes e o botão verde de enviar. A mensagem extra vai
+  logo depois do encaminhamento (`forwardBatch` em `msg-ops.ts`, com teste; no app
+  instalado, `liveForward` em `live/store.ts`).
+- **Ligação no celular** (`sim/call-layer.tsx`), no desenho do WhatsApp: fundo escuro com os
+  desenhos do papel de parede, minimizar, "Criptografada de ponta a ponta", nome grande,
+  foto no meio e a barra arredondada só com ícones (mensagem, alto-falante, silenciar e
+  encerrar). Continua sem vídeo.
+- Falta testar no Android com a conta real (encaminhar com mensagem extra pelo WhatsApp Web).
 ### 2026-12-01 14:45 — Comanda: PDF baixa o arquivo, sem Email, "Enviar para" corrigido
 
 Pedido do usuário (prints 10 e 11): tirar o Email da comanda, o PDF só baixar o PDF da

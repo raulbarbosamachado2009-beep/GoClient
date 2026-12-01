@@ -20,8 +20,11 @@ import {
   copyText,
   DeleteSheet,
   ForwardSheet,
+  type ForwardTarget,
+  type MenuAnchor,
   MessageMenu,
   MessageMotion,
+  measureAnchor,
   QuoteInBubble,
   ReactionChip,
   ReplyBar,
@@ -177,9 +180,9 @@ export function ChatScreen({
   onReact: (msg: SimMessage, emoji: string) => void;
   onDelete: (msg: SimMessage, everyone: boolean) => void;
   onEdit: (msg: SimMessage, text: string) => void;
-  onForward: (msg: SimMessage, chatIds: string[]) => void;
+  onForward: (msg: SimMessage, chatIds: string[], note: string) => void;
   /** Conversas para onde dá para encaminhar. */
-  forwardTo: { id: string; name: string }[];
+  forwardTo: ForwardTarget[];
 }) {
   const C = chatColors(P);
   const T: ActionTheme = {
@@ -193,6 +196,7 @@ export function ChatScreen({
   };
   const root = useRef<ComponentRef<typeof View>>(null);
   const [menuFor, setMenuFor] = useState<SimMessage | null>(null);
+  const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
   const [replying, setReplying] = useState<SimMessage | null>(null);
   const [editing, setEditing] = useState<SimMessage | null>(null);
   const [deleting, setDeleting] = useState<SimMessage | null>(null);
@@ -303,7 +307,17 @@ export function ChatScreen({
                 <SwipeReply out={m.out} px={u} color={P.ink} onReply={() => !blocked && reply(m)}>
                   <Pressable
                     accessibilityHint="Segure para ver as opções"
-                    onLongPress={() => !m.deleted && setMenuFor(m)}
+                    onLongPress={(e) =>
+                      !m.deleted &&
+                      measureAnchor(
+                        e.currentTarget as unknown as ComponentRef<typeof View>,
+                        root.current,
+                        (a) => {
+                          setAnchor(a);
+                          setMenuFor(m);
+                        },
+                      )
+                    }
                     delayLongPress={320}
                   >
                     {bubble}
@@ -409,7 +423,9 @@ export function ChatScreen({
           T={T}
           px={u}
           msg={menuFor}
-          target={root}
+          anchor={anchor}
+          bubbleMax={0.9}
+          safe={{ top: headH, bottom: composerBottom + u(60) + (bar ? u(58) : 0) }}
           preview={
             <Bubble
               P={P}
@@ -439,7 +455,8 @@ export function ChatScreen({
           T={T}
           px={u}
           chats={forwardTo}
-          onSend={(ids) => onForward(forwarding, ids)}
+          phone
+          onSend={(ids, note) => onForward(forwarding, ids, note)}
           onClose={() => setForwarding(null)}
         />
       )}

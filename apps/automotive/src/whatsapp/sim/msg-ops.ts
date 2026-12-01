@@ -75,3 +75,19 @@ export function forwardCopy(m: SimMessage, id: string, time: string): SimMessage
 export function quoteFor(m: SimMessage, contactName: string, text: string) {
   return { from: m.out ? 'Você' : (m.from ?? contactName), text };
 }
+
+/**
+ * Mensagens que chegam em cada conversa ao encaminhar: a cópia encaminhada e, se a pessoa
+ * escreveu algo em "Adicionar mensagem", o texto logo depois (como no WhatsApp).
+ */
+export function forwardBatch(
+  m: SimMessage,
+  note: string,
+  stamp: number,
+  time: string,
+): SimMessage[] {
+  const out = [forwardCopy(m, `f${stamp}`, time)];
+  const t = note.trim();
+  if (t) out.push({ id: `f${stamp}n`, out: true, text: t, time, day: 'Hoje' });
+  return out;
+}
