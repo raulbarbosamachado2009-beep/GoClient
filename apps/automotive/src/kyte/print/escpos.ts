@@ -145,7 +145,7 @@ export function dateText(ms: number | null): string {
   return `${d.getDate()} de ${month.charAt(0).toUpperCase()}${month.slice(1)} de ${d.getFullYear()} às ${hm}`;
 }
 
-/** Linhas de texto do recibo (também servem para "Compartilhar" e "Email"). */
+/** Linhas de texto do recibo (também servem para "Compartilhar" e o PDF). */
 export function receiptLines(
   r: ReceiptData,
   width: number,
@@ -197,7 +197,7 @@ export function receiptLines(
   return L;
 }
 
-/** Recibo em texto simples (Compartilhar / Email). */
+/** Recibo em texto simples (Compartilhar). */
 export const receiptPlainText = (r: ReceiptData) =>
   receiptLines(r, 40)
     .map((l) => l.text)
