@@ -1,5 +1,5 @@
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { Animated, AppState, Image, StyleSheet, View } from 'react-native';
+import { Animated, AppState, Image, Platform, StyleSheet, View } from 'react-native';
 import { useColors } from '../theme';
 import { capturePage } from './page-capture';
 
@@ -15,7 +15,12 @@ type Node = ComponentRef<typeof View>;
 
 const W = 192;
 const H = 112;
-const EVERY = 3000;
+/**
+ * Foto periódica (para o fundo acompanhar a página parada). No navegador (Preview) não há:
+ * lá a captura copia a página inteira (com as fontes embutidas) e travava a tela a cada
+ * poucos segundos (01/12/2026). No aparelho, só a cada 15 s.
+ */
+const EVERY = Platform.OS === 'web' ? 0 : 15_000;
 /** Fotos logo depois da troca de página: uma quase na hora e outra quando a transição acaba. */
 const AFTER_SWITCH = [90, 520];
 /** Troca de foto rápida (antes 600 ms): o fundo acompanha a página quase na hora. */
@@ -68,11 +73,11 @@ export function PageBackdrop({ target, page }: { target: () => Node | null; page
       }
     };
     const soon = AFTER_SWITCH.map((ms) => setTimeout(take, ms));
-    const timer = setInterval(take, EVERY);
+    const timer = EVERY ? setInterval(take, EVERY) : undefined;
     return () => {
       alive = false;
       for (const t of soon) clearTimeout(t);
-      clearInterval(timer);
+      if (timer) clearInterval(timer);
     };
     // Recomeça a cada troca de página e de tema.
   }, [page, c.mode, fade]);

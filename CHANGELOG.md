@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 14:30 — **WhatsApp mais fiel ao original**: menu de segurar a mensagem sempre inteiro na tela (fecha tocando fora), reação aparecendo no balão, sem zoom ao tocar nos campos do Preview, lista de Conversas, "Encaminhar para" e tela de ligação no desenho do WhatsApp. Antes, no mesmo dia: mapa sem internet (07:45), Lucas por cima de tudo (07:40), WhatsApp com o design do GoClient (07:30). Falta testar no aparelho._
+_Última atualização: 2026-12-01 15:25 — **WhatsApp, segunda rodada**: segurar a mensagem não a move mais (só escurece o fundo; reações em cima, opções embaixo, em cima ou ao lado), reações aparecem no Safari, ligação igual à do WhatsApp do iPhone e faixa da ligação minimizada em todas as páginas; Preview sem a foto do fundo a cada 3 s (travava). Antes, 14:30: menu sempre na tela, sem zoom, Conversas e Encaminhar como no WhatsApp. Falta testar no aparelho._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -40,6 +40,29 @@ _Última atualização: 2026-12-01 14:30 — **WhatsApp mais fiel ao original**:
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-12-01 15:25 — WhatsApp, segunda rodada (mensagem parada, reações, ligação, leveza)
+
+Pedido do usuário depois de testar o Preview: o app travava, as reações às vezes não
+apareciam (ou só o coração), ao segurar a mensagem ela mudava de lugar e o menu ainda
+saía da tela, e a ligação não estava igual à do WhatsApp.
+
+- **Segurar a mensagem** (`MessageMenu` em `sim/msg-actions.tsx`): a mensagem fica no mesmo
+  lugar e do mesmo tamanho (medida com `measureLayout` ao segurar). O fundo só escurece (sem
+  desfoque nem foto da tela, mais leve). Reações em cima da mensagem; opções embaixo, ou em
+  cima, ou ao lado do balão quando não cabem; nunca fora da tela.
+- **Reações no balão:** o emoji é desenhado grande e reduzido (`SmallEmoji`), porque o Safari
+  do iPhone não desenhava emojis pequenos com a tela reduzida (só o coração aparecia).
+- **Ligação no celular** (`sim/call-layer.tsx`) igual às fotos do WhatsApp do iPhone:
+  minimizar, nome e "Chamando…", adicionar pessoa e mensagem no alto; foto grande; painel com
+  Alto-falante, Vídeo, Silenciar, Mais, Encerrar e Compartilhar (Vídeo, Mais, Compartilhar e
+  adicionar pessoa ficam apagados: o GoClient não tem vídeo nem tela).
+- **Ligação minimizada:** faixa escura no alto com silenciar, "📞 Nome - Chamando" (ou a
+  duração) em verde e encerrar (`CallBar`). No celular aparece em qualquer página e as páginas
+  descem para ela caber; na multimídia, fora do WhatsApp, vira uma cápsula no canto de cima.
+  Substitui o cartão mínimo antigo (`CallMini`).
+- **Leveza:** no Preview o fundo da multimídia não tira mais foto da página a cada 3 s (a
+  cópia da página travava a tela); no aparelho, a cada 15 s (`shell/page-backdrop.tsx`).
 
 ### 2026-12-01 14:30 — WhatsApp mais fiel ao original (menu, reações, encaminhar, ligação, sem zoom)
 

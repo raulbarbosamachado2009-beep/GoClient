@@ -11,6 +11,7 @@ import {
 import {
   Animated,
   Easing,
+  type GestureResponderEvent,
   Image,
   Pressable,
   Text as RNText,
@@ -52,8 +53,10 @@ import {
   DeleteSheet,
   ForwardSheet,
   type ForwardTarget,
+  type MenuAnchor,
   MessageMenu,
   MessageMotion,
+  measureAnchor,
   QuoteInBubble,
   quoteText,
   ReactionChip,
@@ -1363,6 +1366,7 @@ function Conversation({
   const [draft, setDraft] = useState('');
   const [attach, setAttach] = useState(false);
   const [menuFor, setMenuFor] = useState<SimMessage | null>(null);
+  const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
   const [replying, setReplying] = useState<SimMessage | null>(null);
   const [editing, setEditing] = useState<SimMessage | null>(null);
   const [deleting, setDeleting] = useState<SimMessage | null>(null);
@@ -1568,7 +1572,19 @@ function Conversation({
                     selected={selecting?.has(m.id)}
                     selecting={!!selecting}
                     onPress={select}
-                    onLongPress={selecting || m.deleted ? undefined : () => setMenuFor(m)}
+                    onLongPress={
+                      selecting || m.deleted
+                        ? undefined
+                        : (e) =>
+                            measureAnchor(
+                              e.currentTarget as unknown as ComponentRef<typeof View>,
+                              root.current,
+                              (a) => {
+                                setAnchor(a);
+                                setMenuFor(m);
+                              },
+                            )
+                    }
                   />
                 </SwipeReply>
                 {!!m.reactions?.length && (
@@ -1649,7 +1665,7 @@ function Conversation({
           T={T}
           px={px}
           msg={menuFor}
-          target={root}
+          anchor={anchor}
           preview={
             <Bubble P={P} S={S} msg={menuFor} tail group={!!contact.members} selecting={false} />
           }
@@ -1700,8 +1716,8 @@ function Bubble({
   selected?: boolean;
   selecting: boolean;
   onPress?: () => void;
-  /** Segurar: menu da mensagem. */
-  onLongPress?: () => void;
+  /** Segurar: menu da mensagem (o evento serve para medir onde a mensagem está). */
+  onLongPress?: (e: GestureResponderEvent) => void;
 }) {
   const px = (pt: number) => Math.round(pt * S.k);
   const R = Math.round(7.5 * S.k);

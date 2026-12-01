@@ -21,8 +21,10 @@ import {
   DeleteSheet,
   ForwardSheet,
   type ForwardTarget,
+  type MenuAnchor,
   MessageMenu,
   MessageMotion,
+  measureAnchor,
   QuoteInBubble,
   ReactionChip,
   ReplyBar,
@@ -194,6 +196,7 @@ export function ChatScreen({
   };
   const root = useRef<ComponentRef<typeof View>>(null);
   const [menuFor, setMenuFor] = useState<SimMessage | null>(null);
+  const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
   const [replying, setReplying] = useState<SimMessage | null>(null);
   const [editing, setEditing] = useState<SimMessage | null>(null);
   const [deleting, setDeleting] = useState<SimMessage | null>(null);
@@ -304,7 +307,17 @@ export function ChatScreen({
                 <SwipeReply out={m.out} px={u} color={P.ink} onReply={() => !blocked && reply(m)}>
                   <Pressable
                     accessibilityHint="Segure para ver as opções"
-                    onLongPress={() => !m.deleted && setMenuFor(m)}
+                    onLongPress={(e) =>
+                      !m.deleted &&
+                      measureAnchor(
+                        e.currentTarget as unknown as ComponentRef<typeof View>,
+                        root.current,
+                        (a) => {
+                          setAnchor(a);
+                          setMenuFor(m);
+                        },
+                      )
+                    }
                     delayLongPress={320}
                   >
                     {bubble}
@@ -410,7 +423,8 @@ export function ChatScreen({
           T={T}
           px={u}
           msg={menuFor}
-          target={root}
+          anchor={anchor}
+          bubbleMax={0.9}
           preview={
             <Bubble
               P={P}
