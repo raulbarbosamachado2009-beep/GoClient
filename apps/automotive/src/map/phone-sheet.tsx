@@ -495,7 +495,8 @@ export function ExploreSheet() {
   const c = useColors();
   const router = useRouter();
   const mapNav = useMapNav();
-  const recent = RECENT.map((id) => CLIENTS.find((x) => x.id === id) as MockClient);
+  // Recentes de exemplo só no Preview (no APK, CLIENTS fica vazio e a seção some).
+  const recent = RECENT.flatMap((id) => CLIENTS.filter((x) => x.id === id));
   const goTo = (id: string) => mapNav({ rota: 'cliente', id });
   // Busca como no Apple Maps: tocar no campo abre a aba inteira, mostra o teclado,
   // atalhos de filtro e sugestões — sem sair do Mapa.
@@ -754,8 +755,8 @@ export function ExploreSheet() {
               />
             </View>
 
-            <Section title="Recentes" onPress={openClients} />
-            <View style={[styles.card, { backgroundColor: c.fill }]}>
+            {recent.length > 0 && <Section title="Recentes" onPress={openClients} />}
+            <View style={[styles.card, { backgroundColor: c.fill }, !recent.length && HIDDEN]}>
               {recent.map((x, i) => (
                 <View key={x.id}>
                   {i > 0 && <View style={[styles.sep, { backgroundColor: c.separator }]} />}
@@ -823,6 +824,7 @@ function normalize(t: string) {
 }
 
 const FILTERS = REGIONS.filter((r) => r !== 'Todas');
+const HIDDEN = { display: 'none' } as const;
 
 /**
  * Clientes do Kyte para a lista da aba (app instalado, Kyte logado): a janela invisível

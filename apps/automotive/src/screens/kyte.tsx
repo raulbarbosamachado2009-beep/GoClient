@@ -1,7 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { HavenaPanel } from '../havena/panel';
-import { kyteLogged, noteKyteLogged, reloadKyteAgent } from '../kyte/agent';
+import { kyteLogged, noteKyteLogged, onKyteSession, reloadKyteAgent } from '../kyte/agent';
 import { AGENT_HELPERS, JOBS } from '../kyte/agent-page';
 import type { KyteMessage } from '../kyte/bridge';
 import { KyteConnect } from '../kyte/connect';
@@ -21,6 +21,7 @@ import {
 import { ProductDetail, ProductsScreen } from '../kyte/screens/products';
 import { Receipt, SaleDetail } from '../kyte/screens/sale';
 import { SellFlow, type SellPlan } from '../kyte/sell/flow';
+import { staleKyteData } from '../kyte/store';
 import { Header, type IconName, KIcon, KY, Text, useKySize } from '../kyte/ui';
 import { KyteWindow, type KyteWindowHandle } from '../kyte/window';
 import { usePhone } from '../layout/form-factor';
@@ -59,6 +60,16 @@ export default function KyteScreen() {
   const [sellMsg, setSellMsg] = useState<string | null>(null);
   const filled = useRef(false);
 
+  // A janela invisível descobriu que a conta saiu (sessão vencida, senha trocada…): mostra a
+  // página de login do Kyte em vez das telas vazias com "Entre no Kyte".
+  useEffect(
+    () =>
+      onKyteSession((on) => {
+        if (!on && Platform.OS !== 'web') setLogged(false);
+      }),
+    [],
+  );
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: `t` repete o mesmo pedido
   useEffect(() => {
     if (!secao) return;
@@ -80,6 +91,8 @@ export default function KyteScreen() {
     () => ({
       section,
       go: (s) => {
+        // Saindo do Kyte completo: o que a pessoa mudou lá aparece nas telas do GoClient.
+        if (section === 'completo' && s !== 'completo') staleKyteData();
         setSell(null);
         setSection(s);
         setStack([]);
@@ -133,8 +146,9 @@ export default function KyteScreen() {
     } else if (!m.logged && logged && Platform.OS !== 'web') setLogged(false);
   };
 
-  // Página real: login (sem conta) ou para concluir a venda montada aqui.
-  const web = !logged || !!sell;
+  // Página real: login (sem conta), para concluir a venda montada aqui ou o Kyte completo.
+  const full = logged && !sell && section === 'completo' && !stack.length;
+  const web = !logged || !!sell || full;
   const top = stack[stack.length - 1];
   const key = web ? 'web' : top ? `${top.type}:${'id' in top ? top.id : ''}` : section;
 
@@ -142,7 +156,8 @@ export default function KyteScreen() {
   if (web)
     body = (
       <View style={{ flex: 1, backgroundColor: KY.card }}>
-        {logged && (
+        {logged && full && <Header title="Kyte completo" onMenu={nav.menu} />}
+        {logged && !full && (
           <Header
             title="Concluir venda"
             onBack={() => {
@@ -165,6 +180,7 @@ export default function KyteScreen() {
             dark={false}
             phone={phone}
             minimal
+            full={full}
             onMessage={(m) => onMessage(m as Parameters<typeof onMessage>[0])}
           />
         </View>

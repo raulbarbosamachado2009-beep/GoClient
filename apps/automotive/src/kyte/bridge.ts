@@ -62,6 +62,7 @@ export function kyteScript({
   phone,
   agent = false,
   minimal = false,
+  full = false,
 }: {
   dark: boolean;
   phone: boolean;
@@ -71,6 +72,8 @@ export function kyteScript({
    * (as telas do GoClient fazem isso); só esconde o menu do Kyte e aplica a fonte.
    */
   minimal?: boolean;
+  /** "Kyte completo": a página real com o menu do próprio Kyte à mostra (tudo do Kyte). */
+  full?: boolean;
 }): string {
   const accent = '#0A84FF';
   const css = [
@@ -117,12 +120,60 @@ export function kyteScript({
   // biome-ignore format: script injetado, mantido legível em uma função só
   return `(function(){
   var AGENT = ${agent ? 'true' : 'false'};
-  var MINIMAL = ${minimal ? 'true' : 'false'};
+  var MINIMAL = ${minimal || full ? 'true' : 'false'};
+  var FULL = ${full ? 'true' : 'false'};
   var CSS = ${JSON.stringify(agent ? '' : minimal ? minimalCss(dark) : css)};
   var PHONE = ${phone ? 'true' : 'false'};
   var SECTIONS = ${JSON.stringify(sections)};
   function post(m){ try { window.ReactNativeWebView.postMessage(JSON.stringify(m)); } catch(e){} }
-  function logged(){ return location.hostname === 'web.kyteapp.com' && !/^\\/(login|external-login)/.test(location.pathname); }
+  // Login: só conta como "entrou" com sinal positivo da conta (menu do Kyte logado, ou o
+  // usuário do Firebase guardado pelo Kyte). Antes (até 01/12/2026) bastava estar em
+  // web.kyteapp.com fora de /login: sem conta, a página abre em "/" e só depois vai para o
+  // login, e o app achava que a pessoa tinha entrado e nunca mostrava a tela de login.
+  var LOGIN_PATH = /^/(login|external-login|signin|signup|sign-in|sign-up|auth|register)/i;
+  var LABELS = /^(Vendedor|In[ií]cio|Painel|Produtos|Clientes|Pedidos|Kai|Cat[aá]logo Online|Vendas|Hist[oó]rico|Finan[cç]as|Estat[ií]sticas|Configura[cç][oõ]es|Usu[aá]rios)$/i;
+  var state = null, authSeen = false, idbAt = 0, startedAt = Date.now();
+  function menuCount(){
+    var n = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('a,button,li'), function(e){
+      if (n >= 3 || e.children.length > 4) return;
+      if (LABELS.test((e.innerText || '').trim())) n++;
+    });
+    return n;
+  }
+  function lsAuth(){
+    try { for (var i = 0; i < localStorage.length; i++) { if (/^firebase:authUser:/.test(localStorage.key(i) || '')) return true; } } catch (e) {}
+    return false;
+  }
+  function idbAuth(){
+    if (authSeen || Date.now() - idbAt < 2000 || !window.indexedDB || !indexedDB.databases) return;
+    idbAt = Date.now();
+    indexedDB.databases().then(function(dbs){
+      if (!dbs.some(function(d){ return d.name === 'firebaseLocalStorageDb'; })) return;
+      var r = indexedDB.open('firebaseLocalStorageDb');
+      r.onupgradeneeded = function(){ try { r.transaction.abort(); } catch (e) {} };
+      r.onsuccess = function(){
+        var db = r.result;
+        try {
+          var c = db.transaction('firebaseLocalStorage', 'readonly').objectStore('firebaseLocalStorage').count();
+          c.onsuccess = function(){ db.close(); if (c.result > 0) { authSeen = true; tidy(); } };
+          c.onerror = function(){ db.close(); };
+        } catch (e) { db.close(); }
+      };
+    }).catch(function(){});
+  }
+  function session(){
+    if (location.hostname !== 'web.kyteapp.com' || LOGIN_PATH.test(location.pathname)) { authSeen = false; return state = 'out'; }
+    if (document.querySelector('input[type=password]')) return state = 'out';
+    if (state === 'in') return 'in';
+    if (document.querySelector('[data-goclient-nav]') || authSeen || lsAuth() || menuCount() >= 3) return state = 'in';
+    idbAuth();
+    // Nem conta nem tela de login depois de um tempo: trata como sem login (a página do
+    // Kyte aparece e a pessoa vê o que ela mostra).
+    if (Date.now() - startedAt > 12000) return 'out';
+    return null;
+  }
+  function logged(){ return session() === 'in'; }
   function style(){
     if (CSS && !document.getElementById('goclient-style')) {
       var s = document.createElement('style'); s.id = 'goclient-style'; s.textContent = CSS;
@@ -135,9 +186,8 @@ export function kyteScript({
       m.content = 'width=860'; document.head.appendChild(m);
     }
   }
-  var LABELS = /^(Vendedor|In[ií]cio|Painel|Produtos|Clientes|Pedidos|Kai|Cat[aá]logo Online|Vendas|Hist[oó]rico|Finan[cç]as|Estat[ií]sticas|Configura[cç][oõ]es|Usu[aá]rios)$/i;
   function hideNav(){
-    if (AGENT || !logged() || document.querySelector('[data-goclient-nav]')) return;
+    if (AGENT || FULL || !logged() || document.querySelector('[data-goclient-nav]')) return;
     var hits = Array.prototype.filter.call(document.querySelectorAll('a,button,li,div,span,p'), function(e){
       if (e.children.length > 4) return false;
       var t = (e.innerText || '').trim(); if (!LABELS.test(t)) return false;
@@ -267,11 +317,13 @@ export function kyteScript({
     });
     document.body.appendChild(box);
   }
-  var last = '';
+  var last = '', retry = 0;
   function report(){
-    var key = location.host + location.pathname;
+    var st = session();
+    if (st === null) { if (!retry) retry = setTimeout(function(){ retry = 0; tidy(); }, 1500); return; }
+    var key = location.host + location.pathname + ':' + st;
     if (key === last) return; last = key;
-    post({ type: 'route', host: location.hostname, path: location.pathname, logged: logged() });
+    post({ type: 'route', host: location.hostname, path: location.pathname, logged: st === 'in' });
   }
   function tidy(){ style(); report(); hideNav(); ensureBar(); ensureRoute(); paintBar(); }
   if (!window.__goclient) {
