@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-11-29 17:30 — App destravado no celular (pedido de permissão em laço) e mapa do celular só com o botão de centralizar. Barra de abas do celular posta por cima do mapa (falta conferir no aparelho)._
+_Última atualização: 2026-12-01 07:40 — Lucas por cima de tudo, ouvindo e falando de forma mais robusta no Android (serviço de voz do Google, voz de reserva, avisos falados) e levando a qualquer lugar do mapa pela voz (falta testar no aparelho)._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -36,6 +36,38 @@ _Última atualização: 2026-11-29 17:30 — App destravado no celular (pedido d
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-12-01 07:40 — Lucas na frente de tudo, ouvindo e falando no Android, e indo a qualquer lugar
+
+Pedido do usuário (itens 2, 3 e parte do 10 da lista de 01/12): o Lucas aparecia atrás de
+botões e cartões, não ouvia nem falava no APK, e só levava até clientes.
+
+- **Lucas por cima de tudo** (celular e multimídia): a camada do Lucas e das janelas ganhou
+  `zIndex` e `elevation` 1000 e `collapsable={false}`. No Android a View era "achatada" e a
+  página (zIndex 2), os cartões com sombra e a barra de abas (elevação 50) eram desenhados por
+  cima dele. Arquivo: `src/app/(main)/_layout.tsx`.
+- **Ouvir:** o Lucas usa o reconhecimento de voz do Google quando ele está instalado (muitos
+  aparelhos vêm com o da marca como padrão, que não entende pt-BR ou não funciona com outros
+  apps). Se o do Google não tiver pt-BR, volta para o padrão. Sem nenhum serviço, ele avisa
+  para instalar/atualizar o app Google. Abrir o Lucas sempre pega o microfone, mesmo se a
+  página do WhatsApp Web tiver ficado presa nele (antes ele ficava surdo para sempre); a
+  ativação por voz volta depois de 10 min nessa situação. Erro "ocupado" fecha e reabre.
+- **Falar:** se a voz masculina escolhida falhar ou o motor de voz não der sinal em 3,5 s, ele
+  fala de novo com a voz padrão do aparelho (antes a falha era muda e a resposta ficava só na
+  legenda). Problemas do microfone agora são ditos em voz alta, com o motivo (sem permissão,
+  sem serviço de voz, sem conexão).
+- **Registro para diagnóstico:** linhas `[gc-lucas]` no logcat (serviço de voz, permissão,
+  erros, voz escolhida). O teste no emulador (`scripts/smoke-phone.sh`) agora abre o Lucas,
+  tira print e mostra esses registros.
+- **Ir a qualquer lugar pela voz:** "me leva até a Avenida Paulista", "vamos pro shopping",
+  "coloca o posto da Rua X na rota" procuram no mapa (com internet), e não só nos clientes. O
+  que parece lugar (rua, avenida, bairro, shopping, posto, números…) é procurado no mapa
+  primeiro; o resto, nos clientes do Kyte e depois no mapa. Escolhe o resultado mais perto do
+  carro e pergunta antes de traçar ("Traço a rota até Avenida Paulista, São Paulo, agora?").
+  Não depende da IA da nuvem, então responde mais rápido. Regra `looksLikePlace` em
+  `packages/core/src/offline-brain.ts` (com testes); fluxo em `havena/offline-brain.ts`.
+- Nada pesa mais o app: sem bibliotecas novas; o mapa não foi alterado.
+- Falta testar num aparelho de verdade: falar com o Lucas e ouvir a resposta.
 
 ### 2026-11-29 17:30 — App destravado no celular e mapa sem + e −
 
