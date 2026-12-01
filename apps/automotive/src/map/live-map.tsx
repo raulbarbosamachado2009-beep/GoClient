@@ -7,6 +7,7 @@ import { perfFirst } from '../perf';
 import { useFrameScale } from '../preview/automotive-frame';
 import { layout } from '../theme';
 import { type MapState, mapHtml, warmupHtml } from './map-html';
+import { packDir, useOfflinePack } from './offline/pack';
 import type { LatLng } from './routing';
 
 export interface MapPin {
@@ -53,8 +54,27 @@ export function LiveMap({
   const scale = useFrameScale();
   // A página é montada uma vez (com o tema de quando abriu); trocar o tema depois só troca o
   // estilo dentro dela, sem recarregar (ver `restyle` em map-html.ts).
+  // Com o mapa baixado (Ajustes → Mapa sem internet), a página lê os blocos da pasta do
+  // aparelho; ela é montada de novo só quando um download termina.
+  const meta = useOfflinePack().meta;
+  const packKey = meta?.date ?? '';
   // biome-ignore lint/correctness/useExhaustiveDependencies: o tema vai pelo estado, não pela página
-  const html = useMemo(() => mapHtml(dark), []);
+  const html = useMemo(
+    () =>
+      mapHtml(
+        dark,
+        meta
+          ? {
+              dir: packDir(),
+              tileUrl: meta.tileUrl,
+              glyphUrl: meta.glyphUrl,
+              sprites: meta.sprites,
+            }
+          : null,
+      ),
+    [packKey],
+  );
+  const baseUrl = meta ? packDir() : 'https://goclient.local/';
   // Se o Android fechar a janela do mapa (falta de memória), ela é montada de novo.
   const [gen, setGen] = useState(0);
 
@@ -109,9 +129,13 @@ export function LiveMap({
         ]}
       >
         <WebView
-          key={gen}
+          key={`${gen}-${packKey}`}
           ref={ref}
-          source={{ html, baseUrl: 'https://goclient.local/' }}
+          source={{ html, baseUrl }}
+          // Leitura dos blocos baixados (pasta interna do app).
+          allowFileAccess={!!meta}
+          allowFileAccessFromFileURLs={!!meta}
+          allowUniversalAccessFromFileURLs={!!meta}
           onRenderProcessGone={() => {
             ready.current = false;
             setGen((g) => g + 1);

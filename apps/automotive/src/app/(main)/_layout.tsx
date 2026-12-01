@@ -6,6 +6,7 @@ import { WakeListener } from '../../havena/wake';
 import { KyteAgentHost } from '../../kyte/agent';
 import { pollKyteSales, restoreKyteCache } from '../../kyte/store';
 import { usePhone, useSystemInsets, useTabBarSpace } from '../../layout/form-factor';
+import { OfflineEngineHost } from '../../map/offline/engine-host';
 import { StopsProvider } from '../../map/stops';
 import { usePrototype } from '../../prototype/state';
 import { setBadge, setCurrentApp } from '../../shell/badges';
@@ -95,6 +96,8 @@ export default function MainLayout() {
       <Animated.View style={[styles.root, { backgroundColor: c.background }, page.style]}>
         {/* Janela invisível do Kyte, usada pelo Lucas e pelo Início (só no app Android). */}
         <KyteAgentHost />
+        {/* Motor do mapa sem internet (rota e busca), só enquanto há trabalho. */}
+        <OfflineEngineHost />
         {/* Ativação por voz ("olá Lucas", "bom dia", "oh IA"…), com o Lucas fechado. */}
         <WakeListener />
         {framed && (

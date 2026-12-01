@@ -22,6 +22,27 @@ const text =
   `export const MAPLIBRE_JS = ${JSON.stringify(js)};\n` +
   `export const MAPLIBRE_CSS = ${JSON.stringify(css)};\n`;
 // Igual ao que já existe: não regrava (o Expo recarregaria o app à toa).
-if (existsSync(target) && readFileSync(target, 'utf8') === text) process.exit(0);
-writeFileSync(target, text);
-console.log(`MapLibre ${version} embutido no app (${Math.round(js.length / 1024)} KB).`);
+function save(file, content, done) {
+  if (existsSync(file) && readFileSync(file, 'utf8') === content) return;
+  writeFileSync(file, content);
+  console.log(done);
+}
+save(target, text, `MapLibre ${version} embutido no app (${Math.round(js.length / 1024)} KB).`);
+
+// Motor do mapa sem internet (rotas e busca): src/map/offline/engine-core.ts vira JavaScript
+// puro, em texto, para rodar na página invisível do motor (ver map/offline/engine-host.tsx).
+const ts = require('typescript');
+const src = readFileSync(join(here, '..', 'src', 'map', 'offline', 'engine-core.ts'), 'utf8');
+const engine = ts
+  .transpileModule(src, {
+    compilerOptions: { target: ts.ScriptTarget.ES2019, module: ts.ModuleKind.ESNext },
+  })
+  .outputText.replace(/^export (?=(function|class|const|let|var) )/gm, '')
+  .replace(/^export \{\};?$/gm, '')
+  .replace(/<\/script/gi, '<\\/script');
+save(
+  join(out, 'engine.generated.ts'),
+  `// Gerado por scripts/vendor-maplibre.mjs a partir de src/map/offline/engine-core.ts. Não edite.\n` +
+    `export const ENGINE_JS = ${JSON.stringify(engine)};\n`,
+  `Motor do mapa sem internet embutido (${Math.round(engine.length / 1024)} KB).`,
+);
