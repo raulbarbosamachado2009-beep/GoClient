@@ -45,6 +45,7 @@ export function kyteShareTargets(first?: { name: string; phone: string } | null)
   const own = first?.phone?.trim() ? first : null;
   const people: KytePerson[] = (cachedCustomers() ?? [])
     .filter((c) => c.phone.trim() && (!own || c.phone !== own.phone))
+    .slice(0, 80) // lista leve: abre sem travar mesmo com a carteira inteira
     .map((c) => ({ id: c.id, name: c.name, phone: c.phone }));
   const frequent: ShareTarget[] = own ? [{ id: 'first', name: own.name, sub: own.phone }] : [];
   const recent: ShareTarget[] = people.map((c) => ({ id: c.id, name: c.name, sub: c.phone }));
