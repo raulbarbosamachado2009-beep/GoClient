@@ -1,6 +1,6 @@
 import { type PriceDifference, priceDifferences } from '@goclient/core';
 import { useMemo } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { Touchable } from '../../ui/primitives';
 import { salesForCustomer } from '../model';
 import { useKyteList } from '../store';
@@ -60,7 +60,14 @@ export function PriceDiffSheet({
   const pad = s.phone ? 25 : 32;
   const groupR = inner(R, pad);
   const rowPad = s.phone ? 20 : 26;
+  const rowV = s.phone ? 18 : 22;
   const n = diffs.length;
+  // Muitos produtos (01/12/2026): o card fica num tamanho só e a lista rola por dentro, para
+  // não passar da tela na multimídia. Mostra 3 linhas e meia (4 e meia no celular): a linha
+  // cortada mostra que tem mais embaixo.
+  const rowH = rowV * 2 + s.body * 1.22 + 2 + s.small * 1.22 + 1;
+  const visible = s.phone ? 4 : 3;
+  const scroll = n > visible;
   return (
     <SheetCard onClose={onKeep}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -84,8 +91,7 @@ export function PriceDiffSheet({
         {firstName(customer)} paga diferente {n === 1 ? 'neste produto' : `em ${n} produtos`}
       </Text>
       <Text size={s.body} color={KY.sub} style={{ marginBottom: 10 }}>
-        Valor da última compra dele. Quer usar {n === 1 ? 'esse valor' : 'esses valores'} nesta
-        venda?
+        {n === 1 ? 'Quer usar esse valor nessa venda?' : 'Quer usar esses valores nessa venda?'}
       </Text>
       <View
         style={{
@@ -95,45 +101,57 @@ export function PriceDiffSheet({
           backgroundColor: KY.chip,
           overflow: 'hidden',
           marginBottom: 14,
+          height: scroll ? Math.round(rowH * (visible + 0.5)) : undefined,
         }}
       >
-        {diffs.map((d, i) => (
-          <View
-            key={d.name}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 14,
-              paddingHorizontal: rowPad,
-              paddingVertical: s.phone ? 18 : 22,
-              borderTopWidth: i ? 1 : 0,
-              borderTopColor: KY.line,
-            }}
-          >
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text size={s.body} weight="semibold" lines={1}>
-                {d.name}
-              </Text>
-              <Text size={s.small} color={KY.sub} lines={1}>
-                {d.times > 1
-                  ? `Mesmo valor nas últimas ${d.times} compras`
-                  : `Última compra em ${shortDate(d.date)}`}
-              </Text>
+        <ScrollView
+          scrollEnabled={scroll}
+          nestedScrollEnabled
+          showsVerticalScrollIndicator={scroll}
+          bounces={false}
+        >
+          {diffs.map((d, i) => (
+            <View
+              key={d.name}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 14,
+                paddingHorizontal: rowPad,
+                paddingVertical: rowV,
+                borderTopWidth: i ? 1 : 0,
+                borderTopColor: KY.line,
+              }}
+            >
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text size={s.body} weight="semibold" lines={1}>
+                  {d.name}
+                </Text>
+                <Text size={s.small} color={KY.sub} lines={1}>
+                  {d.times > 1
+                    ? `Mesmo valor nas últimas ${d.times} compras`
+                    : `Última compra em ${shortDate(d.date)}`}
+                </Text>
+              </View>
+              <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                <Text
+                  size={s.small}
+                  color={KY.faint}
+                  style={{ textDecorationLine: 'line-through' }}
+                >
+                  {brlCents(d.listCents)}
+                </Text>
+                <Text
+                  size={s.body}
+                  weight="bold"
+                  color={d.paidCents < d.listCents ? KY.greenInk : KY.ink}
+                >
+                  {brlCents(d.paidCents)}
+                </Text>
+              </View>
             </View>
-            <View style={{ alignItems: 'flex-end', gap: 2 }}>
-              <Text size={s.small} color={KY.faint} style={{ textDecorationLine: 'line-through' }}>
-                {brlCents(d.listCents)}
-              </Text>
-              <Text
-                size={s.body}
-                weight="bold"
-                color={d.paidCents < d.listCents ? KY.greenInk : KY.ink}
-              >
-                {brlCents(d.paidCents)}
-              </Text>
-            </View>
-          </View>
-        ))}
+          ))}
+        </ScrollView>
       </View>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <KyteButton label="Manter padrão" outline flex onPress={onKeep} />
