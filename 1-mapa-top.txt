@@ -1,0 +1,14 @@
+200%cpu  25%user  11%nice  93%sys  11%idle   0%iow   0%irq  11%sirq  71%host
+  TID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ THREAD          PROCESS
+ 3582 u0_a192      10 -10  34G 227M 140M R 17.8   9.1   0:19.76 RenderThread    com.goclient.automotive
+ 3532 u0_a192      10 -10  34G 227M 140M S  3.5   9.1   0:01.58 ient.automotive com.goclient.automotive
+ 4979 u0_a192      20   0  34G 227M 140M S  0.0   9.1   0:00.00 binder:3532_D   com.goclient.automotive
+ 4943 u0_a192      20   0  34G 227M 140M S  0.0   9.1   0:00.00 DefaultDispatch com.goclient.automotive
+ 4945 u0_a192      20   0  34G 227M 140M S  0.0   9.1   0:00.00 DefaultDispatch com.goclient.automotive
+ 4944 u0_a192      20   0  34G 227M 140M S  0.0   9.1   0:00.00 DefaultDispatch com.goclient.automotive
+ 4933 u0_a192      20   0  34G 227M 140M S  0.0   9.1   0:00.00 binder:3532_C   com.goclient.automotive
+ 4931 u0_a192      20   0  34G 227M 140M S  0.0   9.1   0:00.01 binder:3532_B   com.goclient.automotive
+ 4920 u0_a192      20   0  34G 227M 140M S  0.0   9.1   0:00.01 binder:3532_A   com.goclient.automotive
+ 4900 u0_a192      20   0  34G 227M 140M S  0.0   9.1   0:00.01 binder:3532_9   com.goclient.automotive
+ 4894 u0_a192      20   0  34G 227M 140M S  0.0   9.1   0:00.00 binder:3532_8   com.goclient.automotive
+ 4876 u0_a192      20   0  34G 227M 140M S  0.0   9.1   0:00.01 binder:3532_7   com.goclient.automotive
