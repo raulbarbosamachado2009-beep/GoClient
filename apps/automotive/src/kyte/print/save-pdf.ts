@@ -56,6 +56,23 @@ export async function saveReceiptPdf(r: ReceiptData): Promise<string | null> {
   const name = receiptPdfName(r);
 
   if (Platform.OS === 'web') {
+    // Dentro do Preview (página do claude.ai) o download comum é bloqueado: usa o "downloads"
+    // da página, que pede a confirmação da pessoa. Fora dele, o download normal do navegador.
+    const host = (globalThis as { claude?: { use?: (n: string) => Promise<unknown> } }).claude;
+    if (host?.use) {
+      const dl = (await host.use('downloads').catch(() => null)) as {
+        save: (r: { filename: string; data: Uint8Array }) => Promise<unknown>;
+      } | null;
+      if (dl) {
+        try {
+          await dl.save({ filename: name, data: bytes });
+          return 'PDF baixado.';
+        } catch (e) {
+          if ((e as { code?: string })?.code === 'declined') return null;
+          throw e;
+        }
+      }
+    }
     const blob = new Blob([bytes as BlobPart], { type: 'application/pdf' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
