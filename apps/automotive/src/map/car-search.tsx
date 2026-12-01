@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -15,13 +14,17 @@ import { customerAddress, findCustomer } from '../kyte/store';
 import { CLIENTS, type MockClient } from '../mocks/data';
 import { concentric, layout, spacing, type, useColors } from '../theme';
 import { appleEase, Swap } from '../ui/motion';
-import { Blur, Icon, type IconName, Text, Touchable } from '../ui/primitives';
+import { Blur, Icon, Text, Touchable } from '../ui/primitives';
 import { useMapNav } from './map-nav';
 import { useKyteNames } from './phone-sheet';
 import { usePlaceSearch } from './place-search';
+import { FIXED_LABEL, fromClient, noteRecent, places, usePlaces } from './places';
+import type { FixedSlot, SavedPlace } from './places-model';
 import { OptionGroup, OptionRow, SavedRoutes, useTint } from './saved-routes';
+import { Favorites, type QuickClient, QuickClients, RecentPlaces } from './search-parts';
+import { shareMyLocation } from './share-host';
 import { SheetLock } from './sheet-context';
-import { useStops } from './stops';
+import { type ExternalStop, useStops } from './stops';
 
 /** Fechada: pílula de busca. Aberta: cartão grande com as opções da aba do celular. */
 const CLOSED = { w: 520, h: 84, r: 42 };
@@ -43,7 +46,6 @@ const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 export function CarSearch({ maxHeight }: { maxHeight: number }) {
   const c = useColors();
   const t = useTint();
-  const router = useRouter();
   const mapNav = useMapNav();
   const stops = useStops();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
@@ -58,6 +60,9 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
   const [dragging, setDragging] = useState(false);
   // "Começar rota?" aberto: o "Voltar" da busca some (a tela tem o próprio).
   const [picked, setPicked] = useState(false);
+  // Casa/Trabalho sendo definido: escolher um cliente ou lugar grava o endereço.
+  const [assign, setAssign] = useState<FixedSlot | null>(null);
+  const fixedNow = usePlaces();
 
   const animate = (to: 0 | 1, done?: () => void) =>
     Animated.timing(p, {
@@ -82,29 +87,64 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
       setPick(undefined);
       setQuery('');
       setNotice(null);
+      setAssign(null);
     });
   };
   useEffect(() => () => p.stopAnimation(), [p]);
 
   const go = (id: string) => {
+    const x = CLIENTS.find((k) => k.id === id);
+    if (x) noteRecent(fromClient(x));
     hide();
     mapNav({ rota: 'cliente', id });
+  };
+  const saveFixed = (slot: FixedSlot, at: { address: string; phone?: string; ref?: string }) => {
+    places.setFixed(slot, at);
+    setAssign(null);
+    setQuery('');
+    setNotice(null);
+    Keyboard.dismiss();
+  };
+  const goSaved = (sp: SavedPlace) => {
+    if (assign) return saveFixed(assign, { address: sp.address, phone: sp.phone, ref: sp.ref });
+    if (sp.ref && CLIENTS.some((k) => k.id === sp.ref)) {
+      noteRecent(sp);
+      hide();
+      mapNav({ rota: 'cliente', id: sp.ref });
+      return;
+    }
+    hide();
+    if (sp.kind === 'client') stops.goNow({ name: sp.title, address: sp.address, phone: sp.phone });
+    else
+      stops.goPlace(
+        { name: sp.title, address: sp.address },
+        { remember: sp.id !== 'home' && sp.id !== 'work' },
+      );
+  };
+  const startAssign = (slot: FixedSlot) => {
+    setAssign(slot);
+    setNotice(null);
+    setQuery('');
+    requestAnimationFrame(() => input.current?.focus());
   };
 
   const q = norm(query.trim());
   const results: MockClient[] = q
     ? CLIENTS.filter((x) => norm(`${x.tradeName} ${x.name} ${x.address} ${x.district}`).includes(q))
     : [];
-  const recent = CLIENTS.slice(0, 3);
   // App instalado com o Kyte logado: os clientes da busca são os do Kyte.
   const kyte = useKyteNames(query, open && q !== '');
   const [notice, setNotice] = useState<string | null>(null);
+  const toStop = (st: ExternalStop) => {
+    if (assign) return saveFixed(assign, st);
+    hide();
+    stops.goNow(st);
+  };
   const pickKyte = (name: string) => {
     const known = findCustomer(name);
     const address = known ? customerAddress(known) : null;
     if (known && address) {
-      hide();
-      stops.goNow({ name: known.name, address, phone: known.phone });
+      toStop({ name: known.name, address, phone: known.phone });
       return;
     }
     if (known) {
@@ -120,8 +160,7 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
           return;
         }
         setNotice(null);
-        hide();
-        stops.goNow({ name: client.name || name, address: client.address, phone: client.phone });
+        toStop({ name: client.name || name, address: client.address, phone: client.phone });
       })
       .catch((e: Error) => setNotice(e.message));
   };
@@ -136,8 +175,19 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
         key: x.id,
         title: x.tradeName,
         sub: x.address,
-        onPress: () => go(x.id),
+        onPress: () => pickMock(x.id),
       }));
+  const pickMock = (id: string) => {
+    const x = CLIENTS.find((k) => k.id === id);
+    if (assign && x) return saveFixed(assign, { address: fromClient(x).address, ref: x.id });
+    go(id);
+  };
+  const pickQuick = (x: QuickClient) =>
+    'kyte' in x.pick ? pickKyte(x.pick.kyte) : pickMock(x.pick.mock);
+  const saveFixedOff = (slot: FixedSlot) => {
+    places.setFixed(slot, null);
+    setAssign(null);
+  };
   const placeSearch = usePlaceSearch(open ? query : '');
 
   const openH = maxHeight;
@@ -195,7 +245,9 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
                 ref={input}
                 value={query}
                 onChangeText={setQuery}
-                placeholder="Buscar cliente ou endereço"
+                placeholder={
+                  assign ? `Endereço de ${FIXED_LABEL[assign]}` : 'Buscar cliente ou endereço'
+                }
                 placeholderTextColor={c.textSecondary}
                 autoCorrect={false}
                 style={[
@@ -236,6 +288,24 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
                   contentContainerStyle={{ gap: spacing[5], paddingBottom: PAD }}
                 >
                   {/* Trocar de conteúdo (início, rotas, resultados) tem a transição da aba do celular. */}
+                  {assign && (
+                    <View style={styles.assignHead}>
+                      <Text variant="body" tone="secondary" style={{ flex: 1, fontSize: 26 }}>
+                        Escolha um cliente ou lugar para {FIXED_LABEL[assign]}.
+                      </Text>
+                      {fixedNow[assign] && (
+                        <Touchable
+                          accessibilityRole="button"
+                          onPress={() => saveFixedOff(assign)}
+                          style={styles.cancel}
+                        >
+                          <Text variant="headline" color={c.danger} style={{ fontSize: 26 }}>
+                            Remover
+                          </Text>
+                        </Touchable>
+                      )}
+                    </View>
+                  )}
                   <Swap
                     id={q ? 'results' : view}
                     dir={!q && view === 'home' ? -1 : 1}
@@ -294,6 +364,7 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
                                 title={x.title}
                                 sub={[x.distance, x.sub].filter(Boolean).join(' · ')}
                                 onPress={() => {
+                                  if (assign) return saveFixed(assign, { address: x.label });
                                   hide();
                                   stops.goPlace({ name: x.title, address: x.label });
                                 }}
@@ -329,61 +400,47 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
                       </>
                     ) : (
                       <>
+                        {/* Busca reorganizada (01/12/2026): "Escolher cliente" e "Rotas
+                            montadas" já estão no cartão da direita, então aqui ficam os
+                            favoritos, a lista rápida de clientes e os recentes. */}
                         <Text variant="title2" style={styles.section}>
-                          Atalhos
+                          Favoritos
                         </Text>
-                        <View style={styles.shortcuts}>
-                          <Shortcut
-                            icon="people"
-                            label="Clientes"
-                            tint={t}
-                            onPress={() => {
-                              hide();
-                              router.replace({ pathname: '/kyte', params: { secao: 'clientes' } });
-                            }}
-                          />
-                          <Shortcut
-                            icon="trail-sign"
-                            label="Rotas"
-                            tint={t}
-                            onPress={() => setView('routes')}
-                          />
-                        </View>
-
-                        <Text variant="title2" style={styles.section}>
-                          Recentes
-                        </Text>
+                        <Favorites
+                          big
+                          routeSub={stops.saved[0] ? 'Começar' : 'Nenhuma montada'}
+                          onRoute={() => {
+                            setPick(stops.saved[0]?.id);
+                            setView('routes');
+                          }}
+                          onGo={goSaved}
+                          onAssign={startAssign}
+                        />
+                        <QuickClients
+                          big
+                          limit={4}
+                          notice={notice}
+                          onPick={pickQuick}
+                          groupStyle={{
+                            backgroundColor: t.group,
+                            borderRadius: INNER,
+                          }}
+                        />
+                        <RecentPlaces
+                          big
+                          onGo={goSaved}
+                          groupStyle={{ backgroundColor: t.group, borderRadius: INNER }}
+                        />
                         <OptionGroup outerRadius={OPEN.r} outerPadding={PAD}>
-                          {recent.map((x, i) => (
-                            <OptionRow
-                              key={x.id}
-                              first={i === 0}
-                              big
-                              icon="location"
-                              title={x.tradeName}
-                              sub={x.address}
-                              onPress={() => go(x.id)}
-                            />
-                          ))}
+                          <OptionRow
+                            first
+                            big
+                            icon="share-outline"
+                            title="Compartilhar localização"
+                            sub="Mandar onde estou pelo WhatsApp"
+                            onPress={() => void shareMyLocation()}
+                          />
                         </OptionGroup>
-
-                        {stops.saved.length > 0 && (
-                          <OptionGroup outerRadius={OPEN.r} outerPadding={PAD}>
-                            <OptionRow
-                              first
-                              big
-                              strong
-                              icon="play"
-                              title={`Começar: ${stops.saved[0]?.name ?? ''}`}
-                              sub="Última rota montada no celular"
-                              // Abre "Começar rota?" com a fila dessa rota (pedido de 29/11/2026).
-                              onPress={() => {
-                                setPick(stops.saved[0]?.id);
-                                setView('routes');
-                              }}
-                            />
-                          </OptionGroup>
-                        )}
                       </>
                     )}
                   </Swap>
@@ -402,29 +459,6 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
         </Animated.View>
       </Animated.View>
     </>
-  );
-}
-
-function Shortcut({
-  icon,
-  label,
-  tint,
-  onPress,
-}: {
-  icon: IconName;
-  label: string;
-  tint: ReturnType<typeof useTint>;
-  onPress: () => void;
-}) {
-  return (
-    <Touchable accessibilityRole="button" onPress={onPress} scaleTo={0.94} style={styles.shortcut}>
-      <View style={[styles.circle, { backgroundColor: tint.soft }]}>
-        <Icon name={icon} size={48} color={tint.ink} />
-      </View>
-      <Text variant="headline" numberOfLines={1} style={{ fontSize: 26, lineHeight: 32 }}>
-        {label}
-      </Text>
-    </Touchable>
   );
 }
 
@@ -464,5 +498,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  assignHead: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   back: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', height: 64 },
 });

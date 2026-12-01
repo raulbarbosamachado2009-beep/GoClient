@@ -29,6 +29,7 @@ import {
   type LatLng,
 } from '../map/routing';
 import { OptionGroup, OptionRow, SavedRoutes } from '../map/saved-routes';
+import { ShareHost } from '../map/share-host';
 import { SheetLock } from '../map/sheet-context';
 import { isPlace, useStops } from '../map/stops';
 import { districtOf, publishTrip } from '../map/trip';
@@ -386,6 +387,7 @@ export default function MapScreen() {
           </Presence>
         </BlurTargetProvider>
         <RouteLoading show={stops.starting !== null} />
+        <ShareHost />
       </View>
     );
   }
@@ -498,6 +500,7 @@ export default function MapScreen() {
         </MorphColumn>
       </View>
       <RouteLoading show={stops.starting !== null} />
+      <ShareHost />
     </View>
   );
 }
