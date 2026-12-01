@@ -21,8 +21,6 @@ import { concentric, spacing, useColors } from '../theme';
 import { Marquee } from '../ui/marquee';
 import { useSwap } from '../ui/motion';
 import { Avatar, Blur, Icon, type IconName, Text, Touchable } from '../ui/primitives';
-import { ClientHistory } from './client-history';
-import { LastSale } from './last-sale';
 import { useMapNav } from './map-nav';
 import { type PlaceResult, usePlaceSearch } from './place-search';
 import { FIXED_LABEL, fromClient, noteRecent, places, usePlaces } from './places';
@@ -33,6 +31,7 @@ import { SavedRoutes } from './saved-routes';
 import { Favorites, type QuickClient, QuickClients, RecentPlaces } from './search-parts';
 import { shareMyLocation } from './share-host';
 import { DraggedContext, REORDER_HANDLE, SheetLock, Tap } from './sheet-context';
+import { Situation } from './situation';
 import { type ExternalStop, isPlace, useStops } from './stops';
 
 /**
@@ -1241,10 +1240,10 @@ export function RouteSheet({
   // "Rota" troca o conteúdo do cartão (pedido e detalhes) pela lista das paradas.
   const sheet = useRef<SheetController | null>(null);
   const swap = useSwap();
-  const [view, setView] = useState<'client' | 'route' | 'last' | 'hist'>('client');
+  const [view, setView] = useState<'client' | 'route' | 'sit'>('client');
   const place = isPlace(client.id);
   // Cada opção troca o conteúdo da aba; tocar de novo volta para o cliente.
-  const show = (which: 'route' | 'last' | 'hist') => {
+  const show = (which: 'route' | 'sit') => {
     const next = view === which ? 'client' : which;
     swap.run(next === 'client' ? -1 : 1, () => setView(next));
     if (next !== 'client') sheet.current?.snap(2);
@@ -1338,7 +1337,8 @@ export function RouteSheet({
         </View>
       }
     >
-      {/* Opções da multimídia (01/12/2026): lista da rota, última venda, histórico e WhatsApp. */}
+      {/* Opções da multimídia: lista da rota, situação (01/12/2026: no lugar de última venda e
+          histórico) e WhatsApp. */}
       {!place && (
         <View style={styles.quickRow}>
           <Quick
@@ -1348,16 +1348,10 @@ export function RouteSheet({
             onPress={() => show('route')}
           />
           <Quick
-            icon="receipt"
-            label="Última venda"
-            active={view === 'last'}
-            onPress={() => show('last')}
-          />
-          <Quick
-            icon="receipt-outline"
-            label="Histórico"
-            active={view === 'hist'}
-            onPress={() => show('hist')}
+            icon="wallet"
+            label="Situação"
+            active={view === 'sit'}
+            onPress={() => show('sit')}
           />
           <Quick icon="logo-whatsapp" label="WhatsApp" onPress={() => openWhatsApp(client.phone)} />
         </View>
@@ -1389,19 +1383,12 @@ export function RouteSheet({
               }}
             />
           </>
-        ) : view === 'last' ? (
-          <LastSale
+        ) : view === 'sit' ? (
+          <Situation
             client={client}
             tile={c.fill}
             radius={CARD_INNER}
-            onClose={() => show('last')}
-          />
-        ) : view === 'hist' ? (
-          <ClientHistory
-            client={client}
-            tile={c.fill}
-            radius={CARD_INNER}
-            onClose={() => show('hist')}
+            onClose={() => show('sit')}
           />
         ) : place ? null : (
           <>

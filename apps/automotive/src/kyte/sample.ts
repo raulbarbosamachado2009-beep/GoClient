@@ -60,6 +60,17 @@ const customers: KyteCustomer[] = [
   c('c8', 'Edson Barbeiro Jd. Orly', '11 90000-0002', 0, 'Rua Orly, 33', 'Jd. Orly'),
   // Exemplo da comunicação financeira (fictício): devia R$ 100 e comprou R$ 50 hoje.
   c('c9', 'Claudio Barbeiro', '11 90000-0003', -150, 'Rua Exemplo, 10', 'Vila Clara'),
+  // Situação do cliente no Mapa (fictício): deve R$ 900 em duas vendas parceladas.
+  c(
+    'c10',
+    'Menezes Moda Masculina',
+    '(19) 98140-2277',
+    -900,
+    'Av. Brasil, 3380',
+    'Jardim Chapadão',
+  ),
+  c('c11', 'Ateliê Prado', '(19) 99655-0193', -480, '', ''),
+  c('c12', 'Boutique Albuquerque', '(19) 99812-4410', 0, '', ''),
 ];
 
 const day = 86_400_000;
@@ -145,6 +156,33 @@ const sales: KyteSale[] = [
   ]),
   s(14149, at(8, 15, 40), 22, 'Claudio Barbeiro', [['Pomada DANONINHO 150 gm', 4, 5.5]]),
   s(14150, at(3, 16, 5), 270, 'Adriana Distribuidora SBC', [['Aloka café', 2, 135]], 'Cartão'),
+  // Situação (fictício): o Menezes deve 600 de uma venda em 3x e 300 de outra em 2x (paga a 1ª).
+  {
+    ...s(
+      14161,
+      at(5, 14, 20),
+      600,
+      'Menezes Moda Masculina',
+      [
+        ['Camiseta Básica Algodão', 12, 30],
+        ['Calça Jeans Slim', 4, 60],
+      ],
+      'Venda Fiado',
+    ),
+    note: 'Parcelado em 3x de R$ 200,00\n1ª parcela: 10/12\n2ª parcela: 10/01\n3ª parcela: 10/02',
+  },
+  {
+    ...s(
+      14140,
+      at(20, 11, 5),
+      450,
+      'Menezes Moda Masculina',
+      [['Blusa Canelada', 10, 45]],
+      'Venda Fiado',
+    ),
+    note: '2x de R$ 225,00. 1ª paga em 20/11, 2ª vence em 20/12',
+  },
+  s(14141, at(16, 9, 40), 480, 'Ateliê Prado', [['Vestido Midi Linho', 4, 120]], 'Venda Fiado'),
 ];
 
 /**

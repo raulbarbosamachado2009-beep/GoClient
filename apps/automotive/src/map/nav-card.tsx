@@ -17,10 +17,9 @@ import { concentric, spacing, useColors } from '../theme';
 import { Marquee } from '../ui/marquee';
 import { appleEase, Swap } from '../ui/motion';
 import { Avatar, Blur, Icon, type IconName, Text, Touchable } from '../ui/primitives';
-import { ClientHistory } from './client-history';
-import { LastSale } from './last-sale';
 import { RouteQueue } from './route-queue';
 import { SheetLock } from './sheet-context';
+import { Situation } from './situation';
 import { isPlace } from './stops';
 
 /**
@@ -33,10 +32,13 @@ import { isPlace } from './stops';
  *
  * 01/12/2026 (pedido do usuário, comparando com a multimídia): o endereço aparece uma vez só,
  * embaixo do nome, numa linha que passa como letreiro. As opções são as do cartão da
- * multimídia: "Ver lista" (fila da rota, reordenável) e "Parada 1 de 5", Última venda
- * (comanda do Kyte), Histórico, WhatsApp e as setas de parada anterior/próxima. A lista, a
- * comanda e o histórico abrem dentro do próprio cartão, numa área com rolagem de altura fixa,
- * para o cartão não cobrir o mapa. Saíram o "Pedido" e o bloco "Endereço".
+ * multimídia: "Ver lista" (fila da rota, reordenável) e "Parada 1 de 5", Situação, WhatsApp e
+ * as setas de parada anterior/próxima. A lista e a situação abrem dentro do próprio cartão,
+ * numa área com rolagem de altura fixa, para o cartão não cobrir o mapa.
+ *
+ * 01/12/2026 (noite): saiu a palavra "Destino" e os botões ficam colados nas informações do
+ * cliente; "Última venda" e "Histórico" viraram um botão só, "Situação" (quanto o cliente deve,
+ * as vendas em aberto e a observação de cada uma, onde ficam as parcelas).
  *
  * Bordas concêntricas: cartão 52 de raio com 20 de margem → peças de dentro com 32.
  */
@@ -46,12 +48,14 @@ const INNER = concentric(R, PAD);
 /** Altura da linha de cima (foto, nome, endereço e o "×"). */
 const ROW = 84;
 const GAP = spacing[5];
+/** Espaço entre o nome e os botões: pequeno, para os botões ficarem perto do cliente. */
+const MID_GAP = spacing[3];
 const COLLAPSE_AFTER = 2000;
 
 type Level = 0 | 1 | 2;
 /** O que abre na parte de baixo do cartão. */
-type Panel = 'list' | 'last' | 'hist';
-/** Altura máxima da lista/comanda/histórico (rola por dentro). */
+type Panel = 'list' | 'sit';
+/** Altura máxima da lista/situação (rola por dentro). */
 const PANEL_MAX = 600;
 /** Botões quadrados das opções. */
 const SQ = 88;
@@ -89,7 +93,7 @@ export function NavCard({
   const hasQueue = queue.length > 1;
   const [width, setWidth] = useState(0);
   const [level, setLevel] = useState<Level>(0);
-  const [panel, setPanel] = useState<Panel>(hasQueue ? 'list' : 'last');
+  const [panel, setPanel] = useState<Panel>(hasQueue ? 'list' : 'sit');
   const [collapsed, setCollapsed] = useState(false);
   const [midH, setMidH] = useState(0);
   const [bigH, setBigH] = useState(0);
@@ -119,7 +123,7 @@ export function NavCard({
   const miniH = PAD * 2 + ROW;
   const target = !collapsed
     ? introH
-    : miniH + (level >= 1 ? GAP + midH : 0) + (level >= 2 ? bigH : 0);
+    : miniH + (level >= 1 ? MID_GAP + midH : 0) + (level >= 2 ? bigH : 0);
   useEffect(() => {
     Animated.timing(h, {
       toValue: target,
@@ -159,7 +163,7 @@ export function NavCard({
   };
   const goRef = useRef(go);
   goRef.current = go;
-  // Botões "Ver lista", "Última venda" e "Histórico": abrem (ou fecham) a parte de baixo.
+  // Botões "Ver lista" e "Situação": abrem (ou fecham) a parte de baixo.
   const toggle = (which: Panel) => {
     collapse();
     if (level === 2 && panel === which) {
@@ -234,7 +238,7 @@ export function NavCard({
     </Touchable>
   );
   const open = level === 2;
-  const topH = PAD + ROW + GAP + midH;
+  const topH = PAD + ROW + MID_GAP + midH;
 
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
@@ -278,11 +282,13 @@ export function NavCard({
           {/* Opções: as mesmas do cartão da multimídia. */}
           <Animated.View
             pointerEvents={collapsed && level >= 1 ? 'box-none' : 'none'}
-            style={[styles.section, { top: PAD + ROW + GAP, opacity: midO }]}
+            style={[styles.section, { top: PAD + ROW + MID_GAP, opacity: midO }]}
             onLayout={(e) => setMidH(e.nativeEvent.layout.height)}
           >
-            <View style={styles.line}>
-              {hasQueue ? (
+            {/* "Ver lista" e "Parada 1 de 5" só na rota; sem rota, os botões sobem para perto
+                do nome (sem a palavra "Destino"). */}
+            {hasQueue && (
+              <View style={styles.line}>
                 <Touchable
                   accessibilityRole="button"
                   accessibilityLabel={open && panel === 'list' ? 'Fechar lista' : 'Ver lista'}
@@ -294,40 +300,33 @@ export function NavCard({
                     {open && panel === 'list' ? 'Fechar lista' : 'Ver lista'}
                   </Text>
                 </Touchable>
-              ) : (
-                <View />
-              )}
-              <Text variant="callout" tone="secondary" numberOfLines={1} style={TYPE.sub}>
-                {stopLabel ?? (place ? 'Lugar' : 'Destino')}
-              </Text>
-            </View>
+                {stopLabel ? (
+                  <Text variant="callout" tone="secondary" numberOfLines={1} style={TYPE.sub}>
+                    {stopLabel}
+                  </Text>
+                ) : null}
+              </View>
+            )}
             {(!place || onPrevious || onNext) && (
               <View style={styles.actions}>
                 {!place && (
                   <Touchable
                     accessibilityRole="button"
-                    accessibilityLabel="Última venda"
-                    accessibilityState={{ selected: open && panel === 'last' }}
-                    onPress={() => toggle('last')}
+                    accessibilityLabel="Situação"
+                    accessibilityState={{ selected: open && panel === 'sit' }}
+                    onPress={() => toggle('sit')}
                     scaleTo={0.97}
                     style={[
                       styles.wide,
-                      { backgroundColor: open && panel === 'last' ? soft : tile },
+                      { backgroundColor: open && panel === 'sit' ? soft : tile },
                     ]}
                   >
-                    <Icon name="receipt" size={34} color={c.accent} />
+                    <Icon name="wallet" size={34} color={c.accent} />
                     <Text variant="headline" numberOfLines={1} style={TYPE.wide}>
-                      Última venda
+                      Situação
                     </Text>
                   </Touchable>
                 )}
-                {!place &&
-                  square(
-                    'receipt-outline',
-                    'Histórico',
-                    () => toggle('hist'),
-                    open && panel === 'hist',
-                  )}
                 {client.phone ? (
                   <Touchable
                     accessibilityRole="button"
@@ -375,7 +374,7 @@ export function NavCard({
           </Animated.View>
         </View>
 
-        {/* Parte de baixo: fila da rota, comanda da última venda ou histórico (rola por dentro). */}
+        {/* Parte de baixo: fila da rota ou a situação do cliente (rola por dentro). */}
         <Animated.View
           pointerEvents={collapsed && open ? 'box-none' : 'none'}
           style={[styles.section, { top: topH, opacity: bigO }]}
@@ -409,26 +408,13 @@ export function NavCard({
                     </View>
                   </ScrollView>
                 </SheetLock.Provider>
-              ) : panel === 'hist' ? (
-                <ScrollView
-                  style={{ maxHeight: PANEL_MAX }}
-                  showsVerticalScrollIndicator={false}
-                  nestedScrollEnabled
-                >
-                  <ClientHistory
-                    client={client}
-                    tile={tile}
-                    radius={INNER}
-                    onClose={() => setLevel(1)}
-                  />
-                </ScrollView>
               ) : (
                 <ScrollView
                   style={{ maxHeight: PANEL_MAX }}
                   showsVerticalScrollIndicator={false}
                   nestedScrollEnabled
                 >
-                  <LastSale
+                  <Situation
                     client={client}
                     tile={tile}
                     radius={INNER}

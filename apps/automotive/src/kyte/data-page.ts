@@ -123,6 +123,8 @@ export const DATA_HELPERS = String.raw`(function(){
     canceled: ['canceled', 'cancelled', 'isCanceled', 'isCancelled', 'cancelado'],
     seller: ['userName', 'sellerName', 'seller', 'vendedor', 'user', 'createdBy'],
     customer: ['customer', 'cliente', 'client', 'customerData'],
+    // Observação da venda (a Brasil Cosméticos anota as parcelas aqui).
+    note: ['observation', 'observations', 'observacao', 'observacoes', 'obs', 'saleNote', 'orderNote', 'note', 'notes', 'comment', 'comments', 'remarks'],
   };
 
   function kindOf(o) {
@@ -239,7 +241,7 @@ export const DATA_HELPERS = String.raw`(function(){
       return {
         id: str(pick(o, N.id, 1)), number: str(pick(o, N.number, 0)), date: time(pick(o, N.date, 1)),
         total: num(pick(o, N.total, 0)), payment: payName, seller: str(pick(o, N.seller, 0)),
-        canceled: cancel === true || /cancel/i.test(st),
+        canceled: cancel === true || /cancel/i.test(st), note: str(pick(o, N.note, 0)),
         customer: c && typeof c === 'object' ? { name: str(pick(c, N.name, 1)), phone: str(pick(c, N.phone, 1)), district: str(pick(c, N.district, 1)) } : (c ? { name: str(c), phone: '', district: '' } : null),
         items: Array.isArray(items) ? items.map(function(it){
           it = plain(it);

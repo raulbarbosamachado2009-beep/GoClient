@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 15:00 — **Ajustes funcionando**: toda opção faz algo de verdade (Conta com Kyte, WhatsApp e impressora; respostas por voz do Lucas; navegação com voz; modo offline; Permissões; Sobre com versão e download do APK novo; sair com confirmação). Antes, no mesmo dia: 14:45 — **Comanda do Kyte**: o botão PDF baixa o PDF da comanda (no Android grava em Download), o Email saiu, e a janela "Enviar para" para de rolar no último contato e entra e sai sem tranco. Antes, no mesmo dia: busca do Mapa reorganizada (14:33), mapa sem internet (07:45)._
+_Última atualização: 2026-12-01 19:25 — **Situação do cliente no Mapa**: no cartão do cliente (celular e multimídia) "Última venda" e "Histórico" viraram um botão só, **Situação**, que mostra quanto o cliente deve (Conta do Kyte), as vendas em aberto e a observação de cada venda (onde ficam as parcelas). Saiu a palavra "Destino" e os botões ficam colados nas informações do cliente. Antes, às 15:00: Ajustes funcionando (Conta, voz do Lucas, navegação com voz, modo offline, Permissões, Sobre, sair)._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -27,7 +27,7 @@ _Última atualização: 2026-12-01 15:00 — **Ajustes funcionando**: toda opç�
   "o Claudio pagou 75", "qual o saldo do Claudio". A CONTA do Kyte é a fonte oficial; o
   Lucas nunca registra venda, só recebimento, e sempre confirma o valor antes. Falta testar
   com a conta real do Kyte na multimídia.
-- **Mapa:** a rota ou o cliente escolhido continua no Mapa ao ir para outra aba e voltar. A busca tem Favoritos (Casa, Trabalho, Rota de hoje), clientes com tags de região e recentes com "…" (01/12).
+- **Mapa:** a rota ou o cliente escolhido continua no Mapa ao ir para outra aba e voltar. A busca tem Favoritos (Casa, Trabalho, Rota de hoje), clientes com tags de região e recentes com "…" (01/12). No cartão do cliente, o botão **Situação** mostra quanto ele deve, as vendas em aberto e a observação delas (parcelas) (01/12).
   Chegada/min/km vêm da rota real no app; no Preview são números de exemplo.
   A busca separa "Clientes" e "Lugares" (qualquer endereço); zoom só na pinça (sem + e −).
   **Sem internet (01/12):** com o mapa da região baixado em Ajustes → Mapa sem internet, o
@@ -40,6 +40,33 @@ _Última atualização: 2026-12-01 15:00 — **Ajustes funcionando**: toda opç�
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-12-01 19:25 — Situação do cliente no cartão do Mapa
+
+Pedido do usuário: tirar a palavra "Destino", trocar "Última venda" e o botão da comanda por
+um botão **Situação** e deixar os botões mais perto das informações do cliente. A Situação
+mostra quanto o cliente deve e por quê; como a Brasil Cosméticos anota as parcelas na
+observação da venda, a observação aparece junto.
+
+- **Cartão do cliente** (celular navegando, aba do celular, multimídia com e sem rota): um
+  botão "Situação" no lugar de "Última venda" e "Histórico"; o WhatsApp continua. Sem rota,
+  não há mais a linha com "Destino" (na rota continua "Ver lista" e "Parada 1 de 5") e os
+  botões sobem para perto do nome.
+- **Situação:** "Deve R$ 900,00 · de 2 vendas em aberto" (ou "Sem dívidas" / crédito). O valor
+  vem do saldo da Conta do Kyte; sem saldo, é calculado pelas vendas fiado menos os
+  recebimentos registrados pelo Lucas. Embaixo, "Por que deve": as vendas fiado mais recentes
+  até cobrir a dívida (a mais antiga pode aparecer como "falta R$ 300,00, de R$ 450,00"),
+  cada uma com data, número, itens e a **observação inteira**, com o número de parcelas
+  quando dá para ler ("Observação · 3x"). Tocar numa venda abre a comanda no Kyte. Outras
+  vendas recentes com observação aparecem em seguida.
+- **Kyte:** a leitura das vendas agora traz a observação (`note`), e a venda feita pelo
+  GoClient guarda a observação do carrinho.
+- Código: `customerSituation`, `customerFor` e `installmentsIn` em `kyte/model.ts` (+ testes),
+  `map/situation.tsx` (novo), `map/nav-card.tsx`, `map/phone-sheet.tsx`, `screens/mapa.tsx`;
+  saíram `map/last-sale.tsx` e `map/client-history.tsx`. Exemplos do Preview em
+  `kyte/sample.ts` (Menezes Moda Masculina deve R$ 900 em duas vendas parceladas).
+- Falta conferir com a conta real do Kyte o nome do campo da observação e do pagamento
+  fiado.
 
 ### 2026-12-01 14:45 — Comanda: PDF baixa o arquivo, sem Email, "Enviar para" corrigido
 
