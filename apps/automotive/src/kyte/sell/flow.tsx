@@ -925,7 +925,7 @@ function CustomerPage({
           alignItems: 'center',
           gap: 16,
           paddingHorizontal: s.pad,
-          backgroundColor: '#F2F2F7',
+          backgroundColor: '#F4F6F8',
         }}
       >
         <Touchable onPress={() => setQ('')} accessibilityLabel="Limpar busca">
@@ -979,7 +979,7 @@ function CustomerPage({
                 paddingRight: s.pad - 8,
                 borderBottomWidth: 1,
                 borderBottomColor: KY.line,
-                backgroundColor: on ? '#E5F1FF' : KY.card,
+                backgroundColor: on ? '#E6FAF4' : KY.card,
               }}
             >
               <View style={{ flex: 1, gap: 4 }}>
@@ -995,7 +995,7 @@ function CustomerPage({
               <KIcon
                 name="logo-whatsapp"
                 size={s.icon + 2}
-                color={item.phone ? KY.wa : '#C7C7CC'}
+                color={item.phone ? KY.wa : '#C9CFD6'}
               />
               <KIcon name="chevron-forward" size={s.icon - 6} color={KY.sub} />
             </Touchable>
@@ -1048,7 +1048,7 @@ function CartPage({
         }
       />
       <ScrollView
-        style={{ flex: 1, backgroundColor: '#F2F2F7' }}
+        style={{ flex: 1, backgroundColor: '#EEF1F4' }}
         contentContainerStyle={{ paddingBottom: 20 }}
       >
         {top}
@@ -1147,7 +1147,7 @@ function CartRow({
   return (
     <View
       style={{
-        backgroundColor: open ? KY.card : dim ? '#F2F2F7' : KY.card,
+        backgroundColor: open ? KY.card : dim ? '#F7F8FA' : KY.card,
         opacity: dim ? 0.55 : 1,
         borderBottomWidth: 1,
         borderBottomColor: KY.line,
@@ -1346,7 +1346,7 @@ function DiscountPage({
       <View
         style={{
           flexDirection: 'row',
-          backgroundColor: '#E5E5EA',
+          backgroundColor: '#E9ECF0',
           borderRadius: r,
           padding: 4,
           width: s.phone ? 360 : 480,
@@ -1450,7 +1450,7 @@ function NotePage({
           ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
         }}
       />
-      <View style={{ backgroundColor: '#F2F2F7' }}>
+      <View style={{ backgroundColor: '#F4F6F8' }}>
         <Touchable
           onPress={() => setShow((x) => !x)}
           scaleTo={0.99}
@@ -1609,7 +1609,7 @@ function PaymentPage({
               borderRightWidth: i % 3 === 2 ? 0 : 1,
               borderBottomWidth: 1,
               borderColor: KY.line,
-              backgroundColor: on ? '#E5F1FF' : KY.card,
+              backgroundColor: on ? '#E6FAF4' : KY.card,
               opacity: ok ? 1 : 0.35,
             }}
           >

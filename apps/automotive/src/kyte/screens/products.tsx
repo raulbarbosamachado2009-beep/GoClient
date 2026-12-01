@@ -184,7 +184,7 @@ export function ProductDetail({ id }: { id: string }) {
         />
         <View
           style={{
-            backgroundColor: '#E5E5EA',
+            backgroundColor: '#E4E8ED',
             borderRadius: 18,
             padding: 22,
             alignItems: 'center',
@@ -198,7 +198,7 @@ export function ProductDetail({ id }: { id: string }) {
                 width: s.phone ? 300 : 280,
                 borderRadius: 14,
                 overflow: 'hidden',
-                backgroundColor: '#8E8E93',
+                backgroundColor: '#525D6E',
               }}
             >
               <View
@@ -213,11 +213,11 @@ export function ProductDetail({ id }: { id: string }) {
                   {p.name}
                 </Text>
               </View>
-              <View style={{ backgroundColor: KY.card, padding: 14 }}>
-                <Text size={s.sub} weight="semibold" color={KY.ink} lines={1}>
+              <View style={{ backgroundColor: '#46505F', padding: 14 }}>
+                <Text size={s.sub} weight="semibold" color="#FFFFFF" lines={1}>
                   {p.name}
                 </Text>
-                <Text size={s.sub} color={KY.sub}>
+                <Text size={s.sub} color="#FFFFFF">
                   {brl(p.price)}
                 </Text>
               </View>

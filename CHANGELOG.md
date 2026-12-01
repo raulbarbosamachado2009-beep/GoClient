@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 15:20 — **Design system da Apple, rodada 2 (em teste, PR #46)**: Kyte no estilo Apple (fundo agrupado, azul do sistema, abas em controle segmentado, botões em cápsula), opção "Nomes das abas" em Ajustes → Aparência (celular) e barra de abas do iOS 26. Para voltar ao visual de antes, peça "retroceder o design Apple" (ponto de retorno: commit `c55b57f`). Antes, no mesmo dia: Ajustes com todas as opções funcionando (15:00), comanda com PDF (14:45), busca do Mapa sem repetições (14:33), mapa sem internet (07:45)._
+_Última atualização: 2026-12-01 19:25 — **Design system da Apple (em teste, PR #46)**: o Kyte voltou ao design oficial do Kyte (pedido do usuário); o resto do app segue no estilo Apple. Ajustes no celular vai até o rodapé, por trás da barra de abas. Opção "Nomes das abas" em Ajustes → Aparência. Para voltar ao visual de antes, peça "retroceder o design Apple" (ponto de retorno: commit `c55b57f`)._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -40,6 +40,18 @@ _Última atualização: 2026-12-01 15:20 — **Design system da Apple, rodada 2 
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-12-01 19:25 — Kyte volta ao design oficial; Ajustes até o rodapé
+
+Pedido do usuário: não mexer no design do Kyte (fica como o Kyte oficial, nada no estilo
+Apple); o resto do app continua no estilo Apple. E a página de Ajustes não deve ficar cortada
+em cima da barra de abas.
+
+- **Kyte:** desfeita a rodada 2 do design Apple nas telas do Kyte (`kyte/ui.tsx`,
+  `kyte/screens/*`, `kyte/sell/*` iguais à main): verde do Kyte, cartão escuro do Início,
+  abas com sublinhado, como antes.
+- **Ajustes (celular):** a página vai até o rodapé da tela, passando por trás da barra de abas
+  flutuante; a última linha ("Sair da conta") para acima da barra.
 
 ### 2026-12-01 15:20 — Design system da Apple, rodada 2: Kyte e nomes das abas
 

@@ -133,7 +133,7 @@ function ReceiptView({
         scaleTo={0.99}
         onPress={() => onSettings(false)}
         style={{
-          backgroundColor: '#E5E5EA',
+          backgroundColor: '#E7EAEE',
           paddingTop: s.phone ? top : 0,
           height: (s.phone ? 72 : 88) + (s.phone ? top : 0),
           flexDirection: 'row',
@@ -484,7 +484,7 @@ function PrinterSettings({
               flexDirection: 'row',
               alignItems: 'center',
               gap: 16,
-              backgroundColor: '#E5F1FF',
+              backgroundColor: '#E6FAF4',
               borderRadius: s.phone ? 20 : 26,
               padding: s.phone ? 20 : 24,
             }}
@@ -531,7 +531,7 @@ function PrinterSettings({
             <View
               style={{
                 flexDirection: 'row',
-                backgroundColor: '#E5E5EA',
+                backgroundColor: '#E9ECF0',
                 borderRadius: s.phone ? 18 : 24,
                 padding: 4,
                 gap: 4,

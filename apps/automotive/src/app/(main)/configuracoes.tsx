@@ -12,7 +12,7 @@ import { useOfflineModel } from '../../havena/offline-model';
 import { describeModel, modelFraction } from '../../havena/offline-model-rules';
 import { useOfflineVoice } from '../../havena/offline-voice';
 import { useWakeEnabled } from '../../havena/settings';
-import { usePhone } from '../../layout/form-factor';
+import { usePhone, useTabBarSpace } from '../../layout/form-factor';
 import { OfflineMapSection } from '../../map/offline/settings-section';
 import {
   AccountAvatar,
@@ -66,6 +66,8 @@ export default function SettingsScreen() {
     return () => sub.remove();
   }, [page, open]);
   const fade = useEdgeFade();
+  const phone = usePhone();
+  const tabSpace = useTabBarSpace();
   return (
     <View style={styles.page}>
       {page ? (
@@ -78,7 +80,9 @@ export default function SettingsScreen() {
           ref={scroll}
           {...fade.scrollProps}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scroll}
+          // Celular: a página vai até o rodapé, por trás da barra de abas; a última linha
+          // para acima dela.
+          contentContainerStyle={[styles.scroll, phone && { paddingBottom: tabSpace + spacing[6] }]}
         >
           <Swap id={page ?? 'lista'} dir={page ? 1 : -1}>
             {page ? (
