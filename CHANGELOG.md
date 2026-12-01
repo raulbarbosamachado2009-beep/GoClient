@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 19:20 — **WhatsApp, menu de segurar (terceira rodada)**: as opções não cobrem mais a barra de digitar nem o cabeçalho; sem espaço, vão para o lado ou viram uma barra compacta; fundo mais escuro. Antes: 15:25 mensagem parada, reações, ligação igual ao iPhone e Preview mais leve; 15:00 Ajustes funcionando. Falta testar no aparelho._
+_Última atualização: 2026-12-01 19:55 — **WhatsApp mais fiel ao original na main (PR #47)**: menu de segurar com a mensagem parada e sem cobrir a barra de digitar, reações aparecendo no Safari, Conversas/Encaminhar/ligação como no WhatsApp do iPhone, faixa da ligação minimizada e sem zoom nos campos. Antes, 19:30: app fluido de novo. Falta testar no aparelho._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -40,6 +40,28 @@ _Última atualização: 2026-12-01 19:20 — **WhatsApp, menu de segurar (tercei
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-12-01 19:30 — App fluido de novo (Preview e multimídia)
+
+Pedido do usuário: o app, até no Preview, estava travando e menos fluido. Medido com o
+Preview em Chrome com a CPU 4× mais lenta (como um celular), comparando a main de hoje com a
+de antes das mudanças do dia e com o design Apple + WhatsApp (#46 e #47).
+
+- **Causa principal:** o fundo desfocado atrás das páginas da multimídia (`PageBackdrop`)
+  tirava uma "foto" da página copiando a página inteira (html-to-image) logo ao trocar de aba
+  (duas vezes) e depois a cada 3 s. No WhatsApp e no Kyte cada cópia travava a tela por
+  0,5 a 1,5 s. Agora no Preview o fundo é a cor do tema, sem cópia
+  (`shell/page-backdrop.web.tsx`); no aparelho a foto continua, mas só ao trocar de aba e a
+  cada 15 s (a mesma mudança do PR #47). Resultado medido ao abrir o WhatsApp: de 8 para 81
+  quadros desenhados no mesmo 1,5 s, e nada de travadas com a página parada (antes ~1 s de
+  travada a cada 3 s).
+- **Mapa:** os cartões que mudam de forma (busca, coluna da direita, botão Encerrar, cartão
+  da navegação) e as trocas com `Morph` guardavam, parados, uma camada de vidro invisível e
+  um `filter: blur(0px)`, que obrigam o navegador a redesenhar o cartão à parte. Agora o
+  desfoque de movimento só existe durante a animação (`useMotionBlur` em `ui/motion.tsx`).
+  O Mapa da multimídia passou de 12 para 3 camadas de desfoque com a tela parada.
+- Nenhuma função saiu. As mudanças do dia (Ajustes, busca do Mapa, comanda) não pioraram os
+  tempos; o peso vinha do fundo desfocado somado às páginas mais pesadas do WhatsApp.
 
 ### 2026-12-01 19:20 — WhatsApp: menu de segurar sem cobrir a barra de digitar
 
