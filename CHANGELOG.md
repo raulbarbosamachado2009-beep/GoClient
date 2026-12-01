@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 20:05 — **WhatsApp mais fiel ao original na main (PR #47)**: menu de segurar com a mensagem parada e sem cobrir a barra de digitar, reações aparecendo no Safari, Conversas/Encaminhar/ligação como no WhatsApp do iPhone, faixa da ligação minimizada e sem zoom nos campos. Antes: cartão do cliente com Situação (20:00) e app fluido de novo (19:30). Falta testar no aparelho._
+_Última atualização: 2026-12-01 20:10 — **Design system da Apple na main (PR #46)**: barra de abas do iOS 26 com nomes (dá para ocultar em Ajustes → Aparência), botões, buscas e seletores em cápsula, listas e títulos do iOS; o Kyte mantém o design oficial do Kyte e o WhatsApp o do WhatsApp. Ajustes no celular vai até o rodapé. Para voltar ao visual de antes, peça "retroceder o design Apple" (reverter o PR #46). Antes, no mesmo dia: **WhatsApp mais fiel ao original na main (PR #47)**: menu de segurar com a mensagem parada e sem cobrir a barra de digitar, reações aparecendo no Safari, Conversas/Encaminhar/ligação como no WhatsApp do iPhone, faixa da ligação minimizada e sem zoom nos campos; **Cartão do cliente no celular**: um cliente só não mostra Lista de outros, Situação fecha tocando no próprio botão e a aba fica do tamanho do conteúdo; **App fluido de novo**: o fundo desfocado atrás das páginas da multimídia deixou de copiar a página a cada troca de aba e a cada 3 s no Preview (isso travava a tela por até 1,5 s, principalmente no WhatsApp e no Kyte); no aparelho a cópia passa a ser a cada 15 s. Os desfoques de movimento do Mapa só existem durante a animação. Antes, no mesmo dia: 15:00 — **Ajustes funcionando**: toda opção faz algo de verdade. 14:45 — **Comanda do Kyte** com PDF. Busca do Mapa reorganizada (14:33), mapa sem internet (07:45)._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -103,6 +103,32 @@ de antes das mudanças do dia e com o design Apple + WhatsApp (#46 e #47).
   O Mapa da multimídia passou de 12 para 3 camadas de desfoque com a tela parada.
 - Nenhuma função saiu. As mudanças do dia (Ajustes, busca do Mapa, comanda) não pioraram os
   tempos; o peso vinha do fundo desfocado somado às páginas mais pesadas do WhatsApp.
+### 2026-12-01 19:25 — Kyte volta ao design oficial; Ajustes até o rodapé
+
+Pedido do usuário: não mexer no design do Kyte (fica como o Kyte oficial, nada no estilo
+Apple); o resto do app continua no estilo Apple. E a página de Ajustes não deve ficar cortada
+em cima da barra de abas.
+
+- **Kyte:** desfeita a rodada 2 do design Apple nas telas do Kyte (`kyte/ui.tsx`,
+  `kyte/screens/*`, `kyte/sell/*` iguais à main): verde do Kyte, cartão escuro do Início,
+  abas com sublinhado, como antes.
+- **Ajustes (celular):** a página vai até o rodapé da tela, passando por trás da barra de abas
+  flutuante; a última linha ("Sair da conta") para acima da barra.
+
+### 2026-12-01 15:20 — Design system da Apple, rodada 2: Kyte e nomes das abas
+
+Pedido do usuário: a primeira rodada mudou pouco (só a barra de abas); aprofundar o visual
+da Apple e poder ligar/desligar os nomes das abas.
+
+- **Kyte no estilo Apple:** fundo agrupado cinza-claro, cartões brancos com cantos de 26,
+  rótulos com as cores de sistema e o azul do sistema no lugar do verde/azul-ardósia do Kyte.
+  O Início deixa de ter o cartão escuro (valor do dia em preto, "Hoje" em cinza). Abas da
+  venda (Itens/Detalhes/Cliente) viram controle segmentado; botões em cápsula, "+" redondo,
+  "Voltar" em azul, sem textos em caixa alta. Código: `kyte/ui.tsx` (paleta `KY`),
+  `kyte/screens/*`, `kyte/sell/*`.
+- **Ajustes → Aparência → Nomes das abas** (só no celular): liga/desliga os nomes embaixo
+  dos ícones do menu. Fica salvo no aparelho (`shell/tab-labels.ts`).
+- Volta ao visual anterior: reverter o PR #46 (ponto de retorno `c55b57f`).
 
 ### 2026-12-01 19:20 — WhatsApp: menu de segurar sem cobrir a barra de digitar
 
@@ -216,6 +242,24 @@ localização" não faziam nada.
   `map/share-host.tsx` ("Enviar para" por cima do Mapa), `map/phone-sheet.tsx`,
   `map/car-search.tsx`, `map/stops.tsx` (grava os recentes).
 - Falta testar no aparelho: a localização atual (GPS) no texto compartilhado.
+### 2026-12-01 14:35 — Design system da Apple (para testar)
+
+Pedido do usuário: deixar o app com a cara da Apple (iOS 26), no celular e na multimídia,
+podendo voltar atrás se não gostar. O WhatsApp fica de fora (segue o visual do WhatsApp).
+
+- **Ponto de retorno:** commit `c55b57f` (última versão da main antes desta mudança). Para
+  voltar, basta reverter o PR "Design system da Apple"; as outras mudanças do dia continuam.
+- **Barra de abas do celular:** como no iOS 26, cada aba tem símbolo cheio monocromático e o
+  nome embaixo (Mapa, Kyte, Lucas, WhatsApp, Ajustes); a aba ativa fica no azul do sistema.
+- **Componentes:** botões, campos de busca e controle segmentado em cápsula; listas agrupadas
+  com cantos mais arredondados no celular (na multimídia continuam concêntricas à moldura);
+  células com a altura do iOS no celular; título grande de 34 pt, sem a linha de subtítulo
+  embaixo (fica só para leitores de tela).
+- **Tokens (`@goclient/design-tokens`):** cores de sistema da Apple no escuro e no claro
+  (`lightColors`), escala do Dynamic Type com o espaçamento entre letras do SF Pro, raio de
+  26 e molas no estilo do iOS.
+- O mapa não mudou (nada a mais é desenhado nele). Código: `ui/primitives.tsx`,
+  `shell/tab-bar.tsx`, `packages/design-tokens`. Documentação em `docs/design.md`.
 
 ### 2026-12-01 14:30 — Ajustes: toda opção com função de verdade
 
