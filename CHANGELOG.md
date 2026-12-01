@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 15:00 — **Ajustes funcionando**: toda opção faz algo de verdade (Conta com Kyte, WhatsApp e impressora; respostas por voz do Lucas; navegação com voz; modo offline; Permissões; Sobre com versão e download do APK novo; sair com confirmação). Antes, no mesmo dia: 14:45 — **Comanda do Kyte**: o botão PDF baixa o PDF da comanda (no Android grava em Download), o Email saiu, e a janela "Enviar para" para de rolar no último contato e entra e sai sem tranco. Antes, no mesmo dia: busca do Mapa reorganizada (14:33), mapa sem internet (07:45)._
+_Última atualização: 2026-12-01 15:15 — **"Enviar para" por cima de tudo**: ao compartilhar a localização ou a comanda, a tela toda escurece (barra lateral e barra de abas também) e a janela fica dentro da moldura da tela, com os cantos arredondados. Antes: 2026-12-01 15:00 — **Ajustes funcionando**: toda opção faz algo de verdade (Conta com Kyte, WhatsApp e impressora; respostas por voz do Lucas; navegação com voz; modo offline; Permissões; Sobre com versão e download do APK novo; sair com confirmação). Antes, no mesmo dia: 14:45 — **Comanda do Kyte**: o botão PDF baixa o PDF da comanda (no Android grava em Download), o Email saiu, e a janela "Enviar para" para de rolar no último contato e entra e sai sem tranco. Antes, no mesmo dia: busca do Mapa reorganizada (14:33), mapa sem internet (07:45)._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -40,6 +40,19 @@ _Última atualização: 2026-12-01 15:00 — **Ajustes funcionando**: toda opç�
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-12-01 15:15 — "Enviar para" escurece a tela toda e fica dentro da moldura
+
+Pedido do usuário: no "Compartilhar localização" do Mapa, o fundo escurecia menos o menu de
+navegação, e a janela tinha de ficar dentro da moldura da tela, com os cantos arredondados.
+
+- A janela "Enviar para" (Mapa e comanda do Kyte) agora abre numa camada por cima da tela
+  inteira (`ui/portal.tsx`, `PortalHost` no layout principal, acima das barras e abaixo do
+  Lucas): o escuro cobre também a barra lateral da multimídia e a barra de abas do celular.
+- Multimídia: a janela é um cartão solto no meio da tela, com os quatro cantos arredondados
+  e a mesma folga em cima e embaixo. Celular: sobe de baixo até perto da câmera, como as
+  folhas do iOS, por cima da barra de abas.
+- Conferido no Preview (multimídia 1280×600 e celular 390×844), no Mapa e na comanda.
 
 ### 2026-12-01 14:45 — Comanda: PDF baixa o arquivo, sem Email, "Enviar para" corrigido
 
