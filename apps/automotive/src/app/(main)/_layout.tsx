@@ -61,7 +61,8 @@ export default function MainLayout() {
   const frame = (s: string): ViewStyle => {
     const underBar = s === 'mapa';
     const waFull = phone && s === 'whatsapp';
-    const fullHeight = underBar || s === 'kyte' || waFull;
+    // Ajustes (celular): a lista vai até o rodapé, passando por trás da barra de abas (01/12).
+    const fullHeight = underBar || s === 'kyte' || waFull || (phone && s === 'configuracoes');
     // Multimídia: as outras páginas ficam numa moldura de cantos arredondados, como o painel
     // do Mapa (mesmo raio e mesmo afastamento da barra lateral e das bordas).
     if (!phone && !underBar)

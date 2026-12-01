@@ -152,6 +152,8 @@ export function Button({
         styles.button,
         {
           height: size === 'md' ? layout.touch - 4 : 84,
+          // iOS 26: botões em cápsula.
+          borderRadius: size === 'md' ? (layout.touch - 4) / 2 : 42,
           backgroundColor: l.bg,
           opacity: rest.disabled ? 0.4 : 1,
         },
@@ -338,7 +340,7 @@ export function SearchField({
       style={[
         styles.search,
         { backgroundColor: background ?? c.fill },
-        compact && { height: 72 },
+        compact && { height: 72, borderRadius: 36 },
         style,
       ]}
     >
@@ -466,11 +468,18 @@ export function Group({
   inset?: number;
 }) {
   const c = useColors();
+  const phone = usePhone();
   const items = (Array.isArray(children) ? children : [children]).filter(Boolean);
   return (
     <View
       style={[
-        { backgroundColor: c.grouped, borderRadius: layout.radius.lg, overflow: 'hidden' },
+        {
+          backgroundColor: c.grouped,
+          // iOS 26: listas agrupadas com cantos bem arredondados. Na multimídia o raio segue
+          // a moldura da página (48 − 24 de margem), para as bordas ficarem concêntricas.
+          borderRadius: phone ? GROUP_RADIUS_PHONE : layout.radius.lg,
+          overflow: 'hidden',
+        },
         style,
       ]}
     >
@@ -541,7 +550,7 @@ export function Row({
   );
   // Sem ação, a linha é só um contêiner: controles dentro dela (interruptor, seletor)
   // continuam recebendo toques normalmente.
-  const rowStyle = [styles.row, !phone && styles.rowCar];
+  const rowStyle = [styles.row, phone ? styles.rowPhone : styles.rowCar];
   if (!onPress) return <View style={rowStyle}>{content}</View>;
   return (
     <Pressable
@@ -610,22 +619,31 @@ export function Separator({ inset = 0 }: { inset?: number }) {
   );
 }
 
-/** Cabeçalho de página: título grande e subtítulo, ações à direita. */
+/**
+ * Cabeçalho de página com título grande, como no iOS: só o título, em SF Pro Display
+ * Bold, com as ações à direita. O subtítulo (contexto da página) fica para leitores de
+ * tela, sem poluir o topo.
+ */
 export function PageHeader({
   title,
   subtitle,
   right,
 }: {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   right?: ReactNode;
 }) {
+  const phone = usePhone();
   return (
     <View style={styles.header}>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="largeTitle">{title}</Text>
-        <Text variant="callout" tone="secondary">
-          {subtitle}
+      <View style={{ flex: 1 }} accessibilityLabel={subtitle ? `${title}. ${subtitle}` : title}>
+        <Text
+          variant="largeTitle"
+          accessibilityRole="header"
+          numberOfLines={1}
+          style={phone ? styles.largeTitlePhone : undefined}
+        >
+          {title}
         </Text>
       </View>
       {right}
@@ -731,6 +749,9 @@ function lighten(hex: string, amount: number): string {
   return `#${ch(16)}${ch(8)}${ch(0)}`;
 }
 
+/** Raio das listas agrupadas no celular (≈ 26 pt do iOS 26 na tela de 720). */
+const GROUP_RADIUS_PHONE = 44;
+
 /** Textos das linhas de lista, maiores para tocar e ler no carro. */
 const rowText = StyleSheet.create({
   title: { fontSize: 38, lineHeight: 46 },
@@ -760,21 +781,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing[2],
   },
+  // Campo de busca em cápsula, como no iOS 26.
   search: {
     height: 88,
-    borderRadius: layout.radius.md,
-    paddingHorizontal: spacing[5],
+    borderRadius: 44,
+    paddingHorizontal: spacing[6],
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[3],
   },
-  segmented: { height: 84, borderRadius: 20, padding: 4, flexDirection: 'row' },
+  // iOS 26: controle segmentado em cápsula, com o polegar também em cápsula (concêntrico).
+  segmented: { height: 84, borderRadius: 42, padding: 4, flexDirection: 'row' },
   thumb: {
     position: 'absolute',
     top: 4,
     left: 4,
     bottom: 4,
-    borderRadius: 16,
+    borderRadius: 38,
     shadowColor: '#000',
     shadowOpacity: 0.12,
     shadowRadius: 6,
@@ -807,6 +830,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[6],
     paddingVertical: spacing[4],
   },
+  // Celular: altura de célula do iOS (44 pt sem subtítulo; cresce com ele).
+  rowPhone: { minHeight: 96, paddingVertical: spacing[3], gap: spacing[5] },
   // Multimídia: linhas mais altas (Ajustes e listas).
   rowCar: { minHeight: 168, paddingHorizontal: spacing[8] },
   sectionHeader: {
@@ -817,4 +842,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing[2],
   },
   header: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing[6] },
+  // Título grande do iOS (34 pt) na tela de 720 do celular.
+  largeTitlePhone: { fontSize: 62, lineHeight: 74, letterSpacing: 0.4 },
 });
