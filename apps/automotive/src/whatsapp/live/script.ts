@@ -176,12 +176,12 @@ export const WHATSAPP_LIVE_SCRIPT = String.raw`
     if (thumbs[id]) return thumbs[id];
     try {
       if (!img.complete || !img.naturalWidth) return '';
-      var k = Math.min(1, 320 / Math.max(img.naturalWidth, img.naturalHeight));
+      var k = Math.min(1, 240 / Math.max(img.naturalWidth, img.naturalHeight));
       var c = document.createElement('canvas');
       c.width = Math.round(img.naturalWidth * k);
       c.height = Math.round(img.naturalHeight * k);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      thumbs[id] = c.toDataURL('image/jpeg', 0.7);
+      thumbs[id] = c.toDataURL('image/jpeg', 0.6);
       return thumbs[id];
     } catch (e) { return ''; }
   };

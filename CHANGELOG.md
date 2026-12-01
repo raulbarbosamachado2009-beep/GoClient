@@ -106,6 +106,8 @@ coerentes. Sem deixar o app pesado.
   volume vem do microfone que o WhatsApp Web está usando.
 - **Leveza:** a leitura roda a cada 0,7 s só com a aba WhatsApp aberta (nas outras abas só a
   bolinha de não lidas) e só manda dados quando mudam.
+  07:35: também para com o app em segundo plano, e as miniaturas das fotos ficaram menores
+  (240 px), para o app não travar (reforço do usuário).
 - Testes: `whatsapp/sim/msg-ops.test.ts`. Conferido no Preview (celular e multimídia). **Falta
   testar no Android com a conta real:** o WhatsApp Web muda de tempos em tempos e a leitura
   depende das marcas da página; se algo falhar, o WhatsApp Web original continua acessível.
