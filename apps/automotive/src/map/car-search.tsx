@@ -10,11 +10,15 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { kyteAgent } from '../kyte/agent';
+import { customerAddress, findCustomer } from '../kyte/store';
 import { CLIENTS, type MockClient } from '../mocks/data';
 import { concentric, layout, spacing, type, useColors } from '../theme';
 import { appleEase, Swap } from '../ui/motion';
 import { Blur, Icon, type IconName, Text, Touchable } from '../ui/primitives';
 import { useMapNav } from './map-nav';
+import { useKyteNames } from './phone-sheet';
+import { usePlaceSearch } from './place-search';
 import { OptionGroup, OptionRow, SavedRoutes, useTint } from './saved-routes';
 import { SheetLock } from './sheet-context';
 import { useStops } from './stops';
@@ -77,6 +81,7 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
       setView('home');
       setPick(undefined);
       setQuery('');
+      setNotice(null);
     });
   };
   useEffect(() => () => p.stopAnimation(), [p]);
@@ -91,6 +96,49 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
     ? CLIENTS.filter((x) => norm(`${x.tradeName} ${x.name} ${x.address} ${x.district}`).includes(q))
     : [];
   const recent = CLIENTS.slice(0, 3);
+  // App instalado com o Kyte logado: os clientes da busca são os do Kyte.
+  const kyte = useKyteNames(query, open && q !== '');
+  const [notice, setNotice] = useState<string | null>(null);
+  const pickKyte = (name: string) => {
+    const known = findCustomer(name);
+    const address = known ? customerAddress(known) : null;
+    if (known && address) {
+      hide();
+      stops.goNow({ name: known.name, address, phone: known.phone });
+      return;
+    }
+    if (known) {
+      setNotice(`${name} não tem endereço cadastrado no Kyte.`);
+      return;
+    }
+    setNotice(`Buscando o endereço de ${name}…`);
+    kyteAgent
+      .openClient(name)
+      .then(({ client }) => {
+        if (!client?.address) {
+          setNotice(`${name} não tem endereço cadastrado no Kyte.`);
+          return;
+        }
+        setNotice(null);
+        hide();
+        stops.goNow({ name: client.name || name, address: client.address, phone: client.phone });
+      })
+      .catch((e: Error) => setNotice(e.message));
+  };
+  const clientRows = kyte.names
+    ? kyte.names.slice(0, 8).map((name) => ({
+        key: name,
+        title: name,
+        sub: 'Cliente do Kyte',
+        onPress: () => pickKyte(name),
+      }))
+    : results.map((x) => ({
+        key: x.id,
+        title: x.tradeName,
+        sub: x.address,
+        onPress: () => go(x.id),
+      }));
+  const placeSearch = usePlaceSearch(open ? query : '');
 
   const openH = maxHeight;
   const width = p.interpolate({ inputRange: [0, 1], outputRange: [CLOSED.w, OPEN.w] });
@@ -194,25 +242,66 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
                     style={{ gap: spacing[5] }}
                   >
                     {q ? (
-                      results.length === 0 ? (
-                        <Text variant="body" tone="secondary">
-                          Nenhum cliente encontrado para "{query.trim()}".
+                      <>
+                        <Text variant="title2" style={styles.section}>
+                          Clientes
                         </Text>
-                      ) : (
-                        <OptionGroup outerRadius={OPEN.r} outerPadding={PAD}>
-                          {results.map((x, i) => (
-                            <OptionRow
-                              key={x.id}
-                              first={i === 0}
-                              big
-                              icon="storefront"
-                              title={x.tradeName}
-                              sub={x.address}
-                              onPress={() => go(x.id)}
-                            />
-                          ))}
-                        </OptionGroup>
-                      )
+                        {notice && (
+                          <Text variant="body" tone="secondary">
+                            {notice}
+                          </Text>
+                        )}
+                        {clientRows.length === 0 ? (
+                          <Text variant="body" tone="secondary">
+                            {kyte.loading
+                              ? 'Procurando nos clientes do Kyte…'
+                              : 'Nenhum cliente encontrado.'}
+                          </Text>
+                        ) : (
+                          <OptionGroup outerRadius={OPEN.r} outerPadding={PAD}>
+                            {clientRows.map((x, i) => (
+                              <OptionRow
+                                key={x.key}
+                                first={i === 0}
+                                big
+                                icon="storefront"
+                                title={x.title}
+                                sub={x.sub}
+                                onPress={x.onPress}
+                              />
+                            ))}
+                          </OptionGroup>
+                        )}
+
+                        {/* Lugares: ruas, bairros, lojas... (pedido de 01/12/2026). */}
+                        <Text variant="title2" style={styles.section}>
+                          Lugares
+                        </Text>
+                        {placeSearch.places.length === 0 ? (
+                          <Text variant="body" tone="secondary">
+                            {placeSearch.loading || query.trim().length < 3
+                              ? 'Procurando lugares…'
+                              : 'Nenhum lugar encontrado.'}
+                          </Text>
+                        ) : (
+                          <OptionGroup outerRadius={OPEN.r} outerPadding={PAD}>
+                            {placeSearch.places.map((x, i) => (
+                              <OptionRow
+                                key={x.label}
+                                first={i === 0}
+                                big
+                                icon="location"
+                                title={x.title}
+                                sub={[x.distance, x.sub].filter(Boolean).join(' · ')}
+                                onPress={() => {
+                                  hide();
+                                  stops.goPlace({ name: x.title, address: x.label });
+                                }}
+                              />
+                            ))}
+                          </OptionGroup>
+                        )}
+                      </>
                     ) : view === 'routes' ? (
                       <>
                         {!picked && (

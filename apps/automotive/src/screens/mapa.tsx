@@ -30,7 +30,7 @@ import {
 } from '../map/routing';
 import { OptionGroup, OptionRow, SavedRoutes } from '../map/saved-routes';
 import { SheetLock } from '../map/sheet-context';
-import { useStops } from '../map/stops';
+import { isPlace, useStops } from '../map/stops';
 import { districtOf, publishTrip } from '../map/trip';
 import { useCarPosition, useClientPlaces, useLiveRoute } from '../map/use-live-map';
 import { CLIENT_FOCUS, DAY_FOCUS, type MapMode, USER } from '../map/world';
@@ -309,6 +309,34 @@ export default function MapScreen() {
                 stopLabel={stopLabel}
                 secondsToArrive={nextSeconds}
                 onStop={() => setNavigating(false)}
+                // Mesmas opções do cartão da multimídia (pedido de 01/12/2026).
+                queue={mode === 'day' ? routeClients : []}
+                onPick={(pickedId) =>
+                  setStop(
+                    Math.max(
+                      0,
+                      routeClients.findIndex((x) => x.id === pickedId),
+                    ),
+                  )
+                }
+                onReorder={
+                  mode === 'day' && canReorder
+                    ? (ids) => {
+                        stops.reorder(ids);
+                        setStop(Math.max(0, ids.indexOf(client.id)));
+                      }
+                    : undefined
+                }
+                onNext={
+                  mode === 'day' && routeClients.length > 1
+                    ? () => setStop((s) => s + 1)
+                    : undefined
+                }
+                onPrevious={
+                  mode === 'day' && routeClients.length > 1
+                    ? () => setStop((s) => s - 1)
+                    : undefined
+                }
               />
             ) : null}
           </Presence>
@@ -376,6 +404,8 @@ export default function MapScreen() {
               path={shownRoute?.path ?? []}
               pins={pins}
               follow={navigating}
+              // Em rota a orientação ocupa o topo do quadro: o botão desce para baixo dela.
+              controlsTop={mode === 'explore' ? layout.gutter : 172}
             />
           ) : (
             <PannableMap mode={mode} focus={{ x: target.x, y: target.y }} />
@@ -1052,6 +1082,7 @@ function ClientCard({
   const tile = c.mode === 'dark' ? 'rgba(255,255,255,0.1)' : '#FFFFFF';
   const district = client.district.split(' · ')[0];
   const hasQueue = queue.length > 1;
+  const place = isPlace(client.id);
   const soft = c.mode === 'dark' ? 'rgba(10,132,255,0.2)' : 'rgba(0,122,255,0.12)';
   const square = (icon: IconName, label: string, onPress: () => void) => (
     <Touchable
@@ -1082,7 +1113,18 @@ function ClientCard({
           ) : (
             <View style={{ gap: spacing[4] }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[4] }}>
-                <Avatar name={client.name} size={132} radius={COMPACT_INNER} />
+                {place ? (
+                  <View
+                    style={[
+                      styles.placeIcon,
+                      { borderRadius: COMPACT_INNER, backgroundColor: '#FF375F' },
+                    ]}
+                  >
+                    <Icon name="location-sharp" size={64} color="#FFFFFF" />
+                  </View>
+                ) : (
+                  <Avatar name={client.name} size={132} radius={COMPACT_INNER} />
+                )}
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                   <Text
                     variant="headline"
@@ -1114,30 +1156,33 @@ function ClientCard({
                 <Stat value={trip.duration.value} label={trip.duration.unit} />
                 <Stat value={trip.km} label="km" />
               </View>
-              <View style={{ flexDirection: 'row', gap: spacing[3] }}>
-                <Touchable
-                  accessibilityRole="button"
-                  onPress={() => setHist(true)}
-                  style={[styles.wideAction, { backgroundColor: tile }]}
-                >
-                  <Icon name="receipt-outline" size={44} />
-                  <Text variant="headline" style={{ fontSize: 34 }}>
-                    Histórico
-                  </Text>
-                </Touchable>
-                {client.phone ? (
+              {/* Lugar da busca (rua, loja...): não tem histórico nem WhatsApp. */}
+              {!place && (
+                <View style={{ flexDirection: 'row', gap: spacing[3] }}>
                   <Touchable
                     accessibilityRole="button"
-                    onPress={() => openWhatsApp(client.phone)}
+                    onPress={() => setHist(true)}
                     style={[styles.wideAction, { backgroundColor: tile }]}
                   >
-                    <Icon name="logo-whatsapp" size={44} />
+                    <Icon name="receipt-outline" size={44} />
                     <Text variant="headline" style={{ fontSize: 34 }}>
-                      WhatsApp
+                      Histórico
                     </Text>
                   </Touchable>
-                ) : null}
-              </View>
+                  {client.phone ? (
+                    <Touchable
+                      accessibilityRole="button"
+                      onPress={() => openWhatsApp(client.phone)}
+                      style={[styles.wideAction, { backgroundColor: tile }]}
+                    >
+                      <Icon name="logo-whatsapp" size={44} />
+                      <Text variant="headline" style={{ fontSize: 34 }}>
+                        WhatsApp
+                      </Text>
+                    </Touchable>
+                  ) : null}
+                </View>
+              )}
             </View>
           )}
         </Swap>
@@ -1316,6 +1361,7 @@ function WelcomeCard({
 }) {
   const stops = useStops();
   const [view, setView] = useState<'home' | 'pick' | 'routes'>('home');
+  const [routePicked, setRoutePicked] = useState(false);
   // Arrastando uma parada em "Começar rota?": a lista não rola.
   const [dragging, setDragging] = useState(false);
   const count = stops.saved.length;
@@ -1329,21 +1375,28 @@ function WelcomeCard({
           <ClientPicker onClose={() => setView('home')} />
         ) : view === 'routes' ? (
           <>
-            <View style={styles.welcomeHead}>
-              <Text variant="largeTitle" style={{ fontSize: 40, lineHeight: 48 }}>
-                Rotas
-              </Text>
-              <IconButton
-                icon="close"
-                size={80}
-                iconSize={36}
-                accessibilityLabel="Voltar"
-                onPress={() => setView('home')}
-              />
-            </View>
+            {/* Em "Começar rota?" o cabeçalho "Rotas" sai: a tela tem o próprio topo. */}
+            {!routePicked && (
+              <View style={styles.welcomeHead}>
+                <Text variant="largeTitle" style={{ fontSize: 40, lineHeight: 48 }}>
+                  Rotas
+                </Text>
+                <IconButton
+                  icon="close"
+                  size={80}
+                  iconSize={36}
+                  accessibilityLabel="Voltar"
+                  onPress={() => setView('home')}
+                />
+              </View>
+            )}
             <SheetLock.Provider value={setDragging}>
               <ScrollView scrollEnabled={!dragging} showsVerticalScrollIndicator={false}>
-                <SavedRoutes outerRadius={WELCOME_R} outerPadding={spacing[6]} />
+                <SavedRoutes
+                  outerRadius={WELCOME_R}
+                  outerPadding={spacing[6]}
+                  onPickChange={setRoutePicked}
+                />
               </ScrollView>
             </SheetLock.Provider>
           </>
@@ -1420,6 +1473,7 @@ const PHONE = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  placeIcon: { width: 132, height: 132, alignItems: 'center', justifyContent: 'center' },
   topLeft: { position: 'absolute', top: layout.gutter, left: layout.gutter },
   bottomLeft: { position: 'absolute', bottom: layout.gutter, left: layout.gutter },
   mapPanel: {

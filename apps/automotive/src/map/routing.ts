@@ -96,8 +96,12 @@ export interface PlaceHit {
  * Procura lugares (ruas, bairros, cidades, estabelecimentos) para a Havena, com preferência
  * pelos mais perto de `near` (a posição do carro).
  */
-export async function searchPlaces(text: string, near?: LatLng | null): Promise<PlaceHit[]> {
-  const q = new URLSearchParams({ text, 'boundary.country': 'BR', size: '4', lang: 'pt' });
+export async function searchPlaces(
+  text: string,
+  near?: LatLng | null,
+  size = 4,
+): Promise<PlaceHit[]> {
+  const q = new URLSearchParams({ text, 'boundary.country': 'BR', size: String(size), lang: 'pt' });
   if (near) {
     q.set('focus.point.lat', String(near.latitude));
     q.set('focus.point.lon', String(near.longitude));

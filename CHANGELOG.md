@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-11-29 17:30 — App destravado no celular (pedido de permissão em laço) e mapa do celular só com o botão de centralizar. Barra de abas do celular posta por cima do mapa (falta conferir no aparelho)._
+_Última atualização: 2026-12-01 07:15 — Busca do Mapa com "Clientes" e "Lugares", mapa sem + e − (zoom na pinça), "Começar rota?" alinhada e cartão da rota do celular com as opções da multimídia._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -28,6 +28,7 @@ _Última atualização: 2026-11-29 17:30 — App destravado no celular (pedido d
   com a conta real do Kyte na multimídia.
 - **Mapa:** a rota ou o cliente escolhido continua no Mapa ao ir para outra aba e voltar.
   Chegada/min/km vêm da rota real no app; no Preview são números de exemplo.
+  A busca separa "Clientes" e "Lugares" (qualquer endereço); zoom só na pinça (sem + e −).
 - **Bolinha de novidade** nos ícones do Kyte e do WhatsApp no menu (celular e multimídia), só
   quando há venda nova ou mensagem não lida; abrir o app limpa. Os botões não tocam mais som
   (removido em 28/11).
@@ -36,6 +37,33 @@ _Última atualização: 2026-11-29 17:30 — App destravado no celular (pedido d
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-12-01 07:15 — Busca de lugares, mapa sem + e −, "Começar rota?" e cartão da rota no celular
+
+Pedido do usuário (itens 5, 10, 11 e 12 da lista de 01/12). O motor do mapa não mudou.
+
+- **Mapa sem + e −** (multimídia também): o zoom é só na pinça. O botão de centralizar fica no
+  canto de cima à direita do quadro do mapa, ao lado do cartão do WhatsApp (em rota, logo abaixo
+  da orientação). As margens do mapa na multimídia passaram a contar só o quadro dele (antes
+  contavam a coluna de cartões, e o botão ia parar no meio do mapa). `map/map-html.ts`
+  (`controls`), `map/live-map.tsx`.
+- **Busca com "Clientes" e "Lugares"** (celular e multimídia): além dos clientes, a busca acha
+  ruas, bairros, cidades e lojas (OpenRouteService, perto do carro; espera parar de digitar e só
+  procura com 3 letras ou mais). Tocar num lugar traça a rota até ele, sem colocá-lo na rota do
+  dia; o cartão do lugar não mostra Kyte nem WhatsApp. No APK com o Kyte logado, "Clientes" vem
+  do Kyte. Código: `map/place-search.ts`, `goPlace`/`isPlace` em `map/stops.tsx`. No Preview, o
+  lugar é um exemplo com o texto digitado.
+- **"Começar rota?" reformulada:** uma linha só, tudo na mesma altura — botão de voltar,
+  título com a rota e "Ir". Saíram o cabeçalho "Rotas" repetido e o link "‹ Rotas montadas"
+  (`map/saved-routes.tsx`).
+- **Cartão da rota no celular** (navegando, `map/nav-card.tsx`): o endereço aparece uma vez
+  só, embaixo do nome, em letreiro. Tocar abre as opções da multimídia: "Ver lista" e "Parada
+  1 de 5", Última venda, Histórico, WhatsApp e as setas de parada. A lista (reordenável), a
+  comanda e o histórico abrem no próprio cartão, numa área com rolagem. Saíram o "Pedido", a
+  pílula da região e o bloco "Endereço". O cartão antes de navegar (`RouteSheet`) também ganhou
+  Lista, Última venda, Histórico e WhatsApp, com o endereço em letreiro.
+- Falta conferir no aparelho: o botão de centralizar no quadro da multimídia e a busca de
+  lugares com a chave real do OpenRouteService.
 
 ### 2026-11-29 17:30 — App destravado no celular e mapa sem + e −
 

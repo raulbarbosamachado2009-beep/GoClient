@@ -17,8 +17,11 @@ export interface MapState {
   pins: { id: string; lat: number; lng: number; label: string; stop: boolean }[];
   follow: boolean;
   padding: { top: number; right: number; bottom: number; left: number };
-  /** Botões + e − (multimídia). No celular fica só o de centralizar (pedido de 29/11/2026). */
-  zoomButtons: boolean;
+  /**
+   * Onde fica o botão de centralizar (distância do topo e da direita da página, em pixels).
+   * Não há botões + e −: o zoom é na pinça (pedido do usuário de 01/12/2026).
+   */
+  controls: { top: number; right: number };
 }
 
 /** Cores do mapa (controles, fundo) para o tema claro ou escuro. */
@@ -44,9 +47,7 @@ function themeCss(dark: boolean): string {
         color: ${dark ? '#F2F2F7' : '#1C1C1E'}; font: 400 28px/48px -apple-system, Roboto, sans-serif;
         display: flex; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; }
   #ctl button:active { background: ${dark ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,.06)'}; }
-  #ctl .sep { height: 1px; margin: 0 10px; background: ${dark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.08)'}; }
   #ctl svg { width: 24px; height: 24px; }
-  #ctl.nozoom .zoom { display: none; }
   #ctl .on svg { fill: #0A84FF; }
 `;
 }
@@ -155,8 +156,6 @@ export function mapHtml(dark: boolean): string {
 </head><body><div id="map"></div>
 <div id="ctl">
   <div class="grp">
-    <button id="zin" class="zoom" aria-label="Aproximar">+</button><div class="sep zoom"></div>
-    <button id="zout" class="zoom" aria-label="Afastar">&minus;</button><div class="sep zoom"></div>
     <button id="loc" aria-label="Minha localização">
     <svg viewBox="0 0 24 24" fill="none" stroke="#0A84FF" stroke-width="2" stroke-linejoin="round"><path d="M21 3 3 10.5l7.5 3L13.5 21z"/></svg>
   </button></div>
@@ -170,7 +169,7 @@ export function mapHtml(dark: boolean): string {
 <script>${MAPLIBRE_JS}</script>
 <script>
   var state = null, map = null, me = null, markers = {}, lastRoute = '', centered = false, wasFollow = false;
-  // Navegando: zoom escolhido pela pessoa (pinça ou botões) e pausa quando ela arrasta o mapa.
+  // Navegando: zoom escolhido pela pessoa (pinça) e pausa quando ela arrasta o mapa.
   var followZoom = 17, paused = false;
   var styled = false;
   window.__gc = function (s) {
@@ -250,8 +249,6 @@ ${NIGHT_STYLE}
     // Gestos da pessoa (não os movimentos de câmera do app).
     map.on('dragstart', function (e) { if (e.originalEvent && state && state.follow) { paused = true; mark(); } });
     map.on('zoomend', function (e) { if (e.originalEvent && state && state.follow) followZoom = map.getZoom(); });
-    document.getElementById('zin').onclick = function () { zoomBy(1); };
-    document.getElementById('zout').onclick = function () { zoomBy(-1); };
     document.getElementById('loc').onclick = function () {
       paused = false; mark();
       if (!state || !state.user) return;
@@ -264,20 +261,11 @@ ${NIGHT_STYLE}
     map.on('error', function (e) { post({ type: 'error', message: String(e && e.error && e.error.message || e) }); });
   }
 
-  var zTarget = null;
-  function zoomBy(d) {
-    // Toques seguidos somam a partir do zoom de destino, não do meio da animação.
-    var base = zTarget != null && map.isEasing() ? zTarget : map.getZoom();
-    var z = zTarget = Math.max(3, Math.min(20, Math.round(base) + d));
-    if (state && state.follow) followZoom = z;
-    map.easeTo({ zoom: z, duration: 300 });
-  }
   function mark() { document.getElementById('loc').className = paused ? '' : 'on'; }
-  function place(p, zoom) {
+  function place(p) {
     var c = document.getElementById('ctl'); c.style.display = 'flex';
-    c.className = zoom ? '' : 'nozoom';
-    c.style.right = (p.right > 120 ? p.right + 16 : 16) + 'px';
-    c.style.top = Math.max(p.top, 16) + 'px';
+    c.style.right = p.right + 'px';
+    c.style.top = p.top + 'px';
   }
 
   function line(coords) {
@@ -286,7 +274,7 @@ ${NIGHT_STYLE}
 
   function apply() {
     var s = state;
-    place(s.padding, s.zoomButtons);
+    place(s.controls);
     var src = map.getSource('route');
     if (src) src.setData(line(s.path));
 

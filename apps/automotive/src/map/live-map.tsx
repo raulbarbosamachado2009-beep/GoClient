@@ -31,6 +31,7 @@ export function LiveMap({
   path,
   pins,
   follow = false,
+  controlsTop,
 }: {
   dark: boolean;
   user: LatLng | null;
@@ -38,6 +39,11 @@ export function LiveMap({
   path: LatLng[];
   pins: MapPin[];
   follow?: boolean;
+  /**
+   * Multimídia: distância do topo do quadro do mapa até o botão de centralizar (fica no canto
+   * de cima à direita, ao lado do cartão do WhatsApp; desce quando há orientação no topo).
+   */
+  controlsTop?: number;
 }) {
   const ref = useRef<ComponentRef<typeof WebView>>(null);
   const ready = useRef(false);
@@ -57,7 +63,12 @@ export function LiveMap({
     ? follow
       ? { top: 300 + system.top, right: 40, bottom: tabSpace + 420, left: 40 }
       : { top: 160 + system.top, right: 60, bottom: tabSpace + 700, left: 60 }
-    : { top: 80, right: 560, bottom: 80, left: layout.sidebarWidth + 60 };
+    : // Multimídia: o mapa fica num quadro só dele (entre o menu e a coluna de cartões).
+      { top: 180, right: 60, bottom: 140, left: 60 };
+  // Botão de centralizar, em pixels da WebView (no celular, como antes: 16 px da borda).
+  const ctl = phone
+    ? { top: Math.max(pad.top * scale, 16), right: 16 }
+    : { top: (controlsTop ?? layout.gutter) * scale, right: layout.gutter * scale };
   const state: MapState = {
     dark,
     user: user ? { lat: user.latitude, lng: user.longitude } : null,
@@ -71,7 +82,7 @@ export function LiveMap({
       stop: p.kind === 'stop',
     })),
     follow,
-    zoomButtons: !phone,
+    controls: ctl,
     padding: {
       top: pad.top * scale,
       right: pad.right * scale,
