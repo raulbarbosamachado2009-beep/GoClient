@@ -4,6 +4,7 @@ import { createContext, type ReactNode, useCallback, useContext, useMemo, useSta
 import { Platform } from 'react-native';
 import { CLIENTS, type MockClient, TODAY_ROUTE } from '../mocks/data';
 import { useMapNav } from './map-nav';
+import { noteRecent } from './places';
 
 /**
  * Paradas da rota vindas de fora da lista de exemplo: clientes do **Kyte** (botões da ficha
@@ -30,7 +31,7 @@ interface StopsState {
    * Vai até um lugar achado na busca (rua, bairro, loja...): rota só até ele, sem entrar na
    * rota do dia (pedido de 01/12/2026).
    */
-  goPlace: (s: ExternalStop) => string;
+  goPlace: (s: ExternalStop, opts?: { remember?: boolean }) => string;
   remove: (id: string) => void;
   /** Mostra a rota do dia no Mapa. */
   showDay: () => void;
@@ -175,10 +176,14 @@ export function StopsProvider({ children }: { children: ReactNode }) {
       add: (s) => upsert(s),
       goNow: (s) => {
         const id = upsert(s);
+        // Recentes da busca do Mapa (01/12/2026).
+        noteRecent({ title: s.name, address: s.address, phone: s.phone, kind: 'client' });
         mapNav({ rota: 'cliente', id });
         return id;
       },
-      goPlace: (s) => {
+      goPlace: (s, opts) => {
+        if (opts?.remember !== false)
+          noteRecent({ title: s.name, address: s.address, phone: s.phone, kind: 'place' });
         const place = toClient(s, `p:${idOf(s).slice(2)}`);
         setPlaces((cur) => [...cur.filter((x) => x.id !== place.id), place].slice(-10));
         mapNav({ rota: 'cliente', id: place.id });

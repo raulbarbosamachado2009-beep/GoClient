@@ -1,15 +1,12 @@
-import * as Print from 'expo-print';
 import { useRouter } from 'expo-router';
-import * as Sharing from 'expo-sharing';
 import { useEffect, useState } from 'react';
-import { Linking, Platform, ScrollView, Switch, View } from 'react-native';
+import { ScrollView, Switch, View } from 'react-native';
 import type { PairedDevice } from '../../../modules/bt-printer';
 import { useSystemInsets, useTabBarSpace } from '../../layout/form-factor';
 import { Swap } from '../../ui/motion';
 import { Touchable } from '../../ui/primitives';
 import { Spinner } from '../../ui/spinner';
-import { dateText, type ReceiptData, receiptPlainText } from '../print/escpos';
-import { receiptHtml } from '../print/html';
+import { dateText, type ReceiptData } from '../print/escpos';
 import {
   bluetoothPrinting,
   pairedPrinters,
@@ -18,6 +15,7 @@ import {
   setPrinter,
   usePrinter,
 } from '../print/printer';
+import { saveReceiptPdf } from '../print/save-pdf';
 import { Header, type IconName, KIcon, KY, Text, useKySize } from '../ui';
 import { KyteButton, OptionLine } from './parts';
 import { ReceiptShare } from './receipt-share';
@@ -31,7 +29,7 @@ const qtyText = (q: number) =>
 
 /**
  * Recibo (vídeo do usuário): faixa "Configurar recibos" em cima, "×" para fechar, o recibo
- * como papel e a barra escura com PDF, Email, Imprimir e Compartilhar. "Imprimir" manda a
+ * como papel e a barra escura com PDF, Imprimir e Compartilhar (o Email saiu em 01/12/2026). "Imprimir" manda a
  * comanda direto para a impressora Bluetooth escolhida em "Configurar recibos".
  */
 export function ReceiptScreen({ data, onClose }: { data: ReceiptData; onClose: () => void }) {
@@ -73,6 +71,7 @@ function ReceiptView({
   const top = useSystemInsets().top;
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [printing, setPrinting] = useState(false);
+  const [savingPdf, setSavingPdf] = useState(false);
   const [share, setShare] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const router = useRouter();
@@ -90,26 +89,16 @@ function ReceiptView({
     {
       icon: 'document-outline',
       label: 'PDF',
+      // Baixa o PDF da comanda (pedido de 01/12/2026), sem abrir impressão nem compartilhar.
       run: () => {
-        const html = receiptHtml(r);
-        if (Platform.OS === 'web') return void Print.printAsync({ html }).catch(fail);
-        Print.printToFileAsync({ html })
-          .then(({ uri }) =>
-            Sharing.shareAsync(uri, {
-              mimeType: 'application/pdf',
-              dialogTitle: `Recibo #${r.number}`,
-            }),
-          )
-          .catch(fail);
+        if (savingPdf) return;
+        setMsg(null);
+        setSavingPdf(true);
+        saveReceiptPdf(r)
+          .then((done) => done && setToast(done))
+          .catch(() => fail(new Error('Não foi possível salvar o PDF. Tente de novo.')))
+          .finally(() => setSavingPdf(false));
       },
-    },
-    {
-      icon: 'paper-plane-outline',
-      label: 'Email',
-      run: () =>
-        Linking.openURL(
-          `mailto:?subject=${encodeURIComponent(`Recibo #${r.number}`)}&body=${encodeURIComponent(receiptPlainText(r))}`,
-        ).catch(fail),
     },
     {
       icon: 'print-outline',
@@ -332,7 +321,7 @@ function ReceiptView({
               borderLeftColor: 'rgba(255,255,255,.08)',
             }}
           >
-            {a.label === 'Imprimir' && printing ? (
+            {(a.label === 'Imprimir' && printing) || (a.label === 'PDF' && savingPdf) ? (
               <Spinner size={s.icon} color="#FFFFFF" />
             ) : (
               <KIcon name={a.icon} size={s.icon + 4} color="#FFFFFF" />
