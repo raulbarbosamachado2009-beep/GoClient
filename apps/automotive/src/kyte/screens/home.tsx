@@ -24,16 +24,13 @@ export function HomeScreen() {
   const hero = (
     <View
       style={{
-        backgroundColor: s.phone ? KY.navy : KY.night,
-        borderBottomLeftRadius: s.phone ? 28 : 0,
-        borderBottomRightRadius: s.phone ? 28 : 0,
+        backgroundColor: s.phone ? KY.bg : KY.bg,
         paddingBottom: s.phone ? 30 : 0,
         flex: s.phone ? undefined : 1,
       }}
     >
       <Header
         title="Início"
-        dark
         onMenu={nav.menu}
         right={
           <IconButton
@@ -53,14 +50,14 @@ export function HomeScreen() {
           gap: s.phone ? 6 : 10,
         }}
       >
-        <Text size={s.phone ? 30 : 40} weight="semibold" color={KY.green}>
-          HOJE
+        <Text size={s.phone ? 30 : 40} weight="semibold" color={KY.sub}>
+          Hoje
         </Text>
-        <Text size={s.phone ? 84 : 120} weight="bold" color="#FFFFFF" lines={1}>
+        <Text size={s.phone ? 84 : 120} weight="bold" color={KY.ink} lines={1}>
           {money(sum.today.total)}
         </Text>
         {sum.today.count != null && (
-          <Text size={s.phone ? 30 : 40} weight="medium" color={KY.green}>
+          <Text size={s.phone ? 30 : 40} weight="medium" color={KY.sub}>
             em {sum.today.count} {sum.today.count === 1 ? 'venda concluída' : 'vendas concluídas'}
           </Text>
         )}
@@ -68,7 +65,7 @@ export function HomeScreen() {
           style={{
             height: 2,
             alignSelf: 'stretch',
-            backgroundColor: 'rgba(255,255,255,.18)',
+            backgroundColor: KY.line,
             marginVertical: s.phone ? 14 : 18,
             marginHorizontal: s.phone ? 40 : 160,
           }}
@@ -90,7 +87,7 @@ export function HomeScreen() {
     </View>
   );
 
-  if (!s.phone) return <View style={{ flex: 1, backgroundColor: KY.night }}>{hero}</View>;
+  if (!s.phone) return <View style={{ flex: 1, backgroundColor: KY.bg }}>{hero}</View>;
 
   const recent = (sales.list ?? []).filter((x) => x.date != null).slice(0, 4);
   return (
@@ -100,7 +97,7 @@ export function HomeScreen() {
     >
       {hero}
       <View style={{ padding: s.pad, gap: s.pad }}>
-        <View style={{ backgroundColor: KY.card, borderRadius: 20, padding: 26, gap: 20 }}>
+        <View style={{ backgroundColor: KY.card, borderRadius: 26, padding: 26, gap: 20 }}>
           <Text size={s.big} weight="semibold">
             Produtos
           </Text>
@@ -119,7 +116,7 @@ export function HomeScreen() {
                 {products.list ? products.list.length : '—'}
               </Text>
               <Text size={s.small} weight="semibold" color={KY.ink} style={{ textAlign: 'center' }}>
-                PRODUTOS CADASTRADOS
+                Produtos cadastrados
               </Text>
             </Touchable>
             <View style={{ width: 2, alignSelf: 'stretch', backgroundColor: KY.line }} />
@@ -133,7 +130,7 @@ export function HomeScreen() {
           </View>
         </View>
         {recent.length > 0 && (
-          <View style={{ backgroundColor: KY.card, borderRadius: 20, padding: 26, gap: 6 }}>
+          <View style={{ backgroundColor: KY.card, borderRadius: 26, padding: 26, gap: 6 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
               <Text size={s.big} weight="semibold" style={{ flex: 1 }}>
                 Últimas vendas
@@ -186,10 +183,10 @@ export function HomeScreen() {
 function Line({ label, value, size }: { label: string; value: string; size: number }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
-      <Text size={size} weight="semibold" color={KY.green}>
+      <Text size={size} weight="medium" color={KY.sub}>
         {label}
       </Text>
-      <Text size={size} weight="semibold" color="#FFFFFF">
+      <Text size={size} weight="semibold" color={KY.ink}>
         {value}
       </Text>
     </View>

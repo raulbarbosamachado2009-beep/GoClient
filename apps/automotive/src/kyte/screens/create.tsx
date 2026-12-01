@@ -47,7 +47,7 @@ function Field({
         alignItems: 'center',
         gap: 14,
         borderBottomWidth: 2,
-        borderBottomColor: focus ? KY.green : '#B8C0CB',
+        borderBottomColor: focus ? KY.green : '#C7C7CC',
         height: s.phone ? 94 : 104,
       }}
     >
@@ -110,7 +110,7 @@ function Notice({ text, error }: { text: string; error?: boolean }) {
     <Appear distance={8}>
       <View
         style={{
-          backgroundColor: error ? '#FDECEC' : '#E6FAF4',
+          backgroundColor: error ? '#FDECEC' : '#E5F1FF',
           borderRadius: s.phone ? 16 : 20,
           padding: s.phone ? 18 : 22,
         }}
@@ -173,7 +173,7 @@ export function NewProduct() {
                   width: card,
                   borderRadius: 12,
                   overflow: 'hidden',
-                  backgroundColor: '#525C6E',
+                  backgroundColor: '#8E8E93',
                 }}
               >
                 <View
@@ -183,7 +183,7 @@ export function NewProduct() {
                     {name.trim() ? name.trim().split(' ')[0] : 'Nome'}
                   </Text>
                 </View>
-                <View style={{ backgroundColor: '#46505F', padding: 14 }}>
+                <View style={{ backgroundColor: '#8E8E93', padding: 14 }}>
                   <Text size={s.sub} weight="semibold" color="#FFFFFF" lines={1}>
                     {name.trim() || 'Nome do produto'}
                   </Text>

@@ -11,6 +11,7 @@ import { useColors } from '../theme';
 import { LIVE_BLUR } from '../ui/blur-target';
 import { Blur, Icon, type IconName, Text, Touchable } from '../ui/primitives';
 import { BadgeDot } from './badge-dot';
+import { useTabLabels } from './tab-labels';
 
 /** Telas abertas a partir da aba puxável do Mapa (a aba Mapa fica marcada nelas). */
 export const MAP_ROUTES = ['/mapa', '/clientes', '/produtos', '/rotas', '/mais'];
@@ -70,6 +71,7 @@ export function TabBar() {
     }).start();
   }, [immersive, hide]);
   const lift = useTabBarLift();
+  const [labels] = useTabLabels();
   const dark = c.mode === 'dark';
   // Aba ativa no acento do sistema; as outras no rótulo primário, como no iOS 26.
   const ink = c.accent;
@@ -198,7 +200,7 @@ export function TabBar() {
   const icon = (i: number, col: string): ReactNode => {
     const t = TABS[i];
     if (!t?.icon) return <LucasCloud size={62} ambient />;
-    return <Icon name={t.icon} size={42} color={col} />;
+    return <Icon name={t.icon} size={labels ? 42 : 48} color={col} />;
   };
 
   return (
@@ -277,14 +279,16 @@ export function TabBar() {
                 />
               )}
             </View>
-            <Text
-              variant="footnote"
-              numberOfLines={1}
-              color={i === highlighted && t.icon ? ink : muted}
-              style={styles.label}
-            >
-              {t.short}
-            </Text>
+            {labels && (
+              <Text
+                variant="footnote"
+                numberOfLines={1}
+                color={i === highlighted && t.icon ? ink : muted}
+                style={styles.label}
+              >
+                {t.short}
+              </Text>
+            )}
           </Touchable>
         ))}
       </View>

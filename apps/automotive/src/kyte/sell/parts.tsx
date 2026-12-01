@@ -82,7 +82,7 @@ export function KyteButton({
         borderRadius: r,
         backgroundColor: outline ? KY.card : color,
         borderWidth: outline ? 2 : 0,
-        borderColor: outline ? (greenOutline ? KY.green : '#C9CFD6') : 'transparent',
+        borderColor: outline ? (greenOutline ? KY.green : '#C7C7CC') : 'transparent',
         opacity: disabled ? 0.45 : 1,
         flexDirection: 'row',
         alignItems: 'center',
@@ -138,7 +138,7 @@ export function MoreButton({ onPress }: { onPress: () => void }) {
         width: box,
         height: box,
         borderRadius: r,
-        backgroundColor: '#EEF1F4',
+        backgroundColor: '#F2F2F7',
         alignItems: 'center',
         justifyContent: 'center',
       }}

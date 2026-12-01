@@ -283,7 +283,7 @@ export function ClientDetail({ id }: { id: string }) {
               mine.length ? (
                 <View
                   style={{
-                    backgroundColor: '#DDF5EC',
+                    backgroundColor: '#E5F1FF',
                     borderRadius: 16,
                     padding: 22,
                     marginTop: 6,
@@ -311,7 +311,7 @@ export function ClientDetail({ id }: { id: string }) {
               <>
                 <View
                   style={{
-                    backgroundColor: '#E4E8ED',
+                    backgroundColor: '#E5E5EA',
                     borderRadius: 18,
                     padding: 24,
                     alignItems: 'center',
@@ -322,7 +322,7 @@ export function ClientDetail({ id }: { id: string }) {
                       width: 130,
                       height: 130,
                       borderRadius: 65,
-                      backgroundColor: '#D3D9E0',
+                      backgroundColor: '#C7C7CC',
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}

@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 14:45 — **Comanda do Kyte**: o botão PDF baixa o PDF da comanda (no Android grava em Download), o Email saiu, e a janela "Enviar para" para de rolar no último contato e entra e sai sem tranco. Antes, no mesmo dia: busca do Mapa reorganizada (14:33), mapa sem internet (07:45)._
+_Última atualização: 2026-12-01 15:20 — **Design system da Apple, rodada 2 (em teste, PR #46)**: Kyte no estilo Apple (fundo agrupado, azul do sistema, abas em controle segmentado, botões em cápsula), opção "Nomes das abas" em Ajustes → Aparência (celular) e barra de abas do iOS 26. Para voltar ao visual de antes, peça "retroceder o design Apple" (ponto de retorno: commit `c55b57f`). Antes, no mesmo dia: comanda com PDF (14:45), busca do Mapa sem repetições (14:33), mapa sem internet (07:45)._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -40,6 +40,21 @@ _Última atualização: 2026-12-01 14:45 — **Comanda do Kyte**: o botão PDF b
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-12-01 15:20 — Design system da Apple, rodada 2: Kyte e nomes das abas
+
+Pedido do usuário: a primeira rodada mudou pouco (só a barra de abas); aprofundar o visual
+da Apple e poder ligar/desligar os nomes das abas.
+
+- **Kyte no estilo Apple:** fundo agrupado cinza-claro, cartões brancos com cantos de 26,
+  rótulos com as cores de sistema e o azul do sistema no lugar do verde/azul-ardósia do Kyte.
+  O Início deixa de ter o cartão escuro (valor do dia em preto, "Hoje" em cinza). Abas da
+  venda (Itens/Detalhes/Cliente) viram controle segmentado; botões em cápsula, "+" redondo,
+  "Voltar" em azul, sem textos em caixa alta. Código: `kyte/ui.tsx` (paleta `KY`),
+  `kyte/screens/*`, `kyte/sell/*`.
+- **Ajustes → Aparência → Nomes das abas** (só no celular): liga/desliga os nomes embaixo
+  dos ícones do menu. Fica salvo no aparelho (`shell/tab-labels.ts`).
+- Volta ao visual anterior: reverter o PR #46 (ponto de retorno `c55b57f`).
 
 ### 2026-12-01 14:45 — Comanda: PDF baixa o arquivo, sem Email, "Enviar para" corrigido
 

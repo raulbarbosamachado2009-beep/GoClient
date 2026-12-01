@@ -16,22 +16,27 @@ import { Touchable } from '../ui/primitives';
 import { Spinner } from '../ui/spinner';
 
 /**
- * Peças visuais das telas do Kyte no GoClient, no estilo do próprio Kyte (prints enviados):
- * fundo cinza-claro, cartões brancos, verde do Kyte, cabeçalho azul-ardósia escuro.
+ * Peças visuais das telas do Kyte no GoClient. Desde 01/12/2026 seguem o design system da
+ * Apple (iOS 26, modo claro): fundo agrupado #F2F2F7, cartões brancos, rótulos com as cores
+ * de sistema e o azul do sistema como acento (antes: verde e azul-ardósia do Kyte). Os nomes
+ * das chaves ficaram os antigos para não mexer em todas as telas.
  */
 export const KY = {
-  green: '#2DD1A8',
-  greenInk: '#14A884',
-  navy: '#363F4D',
-  night: '#1C2430',
-  ink: '#2B3240',
-  sub: '#7A8494',
-  faint: '#AAB1BC',
-  bg: '#EEF1F5',
+  /** Acento (systemBlue). */
+  green: '#007AFF',
+  greenInk: '#007AFF',
+  /** Superfícies escuras (barra de totais, botão de ação forte): quase preto do iOS. */
+  navy: '#1C1C1E',
+  night: '#000000',
+  /** label / secondaryLabel / tertiaryLabel do iOS, opacos sobre o branco. */
+  ink: '#000000',
+  sub: '#8A8A8E',
+  faint: '#C4C4C7',
+  bg: '#F2F2F7',
   card: '#FFFFFF',
-  line: '#E3E7EC',
-  chip: '#F4F6F8',
-  red: '#F0525A',
+  line: '#E5E5EA',
+  chip: '#F2F2F7',
+  red: '#FF3B30',
   wa: '#25D366',
 };
 
@@ -149,16 +154,17 @@ export function Header({
       ]}
     >
       {onBack ? (
-        <IconButton icon="chevron-back" onPress={onBack} color={ink} label="Voltar" />
+        // Voltar no azul do sistema, como na barra de navegação do iOS.
+        <IconButton
+          icon="chevron-back"
+          onPress={onBack}
+          color={dark ? ink : KY.green}
+          label="Voltar"
+        />
       ) : onMenu ? (
         <IconButton icon="menu" onPress={onMenu} color={ink} label="Menu do Kyte" />
       ) : null}
-      {(onMenu || onBack) && (
-        <View
-          style={[styles.divider, { backgroundColor: dark ? 'rgba(255,255,255,.25)' : KY.line }]}
-        />
-      )}
-      <Text size={s.title} weight="semibold" color={ink} lines={1} style={{ flex: 1 }}>
+      <Text size={s.title} weight="bold" color={ink} lines={1} style={{ flex: 1 }}>
         {title}
       </Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{right}</View>
@@ -203,7 +209,7 @@ export function PlusButton({ onPress, label }: { onPress: () => void; label: str
       style={{
         width: box,
         height: box,
-        borderRadius: s.phone ? 16 : 24,
+        borderRadius: box / 2,
         backgroundColor: KY.green,
         alignItems: 'center',
         justifyContent: 'center',
@@ -234,7 +240,8 @@ export function GreenButton({
       style={[
         {
           height: height ?? (s.phone ? 88 : 128),
-          borderRadius: s.phone ? 18 : 28,
+          // Cápsula, como os botões do iOS 26.
+          borderRadius: 999,
           backgroundColor: KY.green,
           alignItems: 'center',
           justifyContent: 'center',
@@ -273,13 +280,13 @@ export function SearchField({
           gap: 14,
           height: s.phone ? 76 : 100,
           borderRadius: 999,
-          backgroundColor: '#E4E8ED',
+          backgroundColor: 'rgba(118,118,128,0.12)',
           paddingHorizontal: 24,
         },
         style,
       ]}
     >
-      <KIcon name="search" size={s.icon} color={KY.ink} />
+      <KIcon name="search" size={s.icon} color={KY.sub} />
       <TextInput
         value={value}
         onChangeText={onChange}
@@ -305,7 +312,7 @@ export function SearchField({
   );
 }
 
-/** Abas com sublinhado verde (ITENS / ESTOQUE ...). */
+/** Abas (ITENS / DETALHES ...) como o controle segmentado do iOS: trilho cinza em cápsula. */
 export function Tabs<K extends string>({
   tabs,
   value,
@@ -316,13 +323,14 @@ export function Tabs<K extends string>({
   onChange: (k: K) => void;
 }) {
   const s = useKySize();
+  const h = s.phone ? 72 : 100;
   return (
     <View
       style={{
         flexDirection: 'row',
-        backgroundColor: KY.card,
-        borderRadius: 14,
-        overflow: 'hidden',
+        backgroundColor: 'rgba(118,118,128,0.12)',
+        borderRadius: h / 2,
+        padding: 4,
       }}
     >
       {tabs.map((t) => {
@@ -332,27 +340,38 @@ export function Tabs<K extends string>({
             key={t.key}
             onPress={() => onChange(t.key)}
             scaleTo={0.98}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
             style={{
               flex: 1,
-              height: s.phone ? 76 : 104,
+              height: h - 8,
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 12,
-              borderBottomWidth: 4,
-              borderBottomColor: on ? KY.green : 'transparent',
-              backgroundColor: on ? KY.card : '#F6F8FA',
+              gap: 10,
+              borderRadius: (h - 8) / 2,
+              backgroundColor: on ? KY.card : 'transparent',
+              shadowColor: '#000',
+              shadowOpacity: on ? 0.1 : 0,
+              shadowRadius: 6,
+              shadowOffset: { width: 0, height: 2 },
+              elevation: on ? 2 : 0,
             }}
           >
-            <KIcon name={t.icon} size={s.icon - 2} color={on ? KY.greenInk : KY.sub} />
-            <Text size={s.sub} weight="semibold" color={on ? KY.greenInk : KY.sub}>
-              {t.label}
+            <KIcon name={t.icon} size={s.icon - 6} color={KY.ink} />
+            <Text size={s.sub} weight={on ? 'semibold' : 'medium'} color={KY.ink}>
+              {sentence(t.label)}
             </Text>
           </Touchable>
         );
       })}
     </View>
   );
+}
+
+/** "ITENS" → "Itens": o iOS não usa rótulos em caixa alta. */
+function sentence(label: string): string {
+  return label === label.toUpperCase() ? label.charAt(0) + label.slice(1).toLowerCase() : label;
 }
 
 /** Miniatura do produto: a foto, ou o começo do nome num quadrado escuro (como no Kyte). */
@@ -381,7 +400,7 @@ export function Thumb({
         width: size,
         height: size,
         borderRadius: radius,
-        backgroundColor: '#525D6E',
+        backgroundColor: '#AEAEB2',
         alignItems: 'center',
         justifyContent: 'center',
         overflow: 'hidden',

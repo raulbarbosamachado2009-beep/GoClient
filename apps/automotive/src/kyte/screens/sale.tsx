@@ -73,7 +73,7 @@ export function SaleDetail({ id }: { id: string }) {
       <ScrollView contentContainerStyle={{ paddingHorizontal: s.pad, gap: 16, paddingBottom: 20 }}>
         <View
           style={{
-            backgroundColor: '#E1E6EC',
+            backgroundColor: '#E5E5EA',
             borderRadius: 20,
             padding: 26,
             flexDirection: 'row',
@@ -215,7 +215,7 @@ export function SaleDetail({ id }: { id: string }) {
             height: s.phone ? 108 : 128,
             borderRadius: 18,
             borderWidth: 2,
-            borderColor: '#C8CFD8',
+            borderColor: '#C7C7CC',
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: KY.card,
@@ -229,7 +229,7 @@ export function SaleDetail({ id }: { id: string }) {
             flex: 1,
             height: s.phone ? 108 : 128,
             borderRadius: 18,
-            backgroundColor: canceled ? '#9AA3AF' : KY.night,
+            backgroundColor: canceled ? '#AEAEB2' : KY.night,
             flexDirection: 'row',
             gap: 16,
             alignItems: 'center',

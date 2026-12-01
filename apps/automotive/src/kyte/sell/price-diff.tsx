@@ -76,7 +76,7 @@ export function PriceDiffSheet({
             width: s.phone ? 52 : 64,
             height: s.phone ? 52 : 64,
             borderRadius: s.phone ? 16 : 20,
-            backgroundColor: '#E3F8F2',
+            backgroundColor: '#E5F1FF',
             alignItems: 'center',
             justifyContent: 'center',
           }}

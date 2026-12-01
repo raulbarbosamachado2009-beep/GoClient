@@ -12,6 +12,7 @@ import { usePhone } from '../../layout/form-factor';
 import { OfflineMapSection } from '../../map/offline/settings-section';
 import { perfEntries } from '../../perf';
 import { usePrototype } from '../../prototype/state';
+import { useTabLabels } from '../../shell/tab-labels';
 import { spacing, type ThemePreference, useColors, useTheme } from '../../theme';
 import { KyteLogo } from '../../ui/brand';
 import { useEdgeFade } from '../../ui/edge-fade';
@@ -45,6 +46,7 @@ export default function SettingsScreen() {
   const [offline, setOffline] = useState(true);
   const { kyteOpen, setKyteOpen } = usePrototype();
   const phone = usePhone();
+  const [tabLabels, setTabLabels] = useTabLabels();
   // Multimídia: ícones, linhas e recuos maiores (alvos de toque com o carro em movimento).
   const ic = phone ? 68 : 104;
   const inset = phone ? 128 : 184;
@@ -87,6 +89,14 @@ export default function SettingsScreen() {
           chevron
           onPress={() => {}}
         />
+        {phone && (
+          <Row
+            leading={<AppIcon icon="text" color="#8E8E93" size={ic} />}
+            title="Nomes das abas"
+            subtitle="Embaixo dos ícones do menu"
+            trailing={<Switch value={tabLabels} onChange={setTabLabels} />}
+          />
+        )}
       </Group>
     </View>,
 
