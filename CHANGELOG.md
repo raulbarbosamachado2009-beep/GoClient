@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 19:25 — **Design system da Apple (em teste, PR #46)**: o Kyte voltou ao design oficial do Kyte (pedido do usuário); o resto do app segue no estilo Apple. Ajustes no celular vai até o rodapé, por trás da barra de abas. Opção "Nomes das abas" em Ajustes → Aparência. Para voltar ao visual de antes, peça "retroceder o design Apple" (ponto de retorno: commit `c55b57f`)._
+_Última atualização: 2026-12-01 20:00 — **Design system da Apple na main (PR #46)**: barra de abas do iOS 26 com nomes (dá para ocultar em Ajustes → Aparência), botões, buscas e seletores em cápsula, listas e títulos do iOS; o Kyte mantém o design oficial do Kyte e o WhatsApp o do WhatsApp. Ajustes no celular vai até o rodapé. Para voltar ao visual de antes, peça "retroceder o design Apple" (reverter o PR #46). Antes, no mesmo dia: **App fluido de novo**: o fundo desfocado atrás das páginas da multimídia deixou de copiar a página a cada troca de aba e a cada 3 s no Preview (isso travava a tela por até 1,5 s, principalmente no WhatsApp e no Kyte); no aparelho a cópia passa a ser a cada 15 s. Os desfoques de movimento do Mapa só existem durante a animação. Antes, no mesmo dia: 15:00 — **Ajustes funcionando**: toda opção faz algo de verdade. 14:45 — **Comanda do Kyte** com PDF. Busca do Mapa reorganizada (14:33), mapa sem internet (07:45)._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -41,6 +41,27 @@ _Última atualização: 2026-12-01 19:25 — **Design system da Apple (em teste,
 
 ## Mudanças
 
+### 2026-12-01 19:30 — App fluido de novo (Preview e multimídia)
+
+Pedido do usuário: o app, até no Preview, estava travando e menos fluido. Medido com o
+Preview em Chrome com a CPU 4× mais lenta (como um celular), comparando a main de hoje com a
+de antes das mudanças do dia e com o design Apple + WhatsApp (#46 e #47).
+
+- **Causa principal:** o fundo desfocado atrás das páginas da multimídia (`PageBackdrop`)
+  tirava uma "foto" da página copiando a página inteira (html-to-image) logo ao trocar de aba
+  (duas vezes) e depois a cada 3 s. No WhatsApp e no Kyte cada cópia travava a tela por
+  0,5 a 1,5 s. Agora no Preview o fundo é a cor do tema, sem cópia
+  (`shell/page-backdrop.web.tsx`); no aparelho a foto continua, mas só ao trocar de aba e a
+  cada 15 s (a mesma mudança do PR #47). Resultado medido ao abrir o WhatsApp: de 8 para 81
+  quadros desenhados no mesmo 1,5 s, e nada de travadas com a página parada (antes ~1 s de
+  travada a cada 3 s).
+- **Mapa:** os cartões que mudam de forma (busca, coluna da direita, botão Encerrar, cartão
+  da navegação) e as trocas com `Morph` guardavam, parados, uma camada de vidro invisível e
+  um `filter: blur(0px)`, que obrigam o navegador a redesenhar o cartão à parte. Agora o
+  desfoque de movimento só existe durante a animação (`useMotionBlur` em `ui/motion.tsx`).
+  O Mapa da multimídia passou de 12 para 3 camadas de desfoque com a tela parada.
+- Nenhuma função saiu. As mudanças do dia (Ajustes, busca do Mapa, comanda) não pioraram os
+  tempos; o peso vinha do fundo desfocado somado às páginas mais pesadas do WhatsApp.
 ### 2026-12-01 19:25 — Kyte volta ao design oficial; Ajustes até o rodapé
 
 Pedido do usuário: não mexer no design do Kyte (fica como o Kyte oficial, nada no estilo
