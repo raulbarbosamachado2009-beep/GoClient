@@ -1,5 +1,5 @@
 import { type Href, usePathname, useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { LucasCloud } from '../havena/cloud';
 import { mapHref } from '../map/map-nav';
@@ -10,6 +10,17 @@ import { Blur, Touchable } from '../ui/primitives';
 import { WhatsAppLogo } from '../whatsapp/brand';
 import { MapAppIcon, OutlineGlyph } from './app-icons';
 import { BadgeDot } from './badge-dot';
+import {
+  CORNER_LEFT,
+  CORNER_SCALE,
+  CORNER_SECTIONS,
+  DOCK_BOTTOM,
+  DOCK_GAP,
+  DOCK_ICON,
+  DOCK_PAD,
+  DOCK_PANEL_H,
+  DOCK_PANEL_W,
+} from './dock-geometry';
 import { openLucas } from './island';
 
 /**
@@ -19,15 +30,14 @@ import { openLucas } from './island';
  *
  * Bordas concêntricas: raio do bloco − folga = raio dos ícones.
  */
-const ICON = 80;
-const PAD = 12;
-const GAP = 22;
+const ICON = DOCK_ICON;
+const PAD = DOCK_PAD;
+const GAP = DOCK_GAP;
 const PANEL_R = 36;
 const ICON_R = concentric(PANEL_R, PAD);
 const SLOT = ICON + GAP;
-/** Afastamento do bloco até a borda de baixo da tela. */
-const BOTTOM = 14;
-const PANEL_H = ICON + PAD * 2;
+const BOTTOM = DOCK_BOTTOM;
+const PANEL_H = DOCK_PANEL_H;
 
 type Tab = {
   href: Href;
@@ -45,7 +55,7 @@ const TABS: Tab[] = [
 /** Lucas no meio (slot 2, pedido de 02/12/2026) e Ajustes no fim (slot 4). */
 const LUCAS_X = 2 * SLOT;
 const SETTINGS_X = 4 * SLOT;
-const PANEL_W = SETTINGS_X + ICON + PAD * 2;
+const PANEL_W = DOCK_PANEL_W;
 
 /** Bloco no modo claro: um tom abaixo do fundo (#F2F2F7) e do mapa claro. */
 const LIGHT_PANEL = '#DEDEE4';
@@ -60,10 +70,36 @@ export function Dock() {
   const x = useSpring(settings ? SETTINGS_X : (tab?.slot ?? 0) * SLOT);
   const dark = c.mode === 'dark';
   const ring = dark ? '#1C1C1E' : LIGHT_PANEL;
+  // Kyte e WhatsApp: o menu encolhe e desliza para o canto de baixo à esquerda (rodada 5,
+  // 02/12/2026), deixando o rodapé dessas páginas livre. Mapa e Ajustes: no meio.
+  const corner = CORNER_SECTIONS.has(pathname.split('/')[1] ?? '');
+  const p = useSpring(corner ? 1 : 0, { damping: 26, stiffness: 240 });
+  const [barW, setBarW] = useState(0);
+  // Escala a partir do centro: o centro do bloco vai de meio da tela para o canto.
+  const dx = -(barW / 2 - CORNER_LEFT - (PANEL_W * CORNER_SCALE) / 2);
+  const dy = (PANEL_H * (1 - CORNER_SCALE)) / 2;
+  const move = {
+    transform: [
+      { translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, dx] }) },
+      { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, dy] }) },
+      { scale: p.interpolate({ inputRange: [0, 1], outputRange: [1, CORNER_SCALE] }) },
+    ],
+  };
 
   return (
-    <View pointerEvents="box-none" style={styles.bar}>
-      <View style={[styles.panel, dark ? { borderColor: c.material.border } : styles.panelLight]}>
+    <View
+      pointerEvents="box-none"
+      style={styles.bar}
+      onLayout={(e) => setBarW(e.nativeEvent.layout.width)}
+    >
+      <Animated.View
+        style={[
+          styles.panel,
+          dark ? { borderColor: c.material.border } : styles.panelLight,
+          move,
+          !barW && { opacity: 0 },
+        ]}
+      >
         {dark && <Blur radius={40} tint={c.material.tint} />}
         <View
           style={[
@@ -114,7 +150,7 @@ export function Dock() {
             <OutlineGlyph glyph="ajustes" size={52} color="#FFFFFF" />
           </View>
         </Slot>
-      </View>
+      </Animated.View>
     </View>
   );
 }

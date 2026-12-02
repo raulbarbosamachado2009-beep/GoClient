@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { useTabBarSpace } from '../../layout/form-factor';
+import { useCornerFooter, useTabBarSpace } from '../../layout/form-factor';
 import { Touchable } from '../../ui/primitives';
 import { brl, dayLabel, hhmm } from '../model';
 import { useKyteList, useKyteSummary } from '../store';
@@ -19,6 +19,7 @@ export function HomeScreen() {
   const sum = useKyteSummary(sales.list);
   const [hidden, setHidden] = useState(false);
   const tabSpace = useTabBarSpace();
+  const corner = useCornerFooter();
   const money = (v: string) => (hidden ? 'R$ ••••' : v);
 
   const hero = (
@@ -75,18 +76,33 @@ export function HomeScreen() {
         />
         <Line label="Ontem:" value={money(sum.yesterday.total)} size={s.phone ? 32 : 44} />
         <Line label="Esse mês:" value={money(sum.month.total)} size={s.phone ? 32 : 44} />
+        {!corner && (
+          <GreenButton
+            label="Registrar venda"
+            onPress={() => nav.go('vender')}
+            style={{
+              alignSelf: 'stretch',
+              marginTop: s.phone ? 26 : 30,
+              marginHorizontal: s.phone ? 0 : 120,
+              marginBottom: s.phone ? 0 : 50,
+            }}
+            height={s.phone ? 108 : 128}
+          />
+        )}
+      </View>
+      {/* Multimídia: "Registrar venda" no rodapé, ao lado do menu do canto (rodada 5). */}
+      {corner && (
         <GreenButton
           label="Registrar venda"
           onPress={() => nav.go('vender')}
           style={{
-            alignSelf: 'stretch',
-            marginTop: s.phone ? 26 : 30,
-            marginHorizontal: s.phone ? 0 : 120,
-            marginBottom: s.phone ? 0 : 50,
+            marginLeft: corner.left,
+            marginRight: s.pad,
+            marginBottom: corner.bottom,
           }}
-          height={s.phone ? 108 : 128}
+          height={104}
         />
-      </View>
+      )}
     </View>
   );
 

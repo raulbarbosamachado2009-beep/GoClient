@@ -95,6 +95,7 @@ export function Favorites({
   return (
     <View style={styles.favorites}>
       {fixed('home', 'home')}
+      {fixed('school', 'school')}
       {fixed('work', 'briefcase')}
       <Circle
         S={S}

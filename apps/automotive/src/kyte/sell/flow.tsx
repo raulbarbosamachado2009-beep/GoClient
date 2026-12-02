@@ -1673,7 +1673,7 @@ function PaymentPage({
           {amount}
           <View style={{ flex: 1.2, justifyContent: 'space-between' }}>
             {grid}
-            <Bottom>{buttons}</Bottom>
+            <Bottom side>{buttons}</Bottom>
           </View>
         </View>
       )}
@@ -1745,7 +1745,7 @@ function CashPage({
           <View style={{ flex: 1, justifyContent: 'center' }}>{display}</View>
           <View style={{ flex: 1, justifyContent: 'flex-end' }}>
             {pad}
-            <Bottom>{button}</Bottom>
+            <Bottom side>{button}</Bottom>
           </View>
         </View>
       )}

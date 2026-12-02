@@ -51,16 +51,47 @@ function km(value: number | null): string | null {
  * Preview (sem mapa real): mostra o próprio texto como um lugar de exemplo, para a seção
  * "Lugares" e o "ir até lá" poderem ser vistos no navegador.
  */
+const PREVIEW_PLACES = [
+  ['Avenida Norte-Sul', 'Cambuí, Campinas, SP', '1,8 km'],
+  ['Avenida Francisco Glicério', 'Centro, Campinas, SP', '2,4 km'],
+  ['Avenida Brasil', 'Jardim Guanabara, Campinas, SP', '3,1 km'],
+  ['Avenida Júlio de Mesquita', 'Cambuí, Campinas, SP', '1,2 km'],
+  ['Rua Barão de Jaguara', 'Centro, Campinas, SP', '2,6 km'],
+  ['Rua 13 de Maio', 'Centro, Campinas, SP', '2,7 km'],
+  ['Rua Coronel Quirino', 'Cambuí, Campinas, SP', '0,9 km'],
+  ['Parque Portugal (Lagoa do Taquaral)', 'Taquaral, Campinas, SP', '4,3 km'],
+  ['Shopping Iguatemi Campinas', 'Vila Brandina, Campinas, SP', '5,0 km'],
+  ['Escola Estadual Carlos Gomes', 'Centro, Campinas, SP', '2,2 km'],
+  ['Estação Cultura', 'Centro, Campinas, SP', '3,0 km'],
+] as const;
+
+const fold = (t: string) =>
+  t
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+/**
+ * Preview (sem mapa real): sugestões de exemplo em Campinas que combinam com o texto (cada
+ * palavra digitada precisa aparecer), mais o próprio texto como lugar, para a busca da ilha
+ * mostrar as sugestões mudando enquanto a pessoa digita.
+ */
 function previewPlaces(text: string): PlaceResult[] {
+  const words = fold(text).split(/\s+/).filter(Boolean);
+  const hits: PlaceResult[] = PREVIEW_PLACES.filter(([title, sub]) =>
+    words.every((w) => fold(`${title} ${sub}`).includes(w)),
+  )
+    .slice(0, 5)
+    .map(([title, sub, distance]) => ({ title, sub, label: `${title}, ${sub}`, distance }));
   const title = text.replace(/\s+/g, ' ').replace(/(^|\s)\S/g, (m) => m.toUpperCase());
-  return [
-    {
+  if (!hits.some((h) => fold(h.title) === fold(title)))
+    hits.push({
       title,
       sub: 'Campinas, SP (exemplo)',
       label: `${title}, Campinas, SP`,
       distance: '2,4 km',
-    },
-  ];
+    });
+  return hits;
 }
 
 /** Lugares para o texto buscado; `loading` enquanto a resposta não chega. */

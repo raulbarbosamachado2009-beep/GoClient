@@ -32,10 +32,11 @@ let state: PlacesState = DEMO
         address: 'Rua Coronel Quirino, 1500 · Cambuí, Campinas',
         kind: 'place',
       },
+      school: null,
       work: null,
       recent: demoRecent(),
     }
-  : { home: null, work: null, recent: [] };
+  : { home: null, school: null, work: null, recent: [] };
 
 const listeners = new Set<() => void>();
 
@@ -52,6 +53,7 @@ if (Platform.OS !== 'web')
       const saved = JSON.parse(raw) as Partial<PlacesState>;
       state = {
         home: saved.home ?? null,
+        school: saved.school ?? null,
         work: saved.work ?? null,
         recent: Array.isArray(saved.recent) ? saved.recent : [],
       };
@@ -99,7 +101,7 @@ export const places = {
       [slot]: p
         ? {
             id: slot,
-            title: slot === 'home' ? 'Casa' : 'Trabalho',
+            title: FIXED_LABEL[slot],
             address: p.address,
             phone: p.phone,
             ref: p.ref,
@@ -109,4 +111,8 @@ export const places = {
     }),
 };
 
-export const FIXED_LABEL: Record<FixedSlot, string> = { home: 'Casa', work: 'Trabalho' };
+export const FIXED_LABEL: Record<FixedSlot, string> = {
+  home: 'Casa',
+  school: 'Escola',
+  work: 'Trabalho',
+};

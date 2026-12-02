@@ -15,10 +15,14 @@ export interface SavedPlace {
   ref?: string;
 }
 
-export type FixedSlot = 'home' | 'work';
+export type FixedSlot = 'home' | 'school' | 'work';
+/** Ids dos lugares fixos (não entram nos recentes ao ir até eles). */
+export const isFixedId = (id: string) => id === 'home' || id === 'school' || id === 'work';
 
 export interface PlacesState {
   home: SavedPlace | null;
+  /** Escola (pedido de 02/12/2026, junto de Casa e Trabalho na ilha do Mapa). */
+  school?: SavedPlace | null;
   work: SavedPlace | null;
   recent: SavedPlace[];
 }

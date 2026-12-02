@@ -10,6 +10,7 @@ import { usePrototype } from '../prototype/state';
 import { useColors } from '../theme';
 import { LIVE_BLUR } from '../ui/blur-target';
 import { Blur, Icon, type IconName, Text, Touchable } from '../ui/primitives';
+import { WhatsAppLogo } from '../whatsapp/brand';
 import { BadgeDot } from './badge-dot';
 import { useTabLabels } from './tab-labels';
 
@@ -200,6 +201,8 @@ export function TabBar() {
   const icon = (i: number, col: string): ReactNode => {
     const t = TABS[i];
     if (!t?.icon) return <LucasCloud size={62} ambient />;
+    // Logo de verdade do WhatsApp (pedido de 02/12/2026), não o símbolo de uma cor só.
+    if (t.key === 'whatsapp') return <WhatsAppLogo size={labels ? 44 : 50} />;
     return <Icon name={t.icon} size={labels ? 42 : 48} color={col} />;
   };
 

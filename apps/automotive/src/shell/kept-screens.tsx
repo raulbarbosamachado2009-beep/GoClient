@@ -8,9 +8,11 @@ import {
   useState,
 } from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
+import { DockCornerProvider } from '../layout/form-factor';
 import KyteScreen from '../screens/kyte';
 import MapScreen from '../screens/mapa';
 import WhatsAppScreen from '../screens/whatsapp';
+import { CORNER_SECTIONS } from './dock-geometry';
 import { KeptContext, type Params } from './kept-context';
 
 /**
@@ -83,7 +85,12 @@ export function KeptScreens({
         >
           {(() => {
             const Screen = SCREENS[s];
-            return <Screen />;
+            // Kyte e WhatsApp: o menu da multimídia fica no canto (rodada 5, 02/12/2026).
+            return (
+              <DockCornerProvider value={CORNER_SECTIONS.has(s)}>
+                <Screen />
+              </DockCornerProvider>
+            );
           })()}
         </Kept>
       ))}

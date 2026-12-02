@@ -25,6 +25,7 @@ import {
   View,
 } from 'react-native';
 import { usePhone } from '../../layout/form-factor';
+import { CORNER_SPACE } from '../../shell/dock-geometry';
 import { FONT, layout, useColors } from '../../theme';
 import { Appear, Presence } from '../../ui/motion';
 import { Touchable } from '../../ui/primitives';
@@ -175,9 +176,10 @@ function useSizes() {
     k,
     // Lista um pouco mais estreita, para a conversa ganhar espaço.
     list: phone ? 0 : 600,
-    // Multimídia: a página vai até o pé da tela, por trás do menu do rodapé (02/12/2026);
-    // a barra de escrever e o fim das listas param acima dele.
-    dock: phone ? 0 : layout.dockHeight,
+    // Multimídia: a página vai até o pé da tela. O menu fica pequeno no canto de baixo à
+    // esquerda, por cima da lista de conversas (rodada 5, 02/12/2026): o fim das listas deixa
+    // espaço para ele e a barra de escrever volta para o rodapé da conversa.
+    dock: phone ? 0 : CORNER_SPACE,
     title: Math.round(22 * k),
     name: Math.round(17 * k),
     sub: Math.round(14.5 * k),
@@ -621,9 +623,13 @@ function WhatsAppCar() {
           ]}
         >
           <LeftPane.Provider value={!S.phone}>{leftPane}</LeftPane.Provider>
-          {/* Ligação em andamento: embaixo da lista, como no WhatsApp Web (acima do menu). */}
+          {/* Ligação em andamento: embaixo da lista, como no WhatsApp Web (acima do menu).
+              Sem altura própria: a lista vai até o pé da tela, sem corte. */}
           {!S.phone && (
-            <View style={{ marginBottom: S.dock }}>
+            <View
+              pointerEvents="box-none"
+              style={{ position: 'absolute', left: 0, right: 0, bottom: S.dock }}
+            >
               <CallPanel k={S.k * 0.85} />
             </View>
           )}
@@ -1658,10 +1664,7 @@ function Conversation({
           </Text>
         )}
       </ScrollView>
-      <View
-        style={{ paddingBottom: S.dock }}
-        onLayout={(e) => setFootH(e.nativeEvent.layout.height)}
-      >
+      <View onLayout={(e) => setFootH(e.nativeEvent.layout.height)}>
         {blocked ? (
           <Pressable
             accessibilityRole="button"
@@ -1712,7 +1715,7 @@ function Conversation({
           C={P}
           px={(pt) => Math.round(pt * S.k)}
           left={Math.round(12 * S.k)}
-          bottom={Math.round(72 * S.k) + S.dock}
+          bottom={Math.round(72 * S.k)}
           onPick={onAttach}
           onClose={() => setAttach(false)}
         />

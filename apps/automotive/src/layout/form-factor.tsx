@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import { CORNER_FOOTER_LEFT, CORNER_SPACE, DOCK_BOTTOM } from '../shell/dock-geometry';
 
 /**
  * Formato da interface:
@@ -42,8 +43,27 @@ export const useTabBarLift = () => Math.max(0, useSystemInsets().bottom - TAB_BA
  */
 export const useTabBarSpace = () => {
   const lift = useTabBarLift();
-  return usePhone() ? TAB_BAR_HEIGHT + lift : DOCK_SPACE;
+  const corner = useContext(DockCornerContext);
+  if (usePhone()) return TAB_BAR_HEIGHT + lift;
+  return corner ? CORNER_SPACE : DOCK_SPACE;
 };
+
+/**
+ * Multimídia (02/12/2026, rodada 5): no Kyte e no WhatsApp o menu fica pequeno no canto de baixo
+ * à esquerda. As telas dessas seções ficam dentro de `DockCornerProvider value`; os rodapés
+ * delas usam `useCornerFooter()` para ocupar o rodapé à direita do menu.
+ */
+const DockCornerContext = createContext(false);
+export const DockCornerProvider = DockCornerContext.Provider;
+export function useDockCorner() {
+  const phone = usePhone();
+  const corner = useContext(DockCornerContext);
+  return !phone && corner;
+}
+/** Rodapé de página ao lado do menu no canto: margem esquerda e de baixo (null fora dele). */
+export function useCornerFooter(): { left: number; bottom: number } | null {
+  return useDockCorner() ? { left: CORNER_FOOTER_LEFT, bottom: DOCK_BOTTOM } : null;
+}
 /** Multimídia: altura do menu do rodapé (`layout.dockHeight` em theme.tsx). */
 const DOCK_SPACE = 132;
 

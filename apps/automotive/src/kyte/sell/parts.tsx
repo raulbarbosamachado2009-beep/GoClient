@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { Platform, View } from 'react-native';
-import { useTabBarSpace } from '../../layout/form-factor';
+import { useCornerFooter, useTabBarSpace } from '../../layout/form-factor';
 import { concentric, FONT } from '../../theme';
 import { Touchable } from '../../ui/primitives';
 import { type IconName, KIcon, KY, Text, useKySize } from '../ui';
@@ -107,15 +107,26 @@ export function KyteButton({
 }
 
 /** Rodapé fixo das telas de venda (fica acima da barra de abas no celular). */
-export function Bottom({ children }: { children: ReactNode }) {
+export function Bottom({
+  children,
+  side = false,
+}: {
+  children: ReactNode;
+  /** Rodapé de uma coluna da direita (não encosta no menu do canto). */
+  side?: boolean;
+}) {
   const s = useKySize();
   const tab = useTabBarSpace();
+  // Multimídia: o menu fica pequeno no canto de baixo à esquerda e o rodapé ocupa o resto
+  // (rodada 5, 02/12/2026).
+  const corner = useCornerFooter();
   return (
     <View
       style={{
         paddingHorizontal: s.phone ? 18 : s.pad,
+        paddingLeft: corner && !side ? corner.left : undefined,
         paddingTop: 10,
-        paddingBottom: tab + (s.phone ? 12 : 20),
+        paddingBottom: corner ? corner.bottom : tab + (s.phone ? 12 : 20),
         gap: 12,
         backgroundColor: KY.card,
       }}

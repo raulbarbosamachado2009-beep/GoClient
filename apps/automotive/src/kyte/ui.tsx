@@ -10,7 +10,7 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
-import { usePhone, useSystemInsets, useTabBarSpace } from '../layout/form-factor';
+import { useCornerFooter, usePhone, useSystemInsets, useTabBarSpace } from '../layout/form-factor';
 import { FONT, layout } from '../theme';
 import { Touchable } from '../ui/primitives';
 import { Spinner } from '../ui/spinner';
@@ -402,16 +402,20 @@ export function FooterBar({ children }: { children: ReactNode }) {
   const s = useKySize();
   // Celular: a barra desce até a borda, por trás da barra de abas flutuante.
   const tab = useTabBarSpace();
+  // Multimídia: rodapé à direita do menu, que fica pequeno no canto (rodada 5, 02/12/2026).
+  const corner = useCornerFooter();
   return (
     <View
       style={{
         backgroundColor: KY.navy,
         borderRadius: s.phone ? 0 : 16,
         marginHorizontal: s.phone ? 0 : s.pad,
-        marginBottom: s.phone ? 0 : 18,
+        marginLeft: corner ? corner.left : undefined,
+        marginBottom: corner ? corner.bottom : s.phone ? 0 : 18,
+        marginTop: corner ? 10 : 0,
         paddingHorizontal: s.pad + 8,
         paddingTop: s.phone ? 22 : 18,
-        paddingBottom: tab + (s.phone ? 10 : 18),
+        paddingBottom: corner ? 18 : tab + (s.phone ? 10 : 18),
         flexDirection: 'row',
         alignItems: 'center',
         gap: 20,
