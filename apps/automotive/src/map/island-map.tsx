@@ -31,7 +31,7 @@ import {
   RowIcon,
   T,
 } from '../shell/island-ui';
-import { Swap } from '../ui/motion';
+import { Stagger, Swap } from '../ui/motion';
 import { WhatsAppLogo } from '../whatsapp/brand';
 import { useMapNav } from './map-nav';
 import { useKyteNames } from './phone-sheet';
@@ -80,32 +80,34 @@ function DestinationHome({ onClients, onRoutes }: { onClients: () => void; onRou
   const count = stops.saved.length;
   return (
     <View style={{ gap: pt(14) }}>
-      <View>
-        <Text style={T.largeTitle}>Para onde vamos?</Text>
-        <Text style={T.subhead}>Escolha um cliente ou comece uma rota montada.</Text>
-      </View>
-      <View style={styles.tiles}>
-        <Tile
-          icon="person-crop"
-          tint={IOS.blue}
-          title="Cliente"
-          sub="Traçar o caminho até ele"
-          onPress={onClients}
-        />
-        <Tile
-          icon="map"
-          tint={IOS.green}
-          title="Rotas"
-          sub={
-            count === 0
-              ? 'Monte no celular'
-              : count === 1
-                ? '1 rota montada'
-                : `${count} rotas montadas`
-          }
-          onPress={onRoutes}
-        />
-      </View>
+      <Stagger>
+        <View>
+          <Text style={T.largeTitle}>Para onde vamos?</Text>
+          <Text style={T.subhead}>Escolha um cliente ou comece uma rota montada.</Text>
+        </View>
+        <View style={styles.tiles}>
+          <Tile
+            icon="person-crop"
+            tint={IOS.blue}
+            title="Cliente"
+            sub="Traçar o caminho até ele"
+            onPress={onClients}
+          />
+          <Tile
+            icon="map"
+            tint={IOS.green}
+            title="Rotas"
+            sub={
+              count === 0
+                ? 'Monte no celular'
+                : count === 1
+                  ? '1 rota montada'
+                  : `${count} rotas montadas`
+            }
+            onPress={onRoutes}
+          />
+        </View>
+      </Stagger>
     </View>
   );
 }
@@ -195,71 +197,73 @@ function ClientPick({ onBack }: { onBack: () => void }) {
       }));
   return (
     <View style={{ gap: pt(12), maxHeight: CONTENT_MAX }}>
-      <IslandHeader
-        title="Clientes"
-        onBack={onBack}
-        right={
-          <Capsule
-            label="Ver mais"
-            icon="open-outline"
-            tint={IOS.fill}
-            color={IOS.blue}
-            height={pt(36)}
-            accessibilityLabel="Ver mais clientes no Kyte"
-            onPress={() => router.replace({ pathname: '/kyte', params: { secao: 'clientes' } })}
-          />
-        }
-      />
-      <View style={styles.search}>
-        <Ionicons name="search" size={pt(17)} color={IOS.secondary} />
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Buscar"
-          placeholderTextColor={IOS.secondary}
-          autoCorrect={false}
-          style={styles.input}
-        />
-      </View>
-      {!kyte.names && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ flexGrow: 0, flexShrink: 0 }}
-          contentContainerStyle={{ gap: pt(8) }}
-        >
-          {FILTERS.map((r) => (
+      <Stagger>
+        <IslandHeader
+          title="Clientes"
+          onBack={onBack}
+          right={
             <Capsule
-              key={r}
-              label={r}
-              height={pt(34)}
-              tint={region === r ? IOS.blue : IOS.fill}
-              onPress={() => setRegion(region === r ? null : r)}
+              label="Ver mais"
+              icon="open-outline"
+              tint={IOS.fill}
+              color={IOS.blue}
+              height={pt(36)}
+              accessibilityLabel="Ver mais clientes no Kyte"
+              onPress={() => router.replace({ pathname: '/kyte', params: { secao: 'clientes' } })}
             />
-          ))}
-        </ScrollView>
-      )}
-      {notice && <Text style={T.footnote}>{notice}</Text>}
-      <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled">
-        <Group>
-          {rows.map((r, i) => (
-            <ListRow
-              key={r.key}
-              first={i === 0}
-              title={r.title}
-              subtitle={r.sub}
-              leading={<RowIcon icon="storefront" tint={IOS.blue} />}
-              accessory={<Ionicons name="navigate" size={pt(20)} color={IOS.blue} />}
-              onPress={r.go}
-            />
-          ))}
-        </Group>
-        {kyte.names?.length === 0 && (
-          <Text style={[T.footnote, { padding: pt(8) }]}>
-            {kyte.loading ? 'Carregando os clientes do Kyte…' : 'Nenhum cliente encontrado.'}
-          </Text>
+          }
+        />
+        <View style={styles.search}>
+          <Ionicons name="search" size={pt(17)} color={IOS.secondary} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Buscar"
+            placeholderTextColor={IOS.secondary}
+            autoCorrect={false}
+            style={styles.input}
+          />
+        </View>
+        {!kyte.names && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ flexGrow: 0, flexShrink: 0 }}
+            contentContainerStyle={{ gap: pt(8) }}
+          >
+            {FILTERS.map((r) => (
+              <Capsule
+                key={r}
+                label={r}
+                height={pt(34)}
+                tint={region === r ? IOS.blue : IOS.fill}
+                onPress={() => setRegion(region === r ? null : r)}
+              />
+            ))}
+          </ScrollView>
         )}
-      </ScrollView>
+        {notice && <Text style={T.footnote}>{notice}</Text>}
+        <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled">
+          <Group>
+            {rows.map((r, i) => (
+              <ListRow
+                key={r.key}
+                first={i === 0}
+                title={r.title}
+                subtitle={r.sub}
+                leading={<RowIcon icon="storefront" tint={IOS.blue} />}
+                accessory={<Ionicons name="navigate" size={pt(20)} color={IOS.blue} />}
+                onPress={r.go}
+              />
+            ))}
+          </Group>
+          {kyte.names?.length === 0 && (
+            <Text style={[T.footnote, { padding: pt(8) }]}>
+              {kyte.loading ? 'Carregando os clientes do Kyte…' : 'Nenhum cliente encontrado.'}
+            </Text>
+          )}
+        </ScrollView>
+      </Stagger>
     </View>
   );
 }
@@ -269,50 +273,72 @@ function RoutePick({ onBack, onStart }: { onBack: () => void; onStart: () => voi
   const stops = useStops();
   const [pick, setPick] = useState<string | null>(null);
   const route = pick ? stops.saved.find((r) => r.id === pick) : undefined;
-  if (route)
-    return (
-      <StartRoute
-        route={route}
-        onBack={() => setPick(null)}
-        onGo={(order) => {
-          setPick(null);
-          stops.startSaved(route.id, { order, go: true });
-          onStart();
-        }}
-      />
-    );
   const name = (id: string) => stops.find(id)?.tradeName ?? '';
+  // Escolher uma rota passa para os clientes dela com a mesma troca das outras telas da ilha
+  // (a lista sai para a esquerda, os clientes entram da direita, escalonados) e a ilha muda
+  // de altura junto (rodada 3).
+  return (
+    <Swap id={route ? route.id : 'list'} dir={route ? 1 : -1}>
+      {route ? (
+        <StartRoute
+          route={route}
+          onBack={() => setPick(null)}
+          onGo={(order) => {
+            setPick(null);
+            stops.startSaved(route.id, { order, go: true });
+            onStart();
+          }}
+        />
+      ) : (
+        <RouteList onBack={onBack} onPick={setPick} name={name} />
+      )}
+    </Swap>
+  );
+}
+
+function RouteList({
+  onBack,
+  onPick,
+  name,
+}: {
+  onBack: () => void;
+  onPick: (id: string) => void;
+  name: (id: string) => string;
+}) {
+  const stops = useStops();
   return (
     <View style={{ gap: pt(12), maxHeight: CONTENT_MAX }}>
-      <IslandHeader title="Rotas montadas" onBack={onBack} />
-      {stops.saved.length === 0 ? (
-        <Text style={T.subhead}>
-          Monte uma rota no GoClient do celular e ela aparece aqui para começar.
-        </Text>
-      ) : (
-        <ScrollView style={{ flexShrink: 1 }}>
-          <Group>
-            {stops.saved.map((r, i) => {
-              const count = r.ids.length + r.stops.length;
-              const first = r.ids[0] ? name(r.ids[0]) : (r.stops[0]?.name ?? '');
-              return (
-                <ListRow
-                  key={r.id}
-                  first={i === 0}
-                  title={r.name}
-                  subtitle={`${count === 1 ? '1 parada' : `${count} paradas`} · ${r.when}${first ? ` · ${first}` : ''}`}
-                  leading={<RowIcon icon="trail-sign" tint={IOS.green} />}
-                  onPress={() => setPick(r.id)}
-                />
-              );
-            })}
-          </Group>
-        </ScrollView>
-      )}
-      <View style={styles.note}>
-        <Ionicons name="phone-portrait-outline" size={pt(15)} color={IOS.secondary} />
-        <Text style={T.footnote}>Para montar ou mudar uma rota, use o GoClient no celular.</Text>
-      </View>
+      <Stagger>
+        <IslandHeader title="Rotas montadas" onBack={onBack} />
+        {stops.saved.length === 0 ? (
+          <Text style={T.subhead}>
+            Monte uma rota no GoClient do celular e ela aparece aqui para começar.
+          </Text>
+        ) : (
+          <ScrollView style={{ flexShrink: 1 }}>
+            <Group>
+              {stops.saved.map((r, i) => {
+                const count = r.ids.length + r.stops.length;
+                const first = r.ids[0] ? name(r.ids[0]) : (r.stops[0]?.name ?? '');
+                return (
+                  <ListRow
+                    key={r.id}
+                    first={i === 0}
+                    title={r.name}
+                    subtitle={`${count === 1 ? '1 parada' : `${count} paradas`} · ${r.when}${first ? ` · ${first}` : ''}`}
+                    leading={<RowIcon icon="trail-sign" tint={IOS.green} />}
+                    onPress={() => onPick(r.id)}
+                  />
+                );
+              })}
+            </Group>
+          </ScrollView>
+        )}
+        <View style={styles.note}>
+          <Ionicons name="phone-portrait-outline" size={pt(15)} color={IOS.secondary} />
+          <Text style={T.footnote}>Para montar ou mudar uma rota, use o GoClient no celular.</Text>
+        </View>
+      </Stagger>
     </View>
   );
 }
@@ -342,39 +368,41 @@ function StartRoute({
   const count = queue.length === 1 ? '1 parada' : `${queue.length} paradas`;
   return (
     <View style={{ gap: pt(12), maxHeight: CONTENT_MAX }}>
-      <IslandHeader
-        title="Começar rota?"
-        subtitle={`${route.name} · ${count}`}
-        onBack={onBack}
-        right={
-          <Capsule
-            label="Ir"
-            icon="navigate"
-            tint={IOS.blue}
-            height={pt(40)}
-            accessibilityLabel={`Ir: começar ${route.name}`}
-            onPress={() => onGo(ids)}
-          />
-        }
-      />
-      <SheetLock.Provider value={setDragging}>
-        <ScrollView style={{ flexShrink: 1 }} scrollEnabled={!dragging}>
-          <RouteQueue
-            car
-            clients={queue}
-            radius={INNER_R}
-            background={IOS.group}
-            onReorder={canReorder ? setIds : undefined}
-            onPick={() => {}}
-          />
-        </ScrollView>
-      </SheetLock.Provider>
-      {canReorder && queue.length > 1 && (
-        <View style={styles.note}>
-          <Ionicons name="reorder-three" size={pt(17)} color={IOS.secondary} />
-          <Text style={T.footnote}>Arraste pela alça para mudar a ordem.</Text>
-        </View>
-      )}
+      <Stagger>
+        <IslandHeader
+          title="Começar rota?"
+          subtitle={`${route.name} · ${count}`}
+          onBack={onBack}
+          right={
+            <Capsule
+              label="Ir"
+              icon="navigate"
+              tint={IOS.blue}
+              height={pt(40)}
+              accessibilityLabel={`Ir: começar ${route.name}`}
+              onPress={() => onGo(ids)}
+            />
+          }
+        />
+        <SheetLock.Provider value={setDragging}>
+          <ScrollView style={{ flexShrink: 1 }} scrollEnabled={!dragging}>
+            <RouteQueue
+              car
+              clients={queue}
+              radius={INNER_R}
+              background={IOS.group}
+              onReorder={canReorder ? setIds : undefined}
+              onPick={() => {}}
+            />
+          </ScrollView>
+        </SheetLock.Provider>
+        {canReorder && queue.length > 1 && (
+          <View style={styles.note}>
+            <Ionicons name="reorder-three" size={pt(17)} color={IOS.secondary} />
+            <Text style={T.footnote}>Arraste pela alça para mudar a ordem.</Text>
+          </View>
+        )}
+      </Stagger>
     </View>
   );
 }
@@ -383,8 +411,9 @@ function StartRoute({
 
 export interface ClientIslandProps {
   client: MockClient;
+  /** "Parada 1 de 5": só no título da Lista. */
   stopLabel?: string;
-  /** "A caminho · 6 min" / "Pronto para ir". */
+  /** Só o tempo que falta para chegar ("6 min"), ou "Você chegou". */
   status: string;
   /** 0 a 1: quanto do caminho até o cliente já foi feito. */
   progress: number;
@@ -417,9 +446,15 @@ export function ClientIsland(p: ClientIslandProps) {
   );
 }
 
+/**
+ * Cartão do cliente (rodada 3, 02/12/2026): em cima o cliente (foto, nome, endereço) com o
+ * fechar no canto, como as folhas do iOS; no meio só o tempo que falta para chegar, ao lado da
+ * linha de progresso, entre as setas de cliente anterior e próximo (as pontas da linha da
+ * rota); embaixo as ações (Situação, WhatsApp, Lista). A seta só existe quando há um cliente
+ * para aquele lado: no primeiro da rota não há "anterior" e no último não há "próximo".
+ */
 function ClientCardView({
   client,
-  stopLabel,
   status,
   progress,
   navigating,
@@ -433,49 +468,91 @@ function ClientCardView({
   const place = isPlace(client.id);
   const name = client.tradeName || client.name;
   const address = [client.address, client.district.split(' · ')[0]].filter(Boolean).join(' · ');
+  const inRoute = queue.length > 1;
   return (
-    <View style={{ gap: pt(14) }}>
-      <View style={styles.cardTop}>
-        <Text numberOfLines={1} style={[T.headline, { color: IOS.blue, flex: 1 }]}>
-          {stopLabel ? `${status} · ${stopLabel}` : status}
-        </Text>
-        {queue.length > 1 && <Round icon="list" label="Ver lista da rota" onPress={onList} />}
-        {onPrevious && <Round icon="chevron-back" label="Parada anterior" onPress={onPrevious} />}
-        {onNext && <Round icon="chevron-forward" label="Próxima parada" onPress={onNext} />}
-        <Round icon="close" label="Encerrar este destino" onPress={onClose} />
-      </View>
-      <Progress value={progress} navigating={navigating} />
-      <View style={styles.who}>
-        <Face name={name} size={pt(46)} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text numberOfLines={1} style={T.title3}>
-            {name}
-          </Text>
-          <Text numberOfLines={1} style={T.subhead}>
-            {address}
-          </Text>
+    <View style={{ gap: pt(16) }}>
+      <Stagger>
+        <View style={styles.who}>
+          <Face name={name} size={pt(52)} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={1} style={T.title3}>
+              {name}
+            </Text>
+            <Text numberOfLines={1} style={T.subhead}>
+              {address}
+            </Text>
+          </View>
+          <Round icon="close" label="Encerrar este destino" onPress={onClose} />
         </View>
-      </View>
-      {!place && (
-        <View style={styles.buttons}>
-          <Capsule
-            label="Situação"
-            icon="wallet"
-            onPress={onSituation}
-            style={{ flex: 1 }}
-            accessibilityLabel="Situação: quanto deve e as parcelas"
-          />
-          {client.phone ? (
-            <Capsule
-              label="WhatsApp"
-              leading={<WhatsAppLogo size={pt(22)} />}
-              onPress={() => openWhatsApp(client.phone)}
-              style={{ flex: 1 }}
-            />
-          ) : null}
+        <View style={styles.eta}>
+          {inRoute && (
+            <StepButton dir="back" onPress={onPrevious} label="Cliente anterior da rota" />
+          )}
+          <Text numberOfLines={1} style={[T.title2, styles.etaText]}>
+            {status}
+          </Text>
+          <View style={{ flex: 1 }}>
+            <Progress value={progress} navigating={navigating} />
+          </View>
+          {inRoute && <StepButton dir="forward" onPress={onNext} label="Próximo cliente da rota" />}
         </View>
-      )}
+        {(!place || inRoute) && (
+          <View style={styles.buttons}>
+            {!place && (
+              <Capsule
+                label="Situação"
+                icon="wallet"
+                onPress={onSituation}
+                style={{ flex: 1 }}
+                accessibilityLabel="Situação: quanto deve e as parcelas"
+              />
+            )}
+            {!place && client.phone ? (
+              <Capsule
+                label="WhatsApp"
+                leading={<WhatsAppLogo size={pt(22)} />}
+                onPress={() => openWhatsApp(client.phone)}
+                style={{ flex: 1 }}
+              />
+            ) : null}
+            {inRoute && (
+              <Capsule
+                label="Lista"
+                icon="list"
+                onPress={onList}
+                style={{ flex: 1 }}
+                accessibilityLabel="Ver lista da rota"
+              />
+            )}
+          </View>
+        )}
+      </Stagger>
     </View>
+  );
+}
+
+/**
+ * Seta de cliente anterior/próximo, do tamanho das cápsulas. Sem cliente para aquele lado,
+ * fica só o espaço dela (as cápsulas não pulam de lugar ao passar de cliente).
+ */
+function StepButton({
+  dir,
+  onPress,
+  label,
+}: {
+  dir: 'back' | 'forward';
+  onPress?: () => void;
+  label: string;
+}) {
+  if (!onPress) return <View style={styles.step} />;
+  return (
+    <Round
+      icon={dir === 'back' ? 'chevron-back' : 'chevron-forward'}
+      label={label}
+      onPress={onPress}
+      size={pt(44)}
+      iconSize={pt(22)}
+    />
   );
 }
 
@@ -526,34 +603,36 @@ function QueueView({
   const [dragging, setDragging] = useState(false);
   return (
     <View style={{ gap: pt(12), maxHeight: CONTENT_MAX }}>
-      <IslandHeader title="Rota de hoje" subtitle={stopLabel} onBack={onBack} />
-      <SheetLock.Provider value={setDragging}>
-        <ScrollView style={{ flexShrink: 1 }} scrollEnabled={!dragging}>
-          <RouteQueue
-            car
-            clients={queue}
-            currentId={queue[current]?.id}
-            radius={INNER_R}
-            background={IOS.group}
-            onReorder={onReorder}
-            onPick={(id) => {
-              onPick(
-                Math.max(
-                  0,
-                  queue.findIndex((x) => x.id === id),
-                ),
-              );
-              onBack();
-            }}
-          />
-        </ScrollView>
-      </SheetLock.Provider>
-      {onReorder && queue.length > 1 && (
-        <View style={styles.note}>
-          <Ionicons name="reorder-three" size={pt(17)} color={IOS.secondary} />
-          <Text style={T.footnote}>Arraste pela alça para mudar a ordem.</Text>
-        </View>
-      )}
+      <Stagger>
+        <IslandHeader title="Rota de hoje" subtitle={stopLabel} onBack={onBack} />
+        <SheetLock.Provider value={setDragging}>
+          <ScrollView style={{ flexShrink: 1 }} scrollEnabled={!dragging}>
+            <RouteQueue
+              car
+              clients={queue}
+              currentId={queue[current]?.id}
+              radius={INNER_R}
+              background={IOS.group}
+              onReorder={onReorder}
+              onPick={(id) => {
+                onPick(
+                  Math.max(
+                    0,
+                    queue.findIndex((x) => x.id === id),
+                  ),
+                );
+                onBack();
+              }}
+            />
+          </ScrollView>
+        </SheetLock.Provider>
+        {onReorder && queue.length > 1 && (
+          <View style={styles.note}>
+            <Ionicons name="reorder-three" size={pt(17)} color={IOS.secondary} />
+            <Text style={T.footnote}>Arraste pela alça para mudar a ordem.</Text>
+          </View>
+        )}
+      </Stagger>
     </View>
   );
 }
@@ -584,42 +663,44 @@ function SituationView({ client, onBack }: { client: MockClient; onBack: () => v
       : 'Nada em aberto na Conta do Kyte';
   return (
     <View style={{ gap: pt(12), maxHeight: CONTENT_MAX }}>
-      <IslandHeader title="Situação" subtitle={client.tradeName || client.name} onBack={onBack} />
-      <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: pt(12) }}>
-        <View style={styles.summary}>
-          <Text style={T.footnoteStrong}>
-            {owes ? 'DEVE' : creditCents > 0 ? 'TEM CRÉDITO DE' : 'EM DIA'}
-          </Text>
-          {owes || creditCents > 0 ? (
-            <Text style={[T.largeTitle, { color: owes ? IOS.red : IOS.green }]}>
-              {money(owes ? owesCents : creditCents)}
+      <Stagger>
+        <IslandHeader title="Situação" subtitle={client.tradeName || client.name} onBack={onBack} />
+        <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: pt(12) }}>
+          <View style={styles.summary}>
+            <Text style={T.footnoteStrong}>
+              {owes ? 'DEVE' : creditCents > 0 ? 'TEM CRÉDITO DE' : 'EM DIA'}
             </Text>
-          ) : (
-            <View style={styles.ok}>
-              <Ionicons name="checkmark-circle" size={pt(28)} color={IOS.green} />
-              <Text style={T.largeTitle}>Sem dívidas</Text>
-            </View>
+            {owes || creditCents > 0 ? (
+              <Text style={[T.largeTitle, { color: owes ? IOS.red : IOS.green }]}>
+                {money(owes ? owesCents : creditCents)}
+              </Text>
+            ) : (
+              <View style={styles.ok}>
+                <Ionicons name="checkmark-circle" size={pt(28)} color={IOS.green} />
+                <Text style={T.largeTitle}>Sem dívidas</Text>
+              </View>
+            )}
+            <Text style={T.subhead}>
+              {estimated ? `${caption} · calculado pelas vendas fiado` : caption}
+            </Text>
+          </View>
+          {open.length > 0 && (
+            <SaleGroup title="Por que deve" items={open} onOpen={(o) => openInKyte(o.sale)} />
           )}
-          <Text style={T.subhead}>
-            {estimated ? `${caption} · calculado pelas vendas fiado` : caption}
-          </Text>
-        </View>
-        {open.length > 0 && (
-          <SaleGroup title="Por que deve" items={open} onOpen={(o) => openInKyte(o.sale)} />
-        )}
-        {owes && open.length === 0 && (
-          <Text style={T.footnote}>
-            {error ?? 'O Kyte não mostrou vendas fiado deste cliente.'}
-          </Text>
-        )}
-        {notes.length > 0 && (
-          <SaleGroup
-            title="Outras vendas com observação"
-            items={notes}
-            onOpen={(o) => openInKyte(o.sale)}
-          />
-        )}
-      </ScrollView>
+          {owes && open.length === 0 && (
+            <Text style={T.footnote}>
+              {error ?? 'O Kyte não mostrou vendas fiado deste cliente.'}
+            </Text>
+          )}
+          {notes.length > 0 && (
+            <SaleGroup
+              title="Outras vendas com observação"
+              items={notes}
+              onOpen={(o) => openInKyte(o.sale)}
+            />
+          )}
+        </ScrollView>
+      </Stagger>
     </View>
   );
 }
@@ -709,7 +790,9 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
   },
   note: { flexDirection: 'row', alignItems: 'center', gap: pt(6), paddingHorizontal: pt(4) },
-  cardTop: { flexDirection: 'row', alignItems: 'center', gap: pt(8) },
+  eta: { flexDirection: 'row', alignItems: 'center', gap: pt(14) },
+  etaText: { color: IOS.blue, fontVariant: ['tabular-nums'] },
+  step: { width: pt(44), height: pt(44) },
   progress: { height: NODE, justifyContent: 'center' },
   track: {
     position: 'absolute',

@@ -1,12 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { usePathname, useRouter } from 'expo-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { LucasCloud } from '../havena/cloud';
 import { LUCAS_W, LucasIsland } from '../havena/island-lucas';
 import { FONT, layout, ThemeScope, useColors } from '../theme';
-import { appleEase } from '../ui/motion';
+import { appleEase, Stagger, useReducedMotion } from '../ui/motion';
 import { WhatsAppLogo } from '../whatsapp/brand';
 import { type Banner, dismissBanner, setOnWhatsApp, useBanner } from '../whatsapp/notify';
 import {
@@ -63,7 +63,7 @@ const OPEN_MAX = layout.height - layout.dockHeight - 24;
 const WA_HOLD_MS = 4500;
 
 /** Largura da ilha aberta para cada conteúdo. */
-const OPEN_W = { lucas: LUCAS_W, page: 720, whatsapp: 680, call: 780 } as const;
+const OPEN_W = { lucas: LUCAS_W, page: 760, whatsapp: 680, call: 780 } as const;
 
 interface Shown {
   key: string;
@@ -219,16 +219,51 @@ export function DynamicIsland() {
       }),
     ]).start();
   }, [target.w, target.h, isOpen, w, h, radius]);
-  // O conteúdo aberto aparece depois que a ilha começa a crescer (e some antes de encolher).
+  // Morph da ilha (rodada 3): ao abrir, as linhas da ilha fechada encolhem e somem (com
+  // desfoque) enquanto a ilha cresce, e o conteúdo aberto chega depois, crescendo de leve a
+  // partir do alto; ao fechar, o caminho inverso: o conteúdo some primeiro e as linhas voltam
+  // escalonadas quando a ilha já está quase no tamanho fechado. Com "reduzir movimento", só
+  // fades rápidos.
+  const still = useReducedMotion();
+  const compactO = useRef(new Animated.Value(expanded ? 0 : 1)).current;
   useEffect(() => {
-    Animated.timing(panelO, {
-      toValue: isOpen ? 1 : 0,
-      duration: isOpen ? 260 : 140,
-      delay: isOpen ? 110 : 0,
-      easing: appleEase,
-      useNativeDriver: false,
-    }).start();
-  }, [isOpen, panelO]);
+    Animated.parallel([
+      Animated.timing(panelO, {
+        toValue: isOpen ? 1 : 0,
+        duration: still ? 120 : isOpen ? 300 : 150,
+        delay: isOpen && !still ? 120 : 0,
+        easing: isOpen ? appleEase : Easing.in(Easing.quad),
+        useNativeDriver: false,
+      }),
+      Animated.timing(compactO, {
+        toValue: isOpen ? 0 : 1,
+        duration: still ? 120 : isOpen ? 150 : 340,
+        delay: !isOpen && !still ? 170 : 0,
+        easing: isOpen ? Easing.in(Easing.quad) : appleEase,
+        useNativeDriver: false,
+      }),
+    ]).start();
+  }, [isOpen, panelO, compactO, still]);
+  const panelStyle = still
+    ? { opacity: panelO }
+    : {
+        opacity: panelO,
+        transform: [
+          { translateY: panelO.interpolate({ inputRange: [0, 1], outputRange: [-14, 0] }) },
+          { scale: panelO.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) },
+        ],
+        ...webBlur(panelO, 8),
+      };
+  const compactStyle = still
+    ? { opacity: compactO }
+    : {
+        opacity: compactO,
+        transform: [
+          { scale: compactO.interpolate({ inputRange: [0, 1], outputRange: [0.82, 1] }) },
+          { translateY: compactO.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) },
+        ],
+        ...webBlur(compactO, 6),
+      };
   // Conteúdo que está saindo continua desenhado enquanto a ilha encolhe.
   const last = useRef<Expanded>(null);
   if (expanded) last.current = expanded;
@@ -273,22 +308,24 @@ export function DynamicIsland() {
               { borderBottomLeftRadius: radius, borderBottomRightRadius: radius },
             ]}
           >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${shown.sub}. ${shown.title}`}
-              onPress={shown.onPress}
-              disabled={isOpen || !shown.onPress}
-              style={[styles.compact, { opacity: isOpen ? 0 : 1 }]}
+            <Animated.View
+              pointerEvents={isOpen ? 'none' : 'box-none'}
+              style={[styles.compact, compactStyle]}
             >
-              <Lines shown={shown} />
-            </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${shown.sub}. ${shown.title}`}
+                onPress={shown.onPress}
+                disabled={isOpen || !shown.onPress}
+                style={styles.compactPress}
+              >
+                <Lines shown={shown} still={still} />
+              </Pressable>
+            </Animated.View>
             {panel && (
               <Animated.View
                 pointerEvents={isOpen ? 'box-none' : 'none'}
-                style={[
-                  styles.panel,
-                  { width: OPEN_W[panel.kind] - ISLAND_PAD * 2, opacity: panelO },
-                ]}
+                style={[styles.panel, { width: OPEN_W[panel.kind] - ISLAND_PAD * 2 }, panelStyle]}
                 onLayout={(e) => setContentH(Math.ceil(e.nativeEvent.layout.height))}
               >
                 <ThemeScope mode="dark">{panel.node}</ThemeScope>
@@ -303,40 +340,101 @@ export function DynamicIsland() {
 
 /* ---------------- Ilha fechada ---------------- */
 
-/** As duas linhas. A troca de texto entra com fade e um desfoque rápido (só na Web). */
-function Lines({ shown }: { shown: Shown }) {
+/**
+ * As duas linhas da ilha fechada. Quando o assunto muda (página, aviso, processo), as linhas
+ * antigas saem encolhendo com desfoque e as novas entram escalonadas: primeiro a linha de
+ * cima, depois o ícone e a linha grande (rodada 3). Com "reduzir movimento", só um fade.
+ */
+function Lines({ shown, still }: { shown: Shown; still: boolean }) {
   const p = useRef(new Animated.Value(1)).current;
+  const [prev, setPrev] = useState<Shown | null>(null);
+  // O que estava na tela no render anterior (vira a camada que sai).
+  const before = useRef(shown);
   // biome-ignore lint/correctness/useExhaustiveDependencies: anima a cada texto novo
   useEffect(() => {
+    if (before.current.key !== shown.key) setPrev(before.current);
     p.setValue(0);
     Animated.timing(p, {
       toValue: 1,
-      duration: 320,
+      duration: still ? 160 : 460,
       easing: appleEase,
       useNativeDriver: false,
-    }).start();
+    }).start(({ finished }) => {
+      if (finished) setPrev(null);
+    });
   }, [shown.key]);
-  const blur =
-    Platform.OS === 'web'
-      ? ({
-          filter: p.interpolate({
-            inputRange: [0, 1],
-            outputRange: ['blur(6px)', 'blur(0px)'],
-          }),
-        } as object)
-      : null;
+  useEffect(() => {
+    before.current = shown;
+  });
+  // Cada linha entra numa fatia do tempo (a de cima antes, a grande depois).
+  const enter = (from: number, to: number) => {
+    const v = p.interpolate({
+      inputRange: [0, from, to, 1],
+      outputRange: [0, 0, 1, 1],
+    });
+    return still
+      ? { opacity: v }
+      : {
+          opacity: v,
+          transform: [
+            { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) },
+            { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) },
+          ],
+          ...webBlur(v, 6),
+        };
+  };
+  const leave = p.interpolate({ inputRange: [0, 0.35, 1], outputRange: [1, 0, 0] });
+  const leaveStyle = still
+    ? { opacity: leave }
+    : {
+        opacity: leave,
+        transform: [
+          { translateY: leave.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) },
+          { scale: leave.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) },
+        ],
+        ...webBlur(leave, 6),
+      };
   return (
-    <Animated.View style={[styles.lines, { opacity: p }, blur]}>
-      <LinesContent shown={shown} />
-    </Animated.View>
+    <>
+      {prev && (
+        <Animated.View pointerEvents="none" style={[styles.lines, leaveStyle]}>
+          <LinesContent shown={prev} />
+        </Animated.View>
+      )}
+      <View style={styles.lines}>
+        <LinesContent shown={shown} top={enter(0.1, 0.6)} bottom={enter(0.25, 0.85)} />
+      </View>
+    </>
   );
 }
 
+/** Desfoque que acompanha a animação (só na Web; no aparelho, só fade e escala). */
+function webBlur(v: Animated.AnimatedInterpolation<number>, px: number) {
+  if (Platform.OS !== 'web') return {};
+  return {
+    filter: v.interpolate({
+      inputRange: [0, 1],
+      outputRange: [`blur(${px}px)`, 'blur(0px)'],
+    }),
+  } as object;
+}
+
 const ICON_BOX = 34;
-function LinesContent({ shown, still = false }: { shown: Shown; still?: boolean }) {
+function LinesContent({
+  shown,
+  still = false,
+  top,
+  bottom,
+}: {
+  shown: Shown;
+  still?: boolean;
+  /** Animação de entrada de cada linha (ver `Lines`). */
+  top?: object;
+  bottom?: object;
+}) {
   return (
     <>
-      <View style={styles.row}>
+      <Animated.View style={[styles.row, top]}>
         <Text numberOfLines={1} style={styles.sub}>
           {shown.sub}
         </Text>
@@ -345,14 +443,14 @@ function LinesContent({ shown, still = false }: { shown: Shown; still?: boolean 
             {shown.detail}
           </Text>
         ) : null}
-      </View>
-      <View style={styles.row}>
+      </Animated.View>
+      <Animated.View style={[styles.row, bottom]}>
         <View style={styles.iconBox}>{still ? null : <Lead icon={shown.icon} />}</View>
         <Text numberOfLines={1} style={styles.title}>
           {shown.title}
         </Text>
         {shown.trailing}
-      </View>
+      </Animated.View>
     </>
   );
 }
@@ -388,39 +486,41 @@ function Ear({ side }: { side: 'left' | 'right' }) {
 function MessagePanel({ banner, onOpen }: { banner: Banner; onOpen: () => void }) {
   return (
     <View style={{ gap: pt(12) }}>
-      <View style={styles.appRow}>
-        <WhatsAppLogo size={pt(20)} />
-        <Text style={[T.footnoteStrong, { flex: 1 }]}>WHATSAPP</Text>
-        <Text style={T.footnote}>agora</Text>
-      </View>
-      <View style={styles.msg}>
-        <Face name={banner.name} photo={banner.photo} size={pt(46)} />
-        <View style={{ flex: 1, minWidth: 0, gap: pt(2) }}>
-          <Text numberOfLines={1} style={T.headline}>
-            {banner.name}
-          </Text>
-          <Text numberOfLines={6} style={T.body}>
-            {banner.text}
-          </Text>
+      <Stagger>
+        <View style={styles.appRow}>
+          <WhatsAppLogo size={pt(20)} />
+          <Text style={[T.footnoteStrong, { flex: 1 }]}>WHATSAPP</Text>
+          <Text style={T.footnote}>agora</Text>
         </View>
-      </View>
-      <View style={styles.buttons}>
-        <Capsule
-          label="Fechar"
-          onPress={() => {
-            setIslandOpen(false);
-            dismissBanner(banner.key);
-          }}
-          style={{ flex: 1 }}
-        />
-        <Capsule
-          label="Abrir conversa"
-          icon="chatbubble"
-          tint={IOS.green}
-          onPress={onOpen}
-          style={{ flex: 1 }}
-        />
-      </View>
+        <View style={styles.msg}>
+          <Face name={banner.name} photo={banner.photo} size={pt(46)} />
+          <View style={{ flex: 1, minWidth: 0, gap: pt(2) }}>
+            <Text numberOfLines={1} style={T.headline}>
+              {banner.name}
+            </Text>
+            <Text numberOfLines={6} style={T.body}>
+              {banner.text}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.buttons}>
+          <Capsule
+            label="Fechar"
+            onPress={() => {
+              setIslandOpen(false);
+              dismissBanner(banner.key);
+            }}
+            style={{ flex: 1 }}
+          />
+          <Capsule
+            label="Abrir conversa"
+            icon="chatbubble"
+            tint={IOS.green}
+            onPress={onOpen}
+            style={{ flex: 1 }}
+          />
+        </View>
+      </Stagger>
     </View>
   );
 }
@@ -436,49 +536,51 @@ function CallPanel({ call, status }: { call: LiveCall; status: string }) {
   return (
     <View style={styles.call}>
       <View style={{ flex: 1, gap: pt(6) }}>
-        <View style={styles.appRow}>
-          <View style={styles.callDot} />
-          <Text style={[T.headline, { fontVariant: ['tabular-nums'] }]}>
-            {ringing ? 'Chamando…' : status}
+        <Stagger>
+          <View style={styles.appRow}>
+            <View style={styles.callDot} />
+            <Text style={[T.headline, { fontVariant: ['tabular-nums'] }]}>
+              {ringing ? 'Chamando…' : status}
+            </Text>
+          </View>
+          <Text numberOfLines={1} style={T.largeTitle}>
+            {call.name}
           </Text>
-        </View>
-        <Text numberOfLines={1} style={T.largeTitle}>
-          {call.name}
-        </Text>
-        <View style={styles.controls}>
-          <CallButton
-            icon="call"
-            label="Encerrar ligação"
-            tint="#3A1512"
-            color={IOS.red}
-            hang
-            onPress={hangUp}
-          />
-          <CallButton
-            icon={call.muted ? 'mic-off' : 'mic'}
-            label={call.muted ? 'Ativar microfone' : 'Silenciar'}
-            tint={call.muted ? '#FFFFFF' : IOS.fill}
-            color={call.muted ? '#000000' : '#FFFFFF'}
-            onPress={toggleMute}
-          />
-          <CallButton
-            icon={call.speaker ? 'volume-high' : 'volume-medium'}
-            label={call.speaker ? 'Desligar alto-falante' : 'Alto-falante'}
-            tint={call.speaker ? '#FFFFFF' : IOS.fill}
-            color={call.speaker ? '#000000' : '#FFFFFF'}
-            onPress={toggleSpeaker}
-          />
-          <CallButton
-            icon="expand"
-            label="Abrir a ligação no WhatsApp"
-            tint={IOS.fill}
-            color="#FFFFFF"
-            onPress={() => {
-              setIslandOpen(false);
-              router.push('/whatsapp');
-            }}
-          />
-        </View>
+          <View style={styles.controls}>
+            <CallButton
+              icon="call"
+              label="Encerrar ligação"
+              tint="#3A1512"
+              color={IOS.red}
+              hang
+              onPress={hangUp}
+            />
+            <CallButton
+              icon={call.muted ? 'mic-off' : 'mic'}
+              label={call.muted ? 'Ativar microfone' : 'Silenciar'}
+              tint={call.muted ? '#FFFFFF' : IOS.fill}
+              color={call.muted ? '#000000' : '#FFFFFF'}
+              onPress={toggleMute}
+            />
+            <CallButton
+              icon={call.speaker ? 'volume-high' : 'volume-medium'}
+              label={call.speaker ? 'Desligar alto-falante' : 'Alto-falante'}
+              tint={call.speaker ? '#FFFFFF' : IOS.fill}
+              color={call.speaker ? '#000000' : '#FFFFFF'}
+              onPress={toggleSpeaker}
+            />
+            <CallButton
+              icon="expand"
+              label="Abrir a ligação no WhatsApp"
+              tint={IOS.fill}
+              color="#FFFFFF"
+              onPress={() => {
+                setIslandOpen(false);
+                router.push('/whatsapp');
+              }}
+            />
+          </View>
+        </Stagger>
       </View>
       <View style={styles.photo}>
         <Face name={call.name} size={pt(64)} />
@@ -592,6 +694,15 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: H - BAND,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  compactPress: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },

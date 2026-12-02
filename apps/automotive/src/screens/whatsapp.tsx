@@ -90,7 +90,10 @@ function RealWhatsApp() {
   }, [sentTo]);
   // Telas que não são as do WhatsApp (apresentação, conectar, página original) põem a margem
   // da câmera e da barra de abas (o WhatsApp do celular é tela cheia).
-  const pad = phone ? { paddingTop: insets.top, paddingBottom: tabSpace } : null;
+  // Na multimídia a página vai até o pé da tela; o conteúdo para acima do menu do rodapé.
+  const pad = phone
+    ? { paddingTop: insets.top, paddingBottom: tabSpace }
+    : { paddingBottom: tabSpace };
 
   if (!open)
     return (
@@ -144,7 +147,7 @@ function RealWhatsApp() {
           <LinkScreen qr={live?.qr ?? ''} loading={live?.logged == null} />
         </View>
       )}
-      {raw && <BackToGoClient top={(pad?.paddingTop ?? 0) + 12} />}
+      {raw && <BackToGoClient top={(phone ? insets.top : 0) + 12} />}
       <Presence show={!!draft || !!sentTo} distance={-16} style={styles.bannerWrap}>
         <DraftBanner draft={draft} sentTo={sentTo} onClose={() => setDraft(null)} />
       </Presence>

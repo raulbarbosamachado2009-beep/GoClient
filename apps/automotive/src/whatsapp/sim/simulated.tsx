@@ -23,7 +23,7 @@ import {
   View,
 } from 'react-native';
 import { usePhone } from '../../layout/form-factor';
-import { FONT, useColors } from '../../theme';
+import { FONT, layout, useColors } from '../../theme';
 import { Appear, Presence } from '../../ui/motion';
 import { Touchable } from '../../ui/primitives';
 import {
@@ -173,6 +173,9 @@ function useSizes() {
     k,
     // Lista um pouco mais estreita, para a conversa ganhar espaço.
     list: phone ? 0 : 600,
+    // Multimídia: a página vai até o pé da tela, por trás do menu do rodapé (02/12/2026);
+    // a barra de escrever e o fim das listas param acima dele.
+    dock: phone ? 0 : layout.dockHeight,
     title: Math.round(22 * k),
     name: Math.round(17 * k),
     sub: Math.round(14.5 * k),
@@ -611,7 +614,7 @@ function WhatsAppCar() {
       {(!S.phone || !showRight) && (
         <View
           style={[
-            S.phone ? { flex: 1 } : { width: S.list },
+            S.phone ? { flex: 1 } : { width: S.list, paddingBottom: S.dock },
             { borderRightWidth: S.phone ? 0 : 1, borderRightColor: P.line },
           ]}
         >
@@ -1623,7 +1626,10 @@ function Conversation({
           </Text>
         )}
       </ScrollView>
-      <View onLayout={(e) => setFootH(e.nativeEvent.layout.height)}>
+      <View
+        style={{ paddingBottom: S.dock }}
+        onLayout={(e) => setFootH(e.nativeEvent.layout.height)}
+      >
         {blocked ? (
           <Pressable
             accessibilityRole="button"
@@ -1674,7 +1680,7 @@ function Conversation({
           C={P}
           px={(pt) => Math.round(pt * S.k)}
           left={Math.round(12 * S.k)}
-          bottom={Math.round(72 * S.k)}
+          bottom={Math.round(72 * S.k) + S.dock}
           onPick={onAttach}
           onClose={() => setAttach(false)}
         />

@@ -19,7 +19,6 @@ import { Dock } from '../../shell/dock';
 import { DynamicIsland } from '../../shell/dynamic-island';
 import { isKept, KeptScreens, type KeptSection } from '../../shell/kept-screens';
 import { MessageBanner } from '../../shell/message-banner';
-import { PageBackdrop } from '../../shell/page-backdrop';
 
 import { TabBar } from '../../shell/tab-bar';
 import { layout, useColors } from '../../theme';
@@ -58,6 +57,8 @@ export default function MainLayout() {
     [callBar, outer],
   );
   const tabSpace = useTabBarSpace();
+  // Fundo do WhatsApp (o mesmo do painel dele), para o alto da tela emendar com a página.
+  const waPanel = c.mode === 'dark' ? '#111B21' : '#FFFFFF';
   // Margens de cada seção. O Mapa passa por baixo da barra (lateral ou de abas), que é
   // translúcida. No celular, o Kyte também vai até o rodapé, por trás da barra de abas
   // flutuante. O WhatsApp do celular também é tela cheia: passa por trás da barra de abas e
@@ -68,25 +69,14 @@ export default function MainLayout() {
     const waFull = phone && s === 'whatsapp';
     // Ajustes (celular): a lista vai até o rodapé, passando por trás da barra de abas (01/12).
     const fullHeight = underBar || s === 'kyte' || waFull || (phone && s === 'configuracoes');
-    // Multimídia: as outras páginas ficam numa moldura de cantos arredondados abaixo do
-    // cabeçalho (ilha dinâmica) e vão até o pé da tela, por trás do menu do rodapé (pedido de
-    // 02/12/2026): as listas rolam por baixo dele e terminam com folga para o último item
-    // aparecer (`useTabBarSpace`). O WhatsApp, que tem a barra de escrever embaixo, para
-    // acima do menu.
+    // Multimídia: todas as páginas em tela cheia (pedido de 02/12/2026, rodada 3: sem a
+    // moldura de cantos arredondados). O fundo vai de borda a borda, por trás da ilha e do
+    // menu do rodapé; o conteúdo começa abaixo da ilha e as listas terminam com folga para o
+    // menu (`useTabBarSpace`). O WhatsApp afasta a própria barra de escrever do menu.
     if (!phone && !underBar)
       return {
-        top: layout.headerHeight,
-        bottom: 0,
-        right: layout.gutter,
-        left: layout.gutter,
-        borderTopLeftRadius: layout.pageRadius,
-        borderTopRightRadius: layout.pageRadius,
-        overflow: 'hidden',
-        borderWidth: 1,
-        borderBottomWidth: 0,
-        borderColor: c.material.border,
-        backgroundColor: c.background,
-        paddingBottom: s === 'whatsapp' ? layout.dockHeight : 0,
+        paddingTop: layout.headerHeight,
+        backgroundColor: s === 'whatsapp' ? waPanel : c.background,
       };
     return {
       marginBottom: phone && !fullHeight ? tabSpace : 0,
@@ -119,10 +109,9 @@ export default function MainLayout() {
     const t = setInterval(pollKyteSales, 3 * 60_000);
     return () => clearInterval(t);
   }, []);
-  // Fundo desfocado da multimídia: a moldura da página aberta (rota atual ou tela mantida).
+  // Nós da página aberta (rota atual e telas mantidas).
   const slotNode = useRef<ComponentRef<typeof View>>(null);
   const keptNodes = useRef<Partial<Record<KeptSection, ComponentRef<typeof View> | null>>>({});
-  const framed = !phone && section !== 'mapa';
   const page = usePageTransition();
   return (
     <StopsProvider>
@@ -134,12 +123,6 @@ export default function MainLayout() {
         <OfflineEngineHost />
         {/* Ativação por voz ("olá Lucas", "bom dia", "oh IA"…), com o Lucas fechado. */}
         <WakeListener />
-        {framed && (
-          <PageBackdrop
-            page={section}
-            target={() => (isKept(section) ? keptNodes.current[section] : slotNode.current) ?? null}
-          />
-        )}
         <SystemInsetsProvider value={system}>
           <BlurArea targetRef={screen} style={StyleSheet.absoluteFill}>
             {/* Área do conteúdo: ocupa a tela toda; cada camada (a rota atual e as telas
