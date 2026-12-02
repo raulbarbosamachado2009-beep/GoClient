@@ -49,10 +49,15 @@ export default function KyteScreen() {
     t?: string;
   }>();
   const [historyQuery, setHistoryQuery] = useState('');
-  const { kyteOpen, setKyteOpen, setOverlay } = usePrototype();
+  const { kyteOpen, setKyteOpen, setOverlay, setCovered } = usePrototype();
   const [section, setSection] = useState<Section>('inicio');
   const [stack, setStack] = useState<Detail[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
+  // Menu ☰ aberto: cobre o menu do app (o dock some por baixo do menu e do fundo escuro).
+  useEffect(() => {
+    setCovered(menuOpen);
+    return () => setCovered(false);
+  }, [menuOpen, setCovered]);
   // Android: sabe se há login no Kyte (lembrado); se não houver, mostra a página de login.
   const [logged, setLogged] = useState(() => Platform.OS === 'web' || kyteLogged());
   const win = useRef<KyteWindowHandle>(null);

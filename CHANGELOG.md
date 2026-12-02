@@ -41,6 +41,15 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 
 ## Mudanças
 
+### 2026-12-02 19:45 — Multimídia, rodada 7 (lugar só com destino, menu do Kyte por cima, celular igual à multimídia)
+
+Pedido do usuário (02/12). Só no Preview, na mesma branch da rodada 6.
+
+- **Lugar escolhido** (`map/nav-card.tsx`, `map/phone-sheet.tsx`, `map/island-map.tsx`): só o destino; sem Situação, WhatsApp nem botões de destino anterior/próximo.
+- **Menu do canto da mesma altura do "Registrar venda"**: o botão usa `useCornerFooter().height` (= altura do menu).
+- **Menu ☰ do Kyte por cima do menu do app** (`screens/kyte.tsx`, `shell/dock.tsx`): enquanto o menu do Kyte está aberto o menu do app some (flag `covered`) e não recebe toques.
+- **Celular segue a multimídia** (`app/(main)/_layout.tsx`, `shell/dock.tsx`, `shell/dynamic-island.tsx`): o celular usa o mesmo menu do rodapé (sempre no meio) e a mesma ilha dinâmica (solta abaixo da câmera, sem a faixa e a hora, largura limitada à tela) no lugar da barra de abas, do aviso do topo e da faixa de ligação.
+
 ### 2026-12-02 18:45 — Multimídia, rodada 6 (menu do canto, ilha maior, busca de lugares)
 
 Pedido do usuário (02/12, 2 imagens). Só no Preview, PR empilhado sobre o #59.

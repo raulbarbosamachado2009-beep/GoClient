@@ -1336,7 +1336,7 @@ export function RouteSheet({
           </View>
 
           <View style={styles.actions}>
-            {!navigating && onPrevious && (
+            {!navigating && !place && onPrevious && (
               <SquareButton icon="chevron-back" label="Cliente anterior" onPress={onPrevious} />
             )}
             {navigating ? (
@@ -1368,7 +1368,7 @@ export function RouteSheet({
                 </Text>
               </Tap>
             )}
-            {!navigating && onNext && (
+            {!navigating && !place && onNext && (
               <SquareButton icon="chevron-forward" label="Próximo cliente" onPress={onNext} />
             )}
           </View>

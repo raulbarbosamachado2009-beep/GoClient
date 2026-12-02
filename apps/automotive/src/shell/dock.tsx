@@ -2,7 +2,9 @@ import { type Href, usePathname, useRouter } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { LucasCloud } from '../havena/cloud';
+import { usePhone, useTabBarLift } from '../layout/form-factor';
 import { mapHref } from '../map/map-nav';
+import { usePrototype } from '../prototype/state';
 import { concentric, layout, useColors } from '../theme';
 import { KyteLogo } from '../ui/brand';
 import { useSpring } from '../ui/motion';
@@ -64,6 +66,8 @@ export function Dock() {
   const c = useColors();
   const pathname = usePathname();
   const router = useRouter();
+  const { covered } = usePrototype();
+  const hide = useSpring(covered ? 1 : 0, { damping: 26, stiffness: 240 });
   const tab = TABS.find((t) => pathname.startsWith(t.match));
   const settings = pathname.startsWith('/configuracoes');
   const active = settings ? -2 : tab ? tab.slot : -1;
@@ -72,7 +76,10 @@ export function Dock() {
   const ring = dark ? '#1C1C1E' : LIGHT_PANEL;
   // Kyte e WhatsApp: o menu encolhe e desliza para o canto de baixo à esquerda (rodada 5,
   // 02/12/2026), deixando o rodapé dessas páginas livre. Mapa e Ajustes: no meio.
-  const corner = CORNER_SECTIONS.has(pathname.split('/')[1] ?? '');
+  // Celular (rodada 7): o mesmo menu, sempre no meio (não há espaço para o canto).
+  const phone = usePhone();
+  const lift = useTabBarLift();
+  const corner = !phone && CORNER_SECTIONS.has(pathname.split('/')[1] ?? '');
   const p = useSpring(corner ? 1 : 0, { damping: 26, stiffness: 240 });
   const [barW, setBarW] = useState(0);
   // Escala a partir do centro: o centro do bloco vai de meio da tela para o canto.
@@ -88,8 +95,11 @@ export function Dock() {
 
   return (
     <View
-      pointerEvents="box-none"
-      style={styles.bar}
+      pointerEvents={covered ? 'none' : 'box-none'}
+      style={[
+        styles.bar,
+        phone && { paddingBottom: BOTTOM + lift, height: layout.dockHeight + lift },
+      ]}
       onLayout={(e) => setBarW(e.nativeEvent.layout.width)}
     >
       <Animated.View
@@ -97,6 +107,7 @@ export function Dock() {
           styles.panel,
           dark ? { borderColor: c.material.border } : styles.panelLight,
           move,
+          { opacity: hide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) },
           !barW && { opacity: 0 },
         ]}
       >

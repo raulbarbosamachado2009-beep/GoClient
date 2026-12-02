@@ -768,7 +768,7 @@ function ClientCardView({
   const place = isPlace(client.id);
   const name = client.tradeName || client.name;
   const address = [client.address, client.district.split(' · ')[0]].filter(Boolean).join(' · ');
-  const inRoute = queue.length > 1;
+  const inRoute = queue.length > 1 && !place;
   return (
     <View style={{ gap: pt(16) }}>
       <Stagger>

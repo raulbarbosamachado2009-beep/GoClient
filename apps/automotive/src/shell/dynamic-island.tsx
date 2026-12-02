@@ -1,10 +1,20 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { usePathname, useRouter } from 'expo-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Animated,
+  Easing,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { LucasCloud } from '../havena/cloud';
 import { LUCAS_W, LucasIsland } from '../havena/island-lucas';
+import { PHONE_WIDTH, usePhone, useSystemInsets } from '../layout/form-factor';
 import { FONT, layout, ThemeScope, useColors } from '../theme';
 import { appleEase, Stagger, useReducedMotion } from '../ui/motion';
 import { WhatsAppLogo } from '../whatsapp/brand';
@@ -79,6 +89,9 @@ interface Shown {
 type Expanded = { kind: keyof typeof OPEN_W; node: ReactNode; close: () => void } | null;
 
 export function DynamicIsland() {
+  const phone = usePhone();
+  const insets = useSystemInsets();
+  const win = useWindowDimensions();
   const router = useRouter();
   const pathname = usePathname();
   const section = pathname.split('/')[1] ?? '';
@@ -188,11 +201,20 @@ export function DynamicIsland() {
   // Medidas: largura natural das linhas (fechada) e altura do conteúdo (aberta).
   const [natural, setNatural] = useState(0);
   const [contentH, setContentH] = useState(0);
-  const openW = expanded ? OPEN_W[expanded.kind] : 0;
+  // Celular (rodada 7): a mesma ilha, solta no alto (sem a faixa), abaixo da câmera, com a
+  // largura limitada à tela de 720 e a altura aberta até perto do menu.
+  const maxW = phone ? PHONE_WIDTH - 32 : layout.width;
+  const openMax = phone
+    ? Math.max(240, win.height * (PHONE_WIDTH / win.width) - insets.top - layout.dockHeight - 40)
+    : OPEN_MAX;
+  const openW = expanded ? Math.min(OPEN_W[expanded.kind], maxW) : 0;
   const target = expanded
-    ? { w: openW, h: Math.min(BAND + ISLAND_PAD * 2 + Math.max(contentH, 120), OPEN_MAX) }
+    ? { w: openW, h: Math.min(BAND + ISLAND_PAD * 2 + Math.max(contentH, 120), openMax) }
     : // Fechada: no máximo `layout.islandMaxW` (os lados da faixa são das páginas, rodada 4).
-      { w: natural ? Math.min(natural + PAD_X * 2, layout.islandMaxW) : 0, h: H };
+      {
+        w: natural ? Math.min(natural + PAD_X * 2, layout.islandMaxW, maxW) : 0,
+        h: H,
+      };
   const w = useRef(new Animated.Value(target.w)).current;
   const h = useRef(new Animated.Value(target.h)).current;
   const radius = useRef(new Animated.Value(expanded ? ISLAND_R : R)).current;
@@ -288,10 +310,11 @@ export function DynamicIsland() {
           style={StyleSheet.absoluteFill}
         />
       )}
-      <View pointerEvents="none" style={styles.band} />
-      {/* Hora numa cápsula preta, como a ilha: legível sobre qualquer página (rodada 4). */}
-      <HeaderStatus color="#FFFFFF" now={now} />
-      <View pointerEvents="box-none" style={styles.center}>
+      {!phone && <View pointerEvents="none" style={styles.band} />}
+      {/* Hora numa cápsula preta, como a ilha: legível sobre qualquer página (rodada 4). No
+          celular a hora é a do próprio sistema. */}
+      {!phone && <HeaderStatus color="#FFFFFF" now={now} />}
+      <View pointerEvents="box-none" style={[styles.center, phone && { top: insets.top + 8 }]}>
         {/* Medida da largura natural do texto, fora da ilha (que pode estar estreita). */}
         <View
           pointerEvents="none"
@@ -301,12 +324,13 @@ export function DynamicIsland() {
           <LinesContent shown={shown} still />
         </View>
         <Animated.View style={{ width: w, height: h }}>
-          <Ear side="left" />
-          <Ear side="right" />
+          {!phone && <Ear side="left" />}
+          {!phone && <Ear side="right" />}
           <Animated.View
             style={[
               styles.body,
               { borderBottomLeftRadius: radius, borderBottomRightRadius: radius },
+              phone && { borderTopLeftRadius: radius, borderTopRightRadius: radius },
             ]}
           >
             <Animated.View
