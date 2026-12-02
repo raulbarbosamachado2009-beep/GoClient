@@ -41,6 +41,14 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 
 ## Mudanças
 
+### 2026-12-02 18:45 — Multimídia, rodada 6 (menu do canto, ilha maior, busca de lugares)
+
+Pedido do usuário (02/12, 2 imagens). Só no Preview, PR empilhado sobre o #59.
+
+- **Menu do canto** (Kyte e WhatsApp) não encolhe mais: `CORNER_SCALE` 0,75 → 1 (ícones de 80), com a mesma altura dos cartões do rodapé (`useCornerFooter().height`; `FooterBar` usa `minHeight`).
+- **Ilha dinâmica maior** (`shell/dynamic-island.tsx`): fechada de 96 → 120 de altura, textos, ícone e cápsula da hora maiores; `layout.headerHeight` 106 → 132 e `islandMaxW` 520 → 620.
+- **Busca de lugares** (`map/island-map.tsx`): texto digitado no mesmo estilo do resto (`T.body`); só o "Cancelar" (o X de apagar foi removido); a ilha acompanha a altura do conteúdo, sem sobra embaixo do último cartão, e rola quando passa do limite.
+
 ### 2026-12-02 18:15 — Multimídia, rodada 5 (menu no canto, busca de lugares, lista que rola)
 
 Pedido do usuário (02/12, com 6 imagens). Continua só no Preview (sem merge na main, sem APK); PR empilhado sobre o #58 (celular e onboarding).

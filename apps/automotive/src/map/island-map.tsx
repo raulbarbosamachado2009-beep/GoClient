@@ -97,7 +97,7 @@ function DestinationHome({ onClients, onRoutes }: { onClients: () => void; onRou
   };
   return (
     <View
-      style={{ gap: pt(14), height: searching && homeH ? homeH : undefined }}
+      style={{ gap: pt(14), maxHeight: searching && homeH ? homeH + pt(70) : undefined }}
       onLayout={(e) => {
         if (!searching) setHomeH(e.nativeEvent.layout.height);
       }}
@@ -131,18 +131,8 @@ function DestinationHome({ onClients, onRoutes }: { onClients: () => void; onRou
               placeholderTextColor={IOS.secondary}
               autoCorrect={false}
               returnKeyType="search"
-              style={[styles.input, { fontSize: pt(18) }]}
+              style={[T.body, styles.input]}
             />
-            {query ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Apagar a busca"
-                hitSlop={12}
-                onPress={() => setQuery('')}
-              >
-                <Ionicons name="close-circle" size={pt(19)} color={IOS.secondary} />
-              </Pressable>
-            ) : null}
           </Pressable>
           {searching && (
             <Pressable
@@ -247,7 +237,7 @@ function PlaceSearchView({ query, onClear }: { query: string; onClear: () => voi
     <ScrollView
       showsVerticalScrollIndicator={false}
       showsHorizontalScrollIndicator={false}
-      style={{ flex: 1, minHeight: 0 }}
+      style={{ flexGrow: 0, flexShrink: 1, flexBasis: 'auto', minHeight: 0 }}
       contentContainerStyle={{ gap: pt(12), paddingBottom: pt(4) }}
       keyboardShouldPersistTaps="handled"
     >
@@ -1126,6 +1116,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     padding: 0,
     color: IOS.label,
     fontSize: pt(17),

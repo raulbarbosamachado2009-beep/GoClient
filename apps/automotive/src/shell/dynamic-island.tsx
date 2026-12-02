@@ -52,12 +52,12 @@ import { PixelIcon } from './pixel-icon';
 /** Faixa preta do cabeçalho. */
 export const BAND = 10;
 /** Altura da ilha fechada (contando a faixa). */
-const H = 96;
+const H = 120;
 /** Canto côncavo onde a ilha encontra a faixa. */
 const EAR = 22;
 /** Canto de baixo da ilha fechada. */
-const R = 30;
-const PAD_X = 34;
+const R = 36;
+const PAD_X = 42;
 /** Altura máxima aberta: até perto do menu do rodapé. */
 const OPEN_MAX = layout.height - layout.dockHeight - 24;
 const WA_HOLD_MS = 4500;
@@ -420,7 +420,7 @@ function webBlur(v: Animated.AnimatedInterpolation<number>, px: number) {
   } as object;
 }
 
-const ICON_BOX = 34;
+const ICON_BOX = 42;
 function LinesContent({
   shown,
   still = false,
@@ -720,16 +720,16 @@ const styles = StyleSheet.create({
   sub: {
     flexShrink: 1,
     fontFamily: FONT.displayRegular,
-    fontSize: 21,
-    lineHeight: 26,
+    fontSize: 25,
+    lineHeight: 31,
     color: '#8E8E93',
   },
-  detail: { fontFamily: FONT.displayMedium, fontSize: 21, lineHeight: 26, color: '#C7C7CC' },
+  detail: { fontFamily: FONT.displayMedium, fontSize: 25, lineHeight: 31, color: '#C7C7CC' },
   title: {
     flexShrink: 1,
     fontFamily: FONT.displayMedium,
-    fontSize: 29,
-    lineHeight: 36,
+    fontSize: 35,
+    lineHeight: 43,
     color: '#FFFFFF',
     letterSpacing: -0.2,
     fontVariant: ['tabular-nums'],
@@ -764,10 +764,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    height: 56,
-    paddingHorizontal: 20,
-    borderRadius: 28,
+    height: 68,
+    paddingHorizontal: 24,
+    borderRadius: 34,
     backgroundColor: '#000',
   },
-  clock: { fontFamily: FONT.displaySemibold, fontSize: 30, lineHeight: 36, marginRight: 6 },
+  clock: { fontFamily: FONT.displaySemibold, fontSize: 34, lineHeight: 40, marginRight: 6 },
 });
