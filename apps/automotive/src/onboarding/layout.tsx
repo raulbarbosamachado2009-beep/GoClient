@@ -1,11 +1,11 @@
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { usePhone, useSystemInsets } from '../layout/form-factor';
 import { nativeDriver, spacing, useColors } from '../theme';
 import { LogoMark } from '../ui/brand';
 import { Appear, appleEase, Morph, useSpring } from '../ui/motion';
 import { Text, Touchable } from '../ui/primitives';
-import { SceneFrame } from './scenes';
+import { SCENE_H, SCENE_W } from './scenes';
 
 /**
  * Molde das telas do onboarding e do login (referências enviadas: ilustração animada num
@@ -362,5 +362,35 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing[3],
     paddingHorizontal: spacing[8],
+  },
+});
+
+/** Quadro arredondado que recebe a cena e a reduz para caber (mantendo a proporção). */
+function SceneFrame({ children }: { children: ReactNode }) {
+  const c = useColors();
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const k = Math.min((size.w - 56) / SCENE_W, (size.h - 56) / SCENE_H, 1.4);
+  return (
+    <View
+      style={[frame.box, { backgroundColor: c.grouped, borderColor: c.material.border }]}
+      onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+    >
+      {k > 0 && (
+        <View style={{ width: SCENE_W, height: SCENE_H, transform: [{ scale: k }] }}>
+          {children}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const frame = StyleSheet.create({
+  box: {
+    flex: 1,
+    borderRadius: 56,
+    borderWidth: 1,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

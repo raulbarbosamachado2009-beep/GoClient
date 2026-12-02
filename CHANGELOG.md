@@ -102,6 +102,24 @@ está atrás.
   com não lida, acende a bolinha e mostra o aviso), dá tempo de ir para o Mapa. No Preview uma
   mensagem também chega sozinha 8 s depois de entrar no app.
 - Falta testar no aparelho com o WhatsApp real (leitura da lista fora da aba e a foto do perfil).
+### 2026-12-02 08:15 — Onboarding refeito
+
+Pedido do usuário: o onboarding não estava legal; veio uma referência de telas escuras com
+cartões empilhados, pontos de página, título grande, subtítulo cinza e botão grande.
+
+- **Sempre escuro** (o resto do app continua claro por padrão): `ThemeScope` em `theme.tsx`
+  força o tema só nas telas do onboarding e das permissões. O login (aurora) não mudou.
+- **Molde novo** (`onboarding/stage.tsx`): logo pequeno no topo, cartões soltos no meio e uma
+  folha com a borda de cima arredondada e um fio azul, com pontos de página, título, texto e
+  o botão branco. Celular: a folha sobe de baixo. Multimídia: a folha fica na direita, na
+  altura inteira, com tudo grande. "Pular" continua.
+- **Quatro etapas** (antes eram três), com cartões novos em `onboarding/scenes.tsx`: clientes do
+  Kyte (três cartões coloridos empilhados com valor e "Vender"), rota do dia (paradas ficando
+  azuis com ✓ e "Chegada 11:58"), WhatsApp (mensagem pronta do Lucas e o botão de enviar
+  pulsando) e Lucas (pergunta e resposta em volta da nuvem). Cores só azul, cinza e anil; o
+  verde só no cartão do WhatsApp.
+- **Permissões** (localização e microfone) no mesmo molde: ícone grande com anéis pulsando e
+  um selo do que a permissão libera; "Permitir" e "Agora não".
 
 ### 2026-12-01 20:00 — Cartão do cliente: Lista, Situação e altura (celular)
 
