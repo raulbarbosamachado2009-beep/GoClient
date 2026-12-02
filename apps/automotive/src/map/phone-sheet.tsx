@@ -146,7 +146,9 @@ export function DragSheet({
     const k1 = Math.min(Math.max((v - a) / (m - a), 0), 1);
     const k2 = Math.min(Math.max((v - m) / (z - m), 0), 1);
     const sx = v <= m ? (ww - 56 + 24 * k1) / ww : (ww - 32 + 32 * k2) / ww;
-    const gap = v <= m ? gapMax : gapMax * (1 - k2);
+    // Recolhida, a aba flutua acima da barra de abas; da altura média para cima ela desce até
+    // a borda de baixo e passa por trás da barra (sem o corte no meio da lista, 02/12/2026).
+    const gap = v <= m ? gapMax * (1 - k1) : 0;
     const top = sc - v + gap;
     const clip = clipRef.current as unknown as HTMLElement | null;
     const bg = bgRef.current as unknown as HTMLElement | null;
@@ -418,7 +420,7 @@ export function DragSheet({
     });
     const gap = h.interpolate({
       inputRange: range,
-      outputRange: [GAP, GAP, 0],
+      outputRange: [GAP, 0, 0],
       extrapolate: 'clamp',
     });
     // Topo da aba (a partir do topo do recorte, que já subiu `gap`).
@@ -497,7 +499,7 @@ export function DragSheet({
                   showsHorizontalScrollIndicator={false}
                   style={[{ flex: 1 }, WEB && OVERSCROLL]}
                   scrollEnabled={detent === 2 && !locked}
-                  showsVerticalScrollIndicator={detent === 2}
+                  showsVerticalScrollIndicator={false}
                   contentContainerStyle={styles.content}
                   scrollEventThrottle={16}
                   onContentSizeChange={fit ? (_w, hh) => setBodyH(hh) : undefined}
@@ -869,23 +871,38 @@ export function ExploreSheet() {
           </View>
         ) : (
           <>
-            {/* Busca reorganizada (01/12/2026): sem repetir o que o cartão do destino já tem.
-                Favoritos (Casa, Trabalho, Rota de hoje), clientes com tags de região,
-                recentes com "…" e compartilhar a localização pelo WhatsApp. */}
+            {/* Redesenho de 02/12/2026 (mesmo padrão da multimídia): "Para onde vamos?" com
+                os dois cartões grandes (Clientes e Rotas), depois Casa/Trabalho e os recentes.
+                A lista de clientes com as tags de região abre pelo cartão Clientes. */}
+            <View style={styles.destRow}>
+              <DestCard
+                icon="person"
+                color={c.accent}
+                title="Clientes"
+                sub="Ir até um cliente"
+                onPress={openClients}
+              />
+              <DestCard
+                icon="map"
+                color={c.success}
+                title="Rotas"
+                sub={
+                  stops.saved.length
+                    ? `${stops.saved.length} ${stops.saved.length === 1 ? 'rota montada' : 'rotas montadas'}`
+                    : 'Montar a rota do dia'
+                }
+                onPress={openHub}
+              />
+            </View>
             <Section title="Favoritos" />
             <Favorites
+              showRoute={false}
               routeSub={stops.saved[0] ? 'Começar' : 'Montar'}
               onRoute={openHub}
               onGo={goSaved}
               onAssign={startAssign}
             />
-            <QuickClients
-              limit={4}
-              notice={notice}
-              onPick={pickQuick}
-              onMore={openClients}
-              groupStyle={[styles.card, { backgroundColor: c.fill }]}
-            />
+            <View style={{ height: spacing[4] }} />
             <RecentPlaces onGo={goSaved} groupStyle={[styles.card, { backgroundColor: c.fill }]} />
             <WideAction
               icon="share-outline"
@@ -1448,6 +1465,44 @@ function Section({ title, onPress }: { title: string; onPress?: () => void }) {
   );
 }
 
+/** Cartão grande de destino (Clientes / Rotas), igual ao "Para onde vamos?" da multimídia. */
+function DestCard({
+  icon,
+  color,
+  title,
+  sub,
+  onPress,
+}: {
+  icon: IconName;
+  color: string;
+  title: string;
+  sub: string;
+  onPress: () => void;
+}) {
+  const c = useColors();
+  return (
+    <Tap
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${sub}`}
+      onPress={onPress}
+      scaleTo={0.97}
+      style={[styles.dest, { backgroundColor: c.fill }]}
+    >
+      <View style={[styles.destIcon, { backgroundColor: color }]}>
+        <Icon name={icon} size={36} color="#FFFFFF" />
+      </View>
+      <View style={{ gap: 2 }}>
+        <Text variant="headline" style={TYPE.rowTitle} numberOfLines={1}>
+          {title}
+        </Text>
+        <Text variant="callout" tone="secondary" style={TYPE.rowSub} numberOfLines={1}>
+          {sub}
+        </Text>
+      </View>
+    </Tap>
+  );
+}
+
 function WideAction({
   icon,
   label,
@@ -1710,6 +1765,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   quickRow: { flexDirection: 'row', gap: spacing[3] },
+  destRow: { flexDirection: 'row', gap: spacing[3], marginTop: spacing[2] },
+  dest: {
+    flex: 1,
+    borderRadius: SHEET_INNER,
+    padding: spacing[5],
+    gap: spacing[5],
+  },
+  destIcon: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   hubHead: {
     flexDirection: 'row',
     alignItems: 'center',

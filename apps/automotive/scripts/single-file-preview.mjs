@@ -98,6 +98,9 @@ const out = html
     '<title>GoClient Automotive</title>',
     '<title>GoClient Automotive — Preview de design</title>',
   )
+  // O app abre no onboarding, que é escuro: a página já nasce preta (sem o clarão branco
+  // antes do app montar, 02/12/2026).
+  .replace('</head>', '<style>html,body{background:#000}</style></head>')
   .replace('</body>', () => `${scripts}\n</body>`); // função: evita que "$'" do JS vire padrão de substituição
 
 mkdirSync(outDir, { recursive: true });

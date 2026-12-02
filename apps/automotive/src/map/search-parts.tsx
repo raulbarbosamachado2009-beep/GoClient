@@ -61,8 +61,11 @@ export function Favorites({
   onRoute,
   onGo,
   onAssign,
+  showRoute = true,
 }: {
   big?: boolean;
+  /** "Rota de hoje" entre os favoritos (no celular ela virou o cartão "Rotas", 02/12/2026). */
+  showRoute?: boolean;
   /** Legenda de "Rota de hoje" (nome da última rota montada ou "Montar"). */
   routeSub: string;
   onRoute: () => void;
@@ -96,16 +99,20 @@ export function Favorites({
     <View style={styles.favorites}>
       {fixed('home', 'home')}
       {fixed('work', 'briefcase')}
-      <Circle
-        S={S}
-        icon="play"
-        label="Rota de hoje"
-        sub={routeSub}
-        subAccent
-        filled
-        tint={t}
-        onPress={onRoute}
-      />
+      {/* Sem "Rota de hoje", a terceira coluna fica vazia: Casa e Trabalho não se espalham. */}
+      {!showRoute && <View style={styles.circleWrap} />}
+      {showRoute && (
+        <Circle
+          S={S}
+          icon="play"
+          label="Rota de hoje"
+          sub={routeSub}
+          subAccent
+          filled
+          tint={t}
+          onPress={onRoute}
+        />
+      )}
     </View>
   );
 }
