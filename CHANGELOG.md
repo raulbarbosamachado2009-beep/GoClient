@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 20:10 — **Design system da Apple na main (PR #46)**: barra de abas do iOS 26 com nomes (dá para ocultar em Ajustes → Aparência), botões, buscas e seletores em cápsula, listas e títulos do iOS; o Kyte mantém o design oficial do Kyte e o WhatsApp o do WhatsApp. Ajustes no celular vai até o rodapé. Para voltar ao visual de antes, peça "retroceder o design Apple" (reverter o PR #46). Antes, no mesmo dia: **WhatsApp mais fiel ao original na main (PR #47)**: menu de segurar com a mensagem parada e sem cobrir a barra de digitar, reações aparecendo no Safari, Conversas/Encaminhar/ligação como no WhatsApp do iPhone, faixa da ligação minimizada e sem zoom nos campos; **Cartão do cliente no celular**: um cliente só não mostra Lista de outros, Situação fecha tocando no próprio botão e a aba fica do tamanho do conteúdo; **App fluido de novo**: o fundo desfocado atrás das páginas da multimídia deixou de copiar a página a cada troca de aba e a cada 3 s no Preview (isso travava a tela por até 1,5 s, principalmente no WhatsApp e no Kyte); no aparelho a cópia passa a ser a cada 15 s. Os desfoques de movimento do Mapa só existem durante a animação. Antes, no mesmo dia: 15:00 — **Ajustes funcionando**: toda opção faz algo de verdade. 14:45 — **Comanda do Kyte** com PDF. Busca do Mapa reorganizada (14:33), mapa sem internet (07:45). Antes: "Enviar para" escurece a tela toda e fica dentro da moldura (15:15)._
+_Última atualização: 2026-12-02 08:15 — **Onboarding refeito**: sempre escuro, cartões grandes empilhados e inclinados, folha com fio azul e botão grande, quatro etapas (clientes do Kyte, rota, WhatsApp, Lucas) e as permissões no mesmo molde. Antes, em 01/12 20:10: **Design system da Apple na main (PR #46)**: barra de abas do iOS 26 com nomes (dá para ocultar em Ajustes → Aparência), botões, buscas e seletores em cápsula, listas e títulos do iOS; o Kyte mantém o design oficial do Kyte e o WhatsApp o do WhatsApp. Ajustes no celular vai até o rodapé. Para voltar ao visual de antes, peça "retroceder o design Apple" (reverter o PR #46). Antes, no mesmo dia: **WhatsApp mais fiel ao original na main (PR #47)**: menu de segurar com a mensagem parada e sem cobrir a barra de digitar, reações aparecendo no Safari, Conversas/Encaminhar/ligação como no WhatsApp do iPhone, faixa da ligação minimizada e sem zoom nos campos; **Cartão do cliente no celular**: um cliente só não mostra Lista de outros, Situação fecha tocando no próprio botão e a aba fica do tamanho do conteúdo; **App fluido de novo**: o fundo desfocado atrás das páginas da multimídia deixou de copiar a página a cada troca de aba e a cada 3 s no Preview (isso travava a tela por até 1,5 s, principalmente no WhatsApp e no Kyte); no aparelho a cópia passa a ser a cada 15 s. Os desfoques de movimento do Mapa só existem durante a animação. Antes, no mesmo dia: 15:00 — **Ajustes funcionando**: toda opção faz algo de verdade. 14:45 — **Comanda do Kyte** com PDF. Busca do Mapa reorganizada (14:33), mapa sem internet (07:45). Antes: "Enviar para" escurece a tela toda e fica dentro da moldura (15:15)._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -40,6 +40,25 @@ _Última atualização: 2026-12-01 20:10 — **Design system da Apple na main (P
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-12-02 08:15 — Onboarding refeito
+
+Pedido do usuário: o onboarding não estava legal; veio uma referência de telas escuras com
+cartões empilhados, pontos de página, título grande, subtítulo cinza e botão grande.
+
+- **Sempre escuro** (o resto do app continua claro por padrão): `ThemeScope` em `theme.tsx`
+  força o tema só nas telas do onboarding e das permissões. O login (aurora) não mudou.
+- **Molde novo** (`onboarding/stage.tsx`): logo pequeno no topo, cartões soltos no meio e uma
+  folha com a borda de cima arredondada e um fio azul, com pontos de página, título, texto e
+  o botão branco. Celular: a folha sobe de baixo. Multimídia: a folha fica na direita, na
+  altura inteira, com tudo grande. "Pular" continua.
+- **Quatro etapas** (antes eram três), com cartões novos em `onboarding/scenes.tsx`: clientes do
+  Kyte (três cartões coloridos empilhados com valor e "Vender"), rota do dia (paradas ficando
+  azuis com ✓ e "Chegada 11:58"), WhatsApp (mensagem pronta do Lucas e o botão de enviar
+  pulsando) e Lucas (pergunta e resposta em volta da nuvem). Cores só azul, cinza e anil; o
+  verde só no cartão do WhatsApp.
+- **Permissões** (localização e microfone) no mesmo molde: ícone grande com anéis pulsando e
+  um selo do que a permissão libera; "Permitir" e "Agora não".
 
 ### 2026-12-01 20:00 — Cartão do cliente: Lista, Situação e altura (celular)
 

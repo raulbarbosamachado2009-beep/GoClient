@@ -3,15 +3,16 @@ import { useRef, useState } from 'react';
 import { Animated, PanResponder, StyleSheet, View } from 'react-native';
 import { LucasIntro } from '../../havena/cloud-intro';
 import { usePhone } from '../../layout/form-factor';
-import { OnboardingLayout, PillButton } from '../../onboarding/layout';
-import { ClientsScene, RouteScene, VoiceScene } from '../../onboarding/scenes';
-import { useColors } from '../../theme';
+import { ClientsScene, RouteScene, VoiceScene, WhatsAppScene } from '../../onboarding/scenes';
+import { OnboardingStage, StageButton } from '../../onboarding/stage';
+import { ThemeScope, useColors } from '../../theme';
 import { usePageTransition } from '../../ui/motion';
 
 /**
- * Onboarding — 1) a nuvem do Lucas se forma e sai; 2) uma página só com três etapas (27/11: o
- * quadro fica, os elementos dele saem e entram; os textos trocam desfocando) com uma ilustração cada
- * (clientes, rota, voz), no mesmo molde no celular e na multimídia.
+ * Onboarding — 1) a nuvem do Lucas se forma e sai; 2) quatro etapas numa tela só (clientes do
+ * Kyte, rota, WhatsApp e Lucas). Refeito em 02/12/2026 a partir da referência do usuário:
+ * sempre escuro, cartões grandes empilhados e soltos, folha com fio azul embaixo (celular) ou
+ * na direita (multimídia). Ver `onboarding/stage.tsx` e `onboarding/scenes.tsx`.
  */
 export default function Welcome() {
   const router = useRouter();
@@ -19,13 +20,15 @@ export default function Welcome() {
   // Sair para as permissões: a página recua e desfoca antes de trocar (ver usePageTransition).
   const page = usePageTransition();
   return (
-    <Animated.View style={[{ flex: 1 }, page.style]}>
-      {phase === 'logo' ? (
-        <Intro onDone={() => setPhase('content')} />
-      ) : (
-        <Pages onDone={() => page.leave(() => router.push('/onboarding/permissoes'))} />
-      )}
-    </Animated.View>
+    <ThemeScope mode="dark">
+      <Animated.View style={[{ flex: 1 }, page.style]}>
+        {phase === 'logo' ? (
+          <Intro onDone={() => setPhase('content')} />
+        ) : (
+          <Pages onDone={() => page.leave(() => router.push('/onboarding/permissoes'))} />
+        )}
+      </Animated.View>
+    </ThemeScope>
   );
 }
 
@@ -46,23 +49,26 @@ function Intro({ onDone }: { onDone: () => void }) {
 const PAGES = [
   {
     key: 'clientes',
-    badge: 'Clientes do Kyte',
-    title: 'Sua carteira inteira no painel',
-    text: 'Clientes, pedidos e produtos do Kyte a um toque, no carro e no celular.',
+    title: 'Seus clientes do Kyte sempre à mão',
+    text: 'Clientes, vendas e a conta de cada um, no celular e na multimídia do carro.',
     scene: <ClientsScene />,
   },
   {
     key: 'rotas',
-    badge: 'Rotas',
-    title: 'O dia organizado em uma rota',
-    text: 'Escolha quem visitar e o GoClient traça o caminho, parada por parada.',
+    title: 'O dia inteiro numa rota',
+    text: 'Monte a rota no celular e siga parada por parada, com voz, também no carro.',
     scene: <RouteScene />,
   },
   {
-    key: 'voz',
-    badge: 'Assistente de voz',
+    key: 'whatsapp',
+    title: 'Avise que está chegando',
+    text: 'O WhatsApp da equipe dentro do app. A mensagem fica pronta, você só toca em enviar.',
+    scene: <WhatsAppScene />,
+  },
+  {
+    key: 'lucas',
     title: 'Fale com o Lucas',
-    text: 'Pergunte pelo próximo cliente ou monte a rota sem tirar as mãos do volante.',
+    text: 'Pergunte pelo próximo cliente ou registre um pagamento sem tirar as mãos do volante.',
     scene: <VoiceScene />,
   },
 ];
@@ -87,16 +93,14 @@ function Pages({ onDone }: { onDone: () => void }) {
   ).current;
   return (
     <View style={{ flex: 1 }} {...swipe.panHandlers}>
-      <OnboardingLayout
-        morph
-        sceneKey={page.key}
+      <OnboardingStage
+        stepKey={page.key}
         scene={page.scene}
-        badge={page.badge}
         title={page.title}
         text={page.text}
         dots={{ index, count: PAGES.length }}
         onSkip={last ? undefined : onDone}
-        actions={<PillButton label={last ? 'Começar' : 'Continuar'} onPress={next} />}
+        actions={<StageButton label={last ? 'Começar' : 'Continuar'} onPress={next} />}
       />
     </View>
   );

@@ -235,3 +235,13 @@ export function useTheme(): ThemeState {
 export function useColors(): Palette {
   return useContext(ThemeContext).c;
 }
+
+/**
+ * Força um tema num pedaço do app, sem mudar a preferência da pessoa. O onboarding é sempre
+ * escuro (pedido de 02/12/2026, referência de telas escuras com cartões empilhados).
+ */
+export function ThemeScope({ mode, children }: { mode: Mode; children: ReactNode }) {
+  const parent = useContext(ThemeContext);
+  const value = useMemo(() => ({ ...parent, c: palettes[mode] }), [parent, mode]);
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
