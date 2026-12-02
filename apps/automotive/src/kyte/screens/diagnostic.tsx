@@ -51,6 +51,8 @@ export function DiagnosticScreen() {
     <View style={{ flex: 1, backgroundColor: KY.bg }}>
       <Header title="Diagnóstico do Kyte" onBack={nav.back} />
       <ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         contentContainerStyle={{
           padding: s.pad,
           paddingTop: 0,

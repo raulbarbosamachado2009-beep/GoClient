@@ -61,7 +61,8 @@ export function LucasIsland({ wakeStart }: { wakeStart?: WakeStart }) {
   return (
     <View style={styles.wrap}>
       <View style={styles.top}>
-        <Text style={T.footnoteStrong}>LUCAS</Text>
+        {/* Sem o nome "LUCAS" no alto (pedido de 02/12/2026): só o estado, à direita. */}
+        <View />
         {thinking ? (
           <View style={styles.status}>
             <PixelIcon color={IOS.blue} cell={6} />

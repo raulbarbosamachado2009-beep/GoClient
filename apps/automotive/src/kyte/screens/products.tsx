@@ -71,6 +71,8 @@ export function ProductsScreen() {
         />
       ) : (
         <FlatList
+          showsVerticalScrollIndicator={false}
+          showsHorizontalScrollIndicator={false}
           data={list}
           keyExtractor={(p) => p.id || p.name}
           initialNumToRender={12}
@@ -173,7 +175,11 @@ export function ProductDetail({ id }: { id: string }) {
           />
         }
       />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: s.pad, gap: 14, paddingBottom: 40 }}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingHorizontal: s.pad, gap: 14, paddingBottom: 40 }}
+      >
         <Tabs
           value={tab}
           onChange={setTab}

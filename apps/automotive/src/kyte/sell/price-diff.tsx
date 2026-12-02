@@ -105,6 +105,7 @@ export function PriceDiffSheet({
         }}
       >
         <ScrollView
+          showsHorizontalScrollIndicator={false}
           scrollEnabled={scroll}
           nestedScrollEnabled
           showsVerticalScrollIndicator={scroll}

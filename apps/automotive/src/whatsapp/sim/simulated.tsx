@@ -2,7 +2,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type ComponentProps,
   type ComponentRef,
+  createContext,
   type ReactNode,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -614,16 +616,34 @@ function WhatsAppCar() {
       {(!S.phone || !showRight) && (
         <View
           style={[
-            S.phone ? { flex: 1 } : { width: S.list, paddingBottom: S.dock },
+            S.phone ? { flex: 1 } : { width: S.list },
             { borderRightWidth: S.phone ? 0 : 1, borderRightColor: P.line },
           ]}
         >
-          {leftPane}
-          {/* Ligação em andamento: embaixo da lista, como no WhatsApp Web. */}
-          {!S.phone && <CallPanel k={S.k * 0.85} />}
+          <LeftPane.Provider value={!S.phone}>{leftPane}</LeftPane.Provider>
+          {/* Ligação em andamento: embaixo da lista, como no WhatsApp Web (acima do menu). */}
+          {!S.phone && (
+            <View style={{ marginBottom: S.dock }}>
+              <CallPanel k={S.k * 0.85} />
+            </View>
+          )}
         </View>
       )}
-      {(!S.phone || showRight) && <View style={{ flex: 1 }}>{rightPane}</View>}
+      {(!S.phone || showRight) && (
+        <View
+          style={[
+            { flex: 1 },
+            // Multimídia em tela cheia: a lista sobe até o topo, ao lado da ilha; a conversa
+            // começa abaixo dela, com o fundo do cabeçalho dela indo até o topo (02/12).
+            !S.phone && {
+              paddingTop: layout.headerHeight,
+              backgroundColor: tab === 'chats' && chat ? P.head : P.bar,
+            },
+          ]}
+        >
+          {rightPane}
+        </View>
+      )}
       {S.phone && <CallPanel k={S.k * 0.85} />}
 
       <Presence show={menu && !!chat} distance={-10} style={StyleSheet.absoluteFill}>
@@ -807,6 +827,11 @@ function SearchField({
   );
 }
 
+/** Coluna da lista (multimídia): o cabeçalho dela divide a faixa de cima com a ilha. */
+const LeftPane = createContext(false);
+/** Folga à direita do cabeçalho da lista para não encostar na ilha (fechada, largura máxima). */
+const LEFT_CLEAR = 600 - (layout.width - layout.islandMaxW) / 2 + 16;
+
 function Header({
   P,
   S,
@@ -820,6 +845,8 @@ function Header({
   onBack?: () => void;
   backIcon?: IconName;
 }) {
+  // Coluna da lista na multimídia: o cabeçalho fica na faixa de cima e para antes da ilha.
+  const left = useContext(LeftPane);
   return (
     <View
       style={{
@@ -827,6 +854,7 @@ function Header({
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: S.pad - (onBack ? 14 : 0),
+        paddingRight: left ? LEFT_CLEAR : S.pad - (onBack ? 14 : 0),
         gap: Math.round(4 * S.k),
       }}
     >
@@ -1072,6 +1100,7 @@ function ChatList({
         placeholder="Pesquisar ou começar conversa"
       />
       <ScrollView
+        showsVerticalScrollIndicator={false}
         horizontal
         showsHorizontalScrollIndicator={false}
         style={{ flexGrow: 0, flexShrink: 0 }}
@@ -1105,7 +1134,8 @@ function ChatList({
         />
       </ScrollView>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 32 }}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 32 + S.dock }}
         showsVerticalScrollIndicator={false}
       >
         {shown.map((c) => {
@@ -1512,6 +1542,8 @@ function Conversation({
         {header}
       </View>
       <ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         ref={scroll}
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
         contentContainerStyle={{
@@ -2300,7 +2332,8 @@ function Profile({
         <IconButton P={P} S={S} name="pencil" label="Editar contato" />
       </Header>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 48 }}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 48 + S.dock }}
         showsVerticalScrollIndicator={false}
       >
         <Appear style={{ alignItems: 'center', gap: 10, paddingVertical: 24 }}>
@@ -2473,7 +2506,8 @@ function NewChat({
       </Header>
       <SearchField P={P} S={S} value={q} onChange={setQ} placeholder="Pesquisar nome ou número" />
       <ScrollView
-        contentContainerStyle={{ paddingVertical: 16, paddingBottom: 40 }}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingVertical: 16, paddingBottom: 40 + S.dock }}
         showsVerticalScrollIndicator={false}
       >
         {!q && (
@@ -2586,6 +2620,8 @@ function NewContact({
         </Text>
       </Header>
       <ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ padding: S.pad, gap: 32 }}
         keyboardShouldPersistTaps="handled"
       >
@@ -2742,7 +2778,8 @@ function CallsList({
       </Header>
       <SearchField P={P} S={S} value={q} onChange={setQ} placeholder="Pesquisar nome ou número" />
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 40 }}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 40 + S.dock }}
         showsVerticalScrollIndicator={false}
       >
         {!q && (

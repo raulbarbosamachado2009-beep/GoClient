@@ -159,6 +159,7 @@ export function ProfileScreen({
   return (
     <View style={{ flex: 1, backgroundColor: grouped(P) }}>
       <Animated.ScrollView
+        showsHorizontalScrollIndicator={false}
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingTop: headH, paddingBottom: PHONE_SCROLL_END }}
         showsVerticalScrollIndicator={false}

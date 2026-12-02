@@ -62,6 +62,7 @@ export default function RoutesScreen() {
       <PageHeader title="Rotas" subtitle="Escolha os clientes que você vai visitar hoje" />
       <SearchField placeholder="Buscar cliente" />
       <ScrollView
+        showsVerticalScrollIndicator={false}
         horizontal
         showsHorizontalScrollIndicator={false}
         style={{ flexGrow: 0, flexShrink: 0 }}
@@ -74,6 +75,7 @@ export default function RoutesScreen() {
 
       <View style={[styles.columns, phone && { flexDirection: 'column', gap: spacing[4] }]}>
         <ScrollView
+          showsHorizontalScrollIndicator={false}
           style={{ flex: 1 }}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: spacing[10] }}
@@ -132,6 +134,7 @@ export default function RoutesScreen() {
             </View>
 
             <ScrollView
+              showsHorizontalScrollIndicator={false}
               style={{ flex: 1 }}
               showsVerticalScrollIndicator={false}
               contentContainerStyle={{ gap: spacing[2] }}

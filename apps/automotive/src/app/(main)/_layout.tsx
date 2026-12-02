@@ -35,6 +35,9 @@ import { CHATS } from '../../whatsapp/sim/data';
  * cabeçalho + conteúdo + menu no rodapé (desde 02/12/2026; antes, barra lateral). Celular em pé: conteúdo + barra de abas embaixo. As rotas são as mesmas, então
  * girar o celular mantém a tela aberta.
  */
+/** Seções que põem o próprio cabeçalho na faixa de cima da multimídia (tela cheia, 02/12). */
+const TOP_HEADER = new Set(['kyte', 'configuracoes', 'whatsapp']);
+
 export default function MainLayout() {
   const c = useColors();
   const { overlay } = usePrototype();
@@ -75,7 +78,9 @@ export default function MainLayout() {
     // menu (`useTabBarSpace`). O WhatsApp afasta a própria barra de escrever do menu.
     if (!phone && !underBar)
       return {
-        paddingTop: layout.headerHeight,
+        // Kyte, Ajustes e WhatsApp sobem o próprio cabeçalho para a faixa de cima, ao lado da
+        // ilha (rodada 4); as outras começam abaixo dela.
+        paddingTop: TOP_HEADER.has(s) ? 0 : layout.headerHeight,
         backgroundColor: s === 'whatsapp' ? waPanel : c.background,
       };
     return {

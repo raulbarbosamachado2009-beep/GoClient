@@ -11,7 +11,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { usePhone, useSystemInsets, useTabBarSpace } from '../layout/form-factor';
-import { FONT } from '../theme';
+import { FONT, layout } from '../theme';
 import { Touchable } from '../ui/primitives';
 import { Spinner } from '../ui/spinner';
 
@@ -143,8 +143,11 @@ export function Header({
         styles.header,
         {
           paddingHorizontal: s.pad,
-          height: (s.phone ? 96 : 124) + (s.phone ? top : 0),
+          // Multimídia: o cabeçalho fica na faixa de cima, ao lado da ilha, e os botões da
+          // direita param antes da hora (página em tela cheia, 02/12/2026).
+          height: s.phone ? 96 + top : layout.headerHeight,
           paddingTop: s.phone ? top : 0,
+          paddingRight: s.phone ? s.pad : layout.headerRight,
         },
       ]}
     >

@@ -216,6 +216,8 @@ export function RoutePlanner({
         </View>
       ) : (
         <FlatList
+          showsVerticalScrollIndicator={false}
+          showsHorizontalScrollIndicator={false}
           data={shown}
           keyExtractor={(x) => x.name}
           initialNumToRender={10}

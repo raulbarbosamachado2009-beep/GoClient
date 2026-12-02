@@ -40,7 +40,11 @@ const ITEMS: { label: string; subtitle: string; href: Href; glyph: AppGlyph; col
 export default function MoreScreen() {
   const router = useRouter();
   return (
-    <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.page}
+      showsVerticalScrollIndicator={false}
+    >
       <PageHeader title="Mais" subtitle="Catálogo, rotas, Kyte e ajustes" />
       <Appear distance={10}>
         <Group inset={128}>

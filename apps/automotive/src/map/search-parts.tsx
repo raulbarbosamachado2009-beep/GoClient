@@ -271,6 +271,7 @@ export function QuickClients({
       )}
       {tags.length > 0 && (
         <ScrollView
+          showsVerticalScrollIndicator={false}
           horizontal
           showsHorizontalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"

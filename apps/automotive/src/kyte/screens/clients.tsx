@@ -107,6 +107,7 @@ export function ClientsScreen() {
       <View style={{ paddingHorizontal: s.pad, gap: 14, paddingBottom: 14 }}>
         <SearchField value={q} onChange={setQ} placeholder="Procure por nome, email ou telefone" />
         <ScrollView
+          showsVerticalScrollIndicator={false}
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ gap: 12 }}
@@ -120,6 +121,8 @@ export function ClientsScreen() {
         <State loading={data.loading} error={data.error} onRetry={data.refresh} />
       ) : (
         <FlatList
+          showsVerticalScrollIndicator={false}
+          showsHorizontalScrollIndicator={false}
           data={list}
           keyExtractor={(c) => c.id || c.name}
           initialNumToRender={14}
@@ -266,6 +269,8 @@ export function ClientDetail({ id }: { id: string }) {
       >
         {tab === 'vendas' ? (
           <FlatList
+            showsVerticalScrollIndicator={false}
+            showsHorizontalScrollIndicator={false}
             data={mine}
             keyExtractor={(v) => v.id || v.number}
             contentContainerStyle={{
@@ -301,6 +306,8 @@ export function ClientDetail({ id }: { id: string }) {
           <AccountTab c={c} sales={sales.list ?? []} field={field} />
         ) : (
           <ScrollView
+            showsVerticalScrollIndicator={false}
+            showsHorizontalScrollIndicator={false}
             contentContainerStyle={{
               paddingHorizontal: s.pad,
               gap: 14,

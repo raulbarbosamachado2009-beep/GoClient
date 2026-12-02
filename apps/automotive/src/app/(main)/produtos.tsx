@@ -57,6 +57,7 @@ export default function ProductsScreen() {
       />
       <SearchField placeholder="Buscar por nome ou código" />
       <ScrollView
+        showsVerticalScrollIndicator={false}
         horizontal
         showsHorizontalScrollIndicator={false}
         style={{ flexGrow: 0, flexShrink: 0 }}
@@ -70,6 +71,7 @@ export default function ProductsScreen() {
       <View style={{ flex: 1 }}>
         {mode === 'cards' ? (
           <FlatList
+            showsHorizontalScrollIndicator={false}
             {...fade.scrollProps}
             key={`cards-${category}-${cols}`}
             data={products}
@@ -90,6 +92,7 @@ export default function ProductsScreen() {
           />
         ) : (
           <ScrollView
+            showsHorizontalScrollIndicator={false}
             {...fade.scrollProps}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingBottom: spacing[10] }}
@@ -219,6 +222,7 @@ function ProductDetailsContent({ product }: { product: MockProduct }) {
   const phone = usePhone();
   return (
     <ScrollView
+      showsHorizontalScrollIndicator={false}
       style={{ flex: 1 }}
       contentContainerStyle={[styles.sheet, phone && { flexDirection: 'column', gap: spacing[6] }]}
       showsVerticalScrollIndicator={false}

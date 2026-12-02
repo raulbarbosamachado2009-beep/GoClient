@@ -226,6 +226,7 @@ function ClientPick({ onBack }: { onBack: () => void }) {
         </View>
         {!kyte.names && (
           <ScrollView
+            showsVerticalScrollIndicator={false}
             horizontal
             showsHorizontalScrollIndicator={false}
             style={{ flexGrow: 0, flexShrink: 0 }}
@@ -243,7 +244,12 @@ function ClientPick({ onBack }: { onBack: () => void }) {
           </ScrollView>
         )}
         {notice && <Text style={T.footnote}>{notice}</Text>}
-        <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          showsHorizontalScrollIndicator={false}
+          style={{ flexShrink: 1 }}
+          keyboardShouldPersistTaps="handled"
+        >
           <Group>
             {rows.map((r, i) => (
               <ListRow
@@ -315,7 +321,11 @@ function RouteList({
             Monte uma rota no GoClient do celular e ela aparece aqui para começar.
           </Text>
         ) : (
-          <ScrollView style={{ flexShrink: 1 }}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            showsHorizontalScrollIndicator={false}
+            style={{ flexShrink: 1 }}
+          >
             <Group>
               {stops.saved.map((r, i) => {
                 const count = r.ids.length + r.stops.length;
@@ -385,7 +395,12 @@ function StartRoute({
           }
         />
         <SheetLock.Provider value={setDragging}>
-          <ScrollView style={{ flexShrink: 1 }} scrollEnabled={!dragging}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            showsHorizontalScrollIndicator={false}
+            style={{ flexShrink: 1 }}
+            scrollEnabled={!dragging}
+          >
             <RouteQueue
               car
               clients={queue}
@@ -447,10 +462,10 @@ export function ClientIsland(p: ClientIslandProps) {
 }
 
 /**
- * Cartão do cliente (rodada 3, 02/12/2026): em cima o cliente (foto, nome, endereço) com o
- * fechar no canto, como as folhas do iOS; no meio só o tempo que falta para chegar, ao lado da
- * linha de progresso, entre as setas de cliente anterior e próximo (as pontas da linha da
- * rota); embaixo as ações (Situação, WhatsApp, Lista). A seta só existe quando há um cliente
+ * Cartão do cliente (rodadas 3 e 4, 02/12/2026): em cima o cliente (foto, nome, endereço), o
+ * tempo que falta para chegar e o fechar no canto, como as folhas do iOS; no meio a linha de
+ * progresso centralizada entre as setas de cliente anterior e próximo; embaixo as ações
+ * (Situação, WhatsApp, Lista). A seta só existe quando há um cliente
  * para aquele lado: no primeiro da rota não há "anterior" e no último não há "próximo".
  */
 function ClientCardView({
@@ -482,15 +497,16 @@ function ClientCardView({
               {address}
             </Text>
           </View>
+          {/* Tempo para chegar ao lado do nome (rodada 4): a linha de progresso fica no meio. */}
+          <Text numberOfLines={1} style={[T.title2, styles.etaText]}>
+            {status}
+          </Text>
           <Round icon="close" label="Encerrar este destino" onPress={onClose} />
         </View>
         <View style={styles.eta}>
           {inRoute && (
             <StepButton dir="back" onPress={onPrevious} label="Cliente anterior da rota" />
           )}
-          <Text numberOfLines={1} style={[T.title2, styles.etaText]}>
-            {status}
-          </Text>
           <View style={{ flex: 1 }}>
             <Progress value={progress} navigating={navigating} />
           </View>
@@ -606,7 +622,12 @@ function QueueView({
       <Stagger>
         <IslandHeader title="Rota de hoje" subtitle={stopLabel} onBack={onBack} />
         <SheetLock.Provider value={setDragging}>
-          <ScrollView style={{ flexShrink: 1 }} scrollEnabled={!dragging}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            showsHorizontalScrollIndicator={false}
+            style={{ flexShrink: 1 }}
+            scrollEnabled={!dragging}
+          >
             <RouteQueue
               car
               clients={queue}
@@ -665,7 +686,12 @@ function SituationView({ client, onBack }: { client: MockClient; onBack: () => v
     <View style={{ gap: pt(12), maxHeight: CONTENT_MAX }}>
       <Stagger>
         <IslandHeader title="Situação" subtitle={client.tradeName || client.name} onBack={onBack} />
-        <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: pt(12) }}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          showsHorizontalScrollIndicator={false}
+          style={{ flexShrink: 1 }}
+          contentContainerStyle={{ gap: pt(12) }}
+        >
           <View style={styles.summary}>
             <Text style={T.footnoteStrong}>
               {owes ? 'DEVE' : creditCents > 0 ? 'TEM CRÉDITO DE' : 'EM DIA'}
@@ -791,7 +817,7 @@ const styles = StyleSheet.create({
   },
   note: { flexDirection: 'row', alignItems: 'center', gap: pt(6), paddingHorizontal: pt(4) },
   eta: { flexDirection: 'row', alignItems: 'center', gap: pt(14) },
-  etaText: { color: IOS.blue, fontVariant: ['tabular-nums'] },
+  etaText: { color: IOS.blue, fontVariant: ['tabular-nums'], marginRight: pt(4) },
   step: { width: pt(44), height: pt(44) },
   progress: { height: NODE, justifyContent: 'center' },
   track: {

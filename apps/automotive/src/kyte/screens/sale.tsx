@@ -70,7 +70,11 @@ export function SaleDetail({ id }: { id: string }) {
   return (
     <View style={{ flex: 1, backgroundColor: KY.bg }}>
       <Header title={dateTime(sale.date)} onBack={nav.back} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: s.pad, gap: 16, paddingBottom: 20 }}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingHorizontal: s.pad, gap: 16, paddingBottom: 20 }}
+      >
         <View
           style={{
             backgroundColor: '#E1E6EC',

@@ -79,7 +79,6 @@ interface Shown {
 type Expanded = { kind: keyof typeof OPEN_W; node: ReactNode; close: () => void } | null;
 
 export function DynamicIsland() {
-  const c = useColors();
   const router = useRouter();
   const pathname = usePathname();
   const section = pathname.split('/')[1] ?? '';
@@ -192,7 +191,8 @@ export function DynamicIsland() {
   const openW = expanded ? OPEN_W[expanded.kind] : 0;
   const target = expanded
     ? { w: openW, h: Math.min(BAND + ISLAND_PAD * 2 + Math.max(contentH, 120), OPEN_MAX) }
-    : { w: natural ? natural + PAD_X * 2 : 0, h: H };
+    : // Fechada: no máximo `layout.islandMaxW` (os lados da faixa são das páginas, rodada 4).
+      { w: natural ? Math.min(natural + PAD_X * 2, layout.islandMaxW) : 0, h: H };
   const w = useRef(new Animated.Value(target.w)).current;
   const h = useRef(new Animated.Value(target.h)).current;
   const radius = useRef(new Animated.Value(expanded ? ISLAND_R : R)).current;
@@ -289,7 +289,8 @@ export function DynamicIsland() {
         />
       )}
       <View pointerEvents="none" style={styles.band} />
-      <HeaderStatus color={c.text} now={now} />
+      {/* Hora numa cápsula preta, como a ilha: legível sobre qualquer página (rodada 4). */}
+      <HeaderStatus color="#FFFFFF" now={now} />
       <View pointerEvents="box-none" style={styles.center}>
         {/* Medida da largura natural do texto, fora da ilha (que pode estar estreita). */}
         <View
@@ -707,13 +708,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   // O conteúdo mede a própria largura (não é esticado pela ilha).
-  lines: { position: 'absolute', alignItems: 'center', gap: 2 },
+  lines: {
+    position: 'absolute',
+    alignItems: 'center',
+    gap: 2,
+    maxWidth: layout.islandMaxW - PAD_X * 2,
+  },
   measure: { position: 'absolute', top: -400, opacity: 0, alignItems: 'center', gap: 2 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: '100%' },
   iconBox: { width: ICON_BOX, height: ICON_BOX, alignItems: 'center', justifyContent: 'center' },
-  sub: { fontFamily: FONT.displayRegular, fontSize: 21, lineHeight: 26, color: '#8E8E93' },
+  sub: {
+    flexShrink: 1,
+    fontFamily: FONT.displayRegular,
+    fontSize: 21,
+    lineHeight: 26,
+    color: '#8E8E93',
+  },
   detail: { fontFamily: FONT.displayMedium, fontSize: 21, lineHeight: 26, color: '#C7C7CC' },
   title: {
+    flexShrink: 1,
     fontFamily: FONT.displayMedium,
     fontSize: 29,
     lineHeight: 36,
@@ -746,11 +759,15 @@ const styles = StyleSheet.create({
   },
   status: {
     position: 'absolute',
-    top: BAND + 18,
-    right: layout.gutter + 16,
+    top: BAND + 10,
+    right: layout.gutter,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    height: 56,
+    paddingHorizontal: 20,
+    borderRadius: 28,
+    backgroundColor: '#000',
   },
   clock: { fontFamily: FONT.displaySemibold, fontSize: 30, lineHeight: 36, marginRight: 6 },
 });

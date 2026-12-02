@@ -113,6 +113,7 @@ export function HistoryScreen({ initialQuery = '' }: { initialQuery?: string }) 
         </View>
         {pickSeller && (
           <ScrollView
+            showsVerticalScrollIndicator={false}
             horizontal
             contentContainerStyle={{ gap: 10 }}
             showsHorizontalScrollIndicator={false}
@@ -149,6 +150,8 @@ export function HistoryScreen({ initialQuery = '' }: { initialQuery?: string }) 
         />
       ) : (
         <SectionList
+          showsVerticalScrollIndicator={false}
+          showsHorizontalScrollIndicator={false}
           sections={sections}
           keyExtractor={(v) => v.id || v.number}
           initialNumToRender={12}

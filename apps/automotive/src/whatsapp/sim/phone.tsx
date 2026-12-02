@@ -539,6 +539,7 @@ function ChatsScreen({
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
+        showsHorizontalScrollIndicator={false}
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingTop: insets.top + u(4), paddingBottom: PHONE_SCROLL_END }}
         showsVerticalScrollIndicator={false}
@@ -568,6 +569,7 @@ function ChatsScreen({
         </Text>
         <Search P={P} value={q} onChange={setQ} placeholder="Pesquisar" />
         <ScrollView
+          showsVerticalScrollIndicator={false}
           horizontal
           showsHorizontalScrollIndicator={false}
           style={{ flexGrow: 0, flexShrink: 0 }}
@@ -784,6 +786,7 @@ function NewScreen({
     .sort((a, b) => a.name.localeCompare(b.name));
   return (
     <ScrollView
+      showsHorizontalScrollIndicator={false}
       style={{ flex: 1 }}
       contentContainerStyle={{ paddingTop: insets.top + u(8), paddingBottom: PHONE_SCROLL_END }}
       showsVerticalScrollIndicator={false}
@@ -889,6 +892,7 @@ function CallsScreen({
   const favorites = useMemo(() => contacts.filter((c) => c.favorite), [contacts]);
   return (
     <ScrollView
+      showsHorizontalScrollIndicator={false}
       style={{ flex: 1 }}
       contentContainerStyle={{ paddingTop: insets.top + u(8), paddingBottom: PHONE_SCROLL_END }}
       showsVerticalScrollIndicator={false}
@@ -909,6 +913,7 @@ function CallsScreen({
 
       {favorites.length > 0 && (
         <ScrollView
+          showsVerticalScrollIndicator={false}
           horizontal
           showsHorizontalScrollIndicator={false}
           style={{ flexGrow: 0, flexShrink: 0 }}

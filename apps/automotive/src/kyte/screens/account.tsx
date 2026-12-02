@@ -38,7 +38,11 @@ export function AccountTab({
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: s.pad, gap: 14, paddingBottom: 24 }}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingHorizontal: s.pad, gap: 14, paddingBottom: 24 }}
+      >
         {field('Saldo', c.balance == null ? '—' : brl(c.balance))}
         <Text size={s.small} color={KY.sub}>
           Saldo negativo = o cliente deve; positivo = crédito com a loja.

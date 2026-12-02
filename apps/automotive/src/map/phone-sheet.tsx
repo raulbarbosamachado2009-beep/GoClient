@@ -494,6 +494,7 @@ export function DragSheet({
                   <View style={styles.header}>{header}</View>
                 </View>
                 <ScrollView
+                  showsHorizontalScrollIndicator={false}
                   style={[{ flex: 1 }, WEB && OVERSCROLL]}
                   scrollEnabled={detent === 2 && !locked}
                   showsVerticalScrollIndicator={detent === 2}
@@ -997,6 +998,7 @@ function SearchBody({
   return (
     <>
       <ScrollView
+        showsVerticalScrollIndicator={false}
         horizontal
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
