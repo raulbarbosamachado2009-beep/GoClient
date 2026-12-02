@@ -61,7 +61,8 @@ está atrás.
   e a prévia muda, vira aviso (`whatsapp/incoming.ts` + testes, `live/store.ts`, `live/script.ts`).
 - **Ajustes → Notificações:** "Mensagens do WhatsApp" liga/desliga o aviso (fica só a bolinha).
   No Preview, "Simular mensagem recebida": em 3 s uma mensagem fictícia chega (entra na conversa
-  com não lida, acende a bolinha e mostra o aviso), dá tempo de ir para o Mapa.
+  com não lida, acende a bolinha e mostra o aviso), dá tempo de ir para o Mapa. No Preview uma
+  mensagem também chega sozinha 8 s depois de entrar no app.
 - Falta testar no aparelho com o WhatsApp real (leitura da lista fora da aba e a foto do perfil).
 
 ### 2026-12-01 20:00 — Cartão do cliente: Lista, Situação e altura (celular)

@@ -24,6 +24,7 @@ import { layout, useColors } from '../../theme';
 import { BlurArea, BlurTargetProvider } from '../../ui/blur-target';
 import { ScreenTransition, usePageTransition } from '../../ui/motion';
 import { PortalHost } from '../../ui/portal';
+import { simulateIncoming } from '../../whatsapp/notify';
 import { useLiveCall } from '../../whatsapp/sim/call';
 import { CALL_BAR_H, CallBar, CallScreen } from '../../whatsapp/sim/call-layer';
 import { CHATS } from '../../whatsapp/sim/data';
@@ -96,6 +97,13 @@ export default function MainLayout() {
   // Preview: o WhatsApp simulado começa com conversas não lidas (bolinha no menu).
   useEffect(() => {
     if (Platform.OS === 'web') setBadge('whatsapp', CHATS.filter((x) => x.unread).length);
+  }, []);
+  // Preview: uma mensagem "chega" alguns segundos depois de abrir, para mostrar o aviso do
+  // WhatsApp descendo do topo (no app, os avisos vêm das conversas reais: live/store.ts).
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const t = setTimeout(simulateIncoming, 8000);
+    return () => clearTimeout(t);
   }, []);
   // Bolinhas do menu: abrir um app limpa a dele.
   useEffect(() => setCurrentApp(section), [section]);
