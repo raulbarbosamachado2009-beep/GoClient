@@ -1,5 +1,13 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, type StyleProp, type ViewStyle } from 'react-native';
+import { Children, isValidElement, type ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
+  Platform,
+  ScrollView,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { nativeDriver } from '../theme';
 
 /** Curva padrão da Apple para entradas (ease-out suave). */
@@ -53,6 +61,76 @@ export function Appear({
     >
       {children}
     </Animated.View>
+  );
+}
+
+/**
+ * "Reduzir movimento" do sistema (Android/iOS; na Web, `prefers-reduced-motion`). Com ele
+ * ligado, as transições da ilha viram só um fade rápido, sem deslocamento nem escala.
+ */
+let reduced = false;
+const reducedListeners = new Set<(v: boolean) => void>();
+void AccessibilityInfo.isReduceMotionEnabled?.()
+  .then((v) => {
+    reduced = !!v;
+    for (const l of reducedListeners) l(reduced);
+  })
+  .catch(() => {});
+AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v: boolean) => {
+  reduced = v;
+  for (const l of reducedListeners) l(v);
+});
+export function useReducedMotion(): boolean {
+  const [v, setV] = useState(reduced);
+  useEffect(() => {
+    reducedListeners.add(setV);
+    return () => {
+      reducedListeners.delete(setV);
+    };
+  }, []);
+  return v;
+}
+
+/**
+ * Entrada escalonada dos elementos de um bloco (ilha dinâmica, 02/12/2026): cada filho
+ * surge com fade e um pequeno deslocamento, um pouco depois do anterior. Com "reduzir
+ * movimento", só o fade.
+ */
+export function Stagger({
+  children,
+  delay = 70,
+  step = 45,
+  distance = 10,
+  style,
+}: {
+  children: ReactNode;
+  /** Espera antes do primeiro (dá tempo de a ilha começar a crescer). */
+  delay?: number;
+  step?: number;
+  distance?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const still = useReducedMotion();
+  // A chave vem da posição no código (itens que aparecem depois não refazem os outros).
+  const items = Children.toArray(children);
+  return (
+    <>
+      {items.map((child, i) => (
+        <Appear
+          key={isValidElement(child) && child.key != null ? child.key : i}
+          delay={still ? 0 : delay + i * step}
+          distance={still ? 0 : distance}
+          duration={still ? 160 : 380}
+          // A lista que rola encolhe quando falta altura (o resto mantém o tamanho).
+          style={[
+            style,
+            isValidElement(child) && child.type === ScrollView && { flexShrink: 1, minHeight: 0 },
+          ]}
+        >
+          {child}
+        </Appear>
+      ))}
+    </>
   );
 }
 

@@ -28,7 +28,7 @@ import { usePhone } from '../layout/form-factor';
 import { usePrototype } from '../prototype/state';
 import { openLucas } from '../shell/island';
 import { useKeptParams } from '../shell/kept-context';
-import { concentric } from '../theme';
+import { concentric, layout } from '../theme';
 import { Appear, Presence } from '../ui/motion';
 import { Touchable } from '../ui/primitives';
 
@@ -109,7 +109,14 @@ export default function KyteScreen() {
     [section, havena],
   );
 
-  if (!kyteOpen) return <KyteConnect onOpen={() => setKyteOpen(true)} />;
+  // Multimídia: a página do Kyte vai até o topo; telas sem o cabeçalho do Kyte (apresentação,
+  // login) começam abaixo da ilha.
+  if (!kyteOpen)
+    return (
+      <View style={{ flex: 1, paddingTop: phone ? 0 : layout.headerHeight }}>
+        <KyteConnect onOpen={() => setKyteOpen(true)} />
+      </View>
+    );
 
   const fill = () => {
     if (!sell || filled.current) return;
@@ -158,6 +165,7 @@ export default function KyteScreen() {
   if (web)
     body = (
       <View style={{ flex: 1, backgroundColor: KY.card }}>
+        {!logged && !phone && <View style={{ height: layout.headerHeight }} />}
         {logged && full && <Header title="Kyte completo" onMenu={nav.menu} />}
         {logged && !full && (
           <Header
@@ -247,7 +255,7 @@ function SectionMenu({ onClose }: { onClose: () => void }) {
         distance={12}
         style={{
           position: 'absolute',
-          top: s.phone ? 96 : 124,
+          top: s.phone ? 96 : layout.headerHeight,
           left: s.pad,
           width: s.phone ? 420 : 520,
           backgroundColor: KY.card,

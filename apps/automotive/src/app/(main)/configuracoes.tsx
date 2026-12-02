@@ -26,7 +26,7 @@ import {
 } from '../../settings/pages';
 import { forceOfflinePref, navVoicePref, usePref, voiceRepliesPref } from '../../settings/prefs';
 import { useTabLabels } from '../../shell/tab-labels';
-import { spacing, type ThemePreference, useColors, useTheme } from '../../theme';
+import { layout, spacing, type ThemePreference, useColors, useTheme } from '../../theme';
 import { useEdgeFade } from '../../ui/edge-fade';
 import { Appear, Swap } from '../../ui/motion';
 import {
@@ -72,14 +72,18 @@ export default function SettingsScreen() {
   const phone = usePhone();
   const tabSpace = useTabBarSpace();
   return (
-    <View style={styles.page}>
-      {page ? (
-        <SubHeader title={PAGE_TITLE[page]} onBack={() => open(null)} />
-      ) : (
-        <PageHeader title="Ajustes" subtitle="Conta, preferências e integrações" />
-      )}
+    <View style={[styles.page, !phone && styles.pageCar]}>
+      {/* Multimídia: o título fica na faixa de cima, ao lado da ilha (tela cheia, 02/12). */}
+      <View style={!phone && styles.headerCar}>
+        {page ? (
+          <SubHeader title={PAGE_TITLE[page]} onBack={() => open(null)} />
+        ) : (
+          <PageHeader title="Ajustes" subtitle="Conta, preferências e integrações" />
+        )}
+      </View>
       <View style={{ flex: 1 }}>
         <ScrollView
+          showsHorizontalScrollIndicator={false}
           ref={scroll}
           {...fade.scrollProps}
           showsVerticalScrollIndicator={false}
@@ -109,7 +113,7 @@ function SubHeader({ title, onBack }: { title: string; onBack: () => void }) {
   const c = useColors();
   const phone = usePhone();
   return (
-    <View style={{ gap: 4 }}>
+    <View style={phone ? { gap: 4 } : styles.subCar}>
       <Touchable
         onPress={onBack}
         accessibilityRole="button"
@@ -366,6 +370,13 @@ function SettingsList({ open, toEnd }: { open: (p: SettingsPage) => void; toEnd:
 
 const styles = StyleSheet.create({
   page: { flex: 1, paddingHorizontal: 48, paddingTop: 36, gap: spacing[5] },
+  pageCar: { paddingTop: 0, gap: spacing[2] },
+  headerCar: {
+    height: layout.headerHeight,
+    justifyContent: 'center',
+    maxWidth: (layout.width - layout.islandMaxW) / 2 - 48,
+  },
+  subCar: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   scroll: { paddingBottom: spacing[12] },
   content: { gap: spacing[8] },
 });

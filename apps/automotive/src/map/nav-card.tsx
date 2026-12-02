@@ -379,6 +379,7 @@ export function NavCard({
               {panel === 'list' && hasQueue ? (
                 <SheetLock.Provider value={lockScroll}>
                   <ScrollView
+                    showsHorizontalScrollIndicator={false}
                     style={{ maxHeight: PANEL_MAX }}
                     scrollEnabled={!dragging}
                     showsVerticalScrollIndicator={false}
@@ -403,6 +404,7 @@ export function NavCard({
                 </SheetLock.Provider>
               ) : (
                 <ScrollView
+                  showsHorizontalScrollIndicator={false}
                   style={{ maxHeight: PANEL_MAX }}
                   showsVerticalScrollIndicator={false}
                   nestedScrollEnabled

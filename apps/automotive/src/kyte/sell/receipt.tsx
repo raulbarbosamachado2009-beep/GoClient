@@ -167,7 +167,11 @@ function ReceiptView({
           <KIcon name="close" size={s.icon + 8} />
         </Touchable>
       </View>
-      <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 30 }}
+      >
         <View
           style={{
             width: '100%',
@@ -461,6 +465,8 @@ function PrinterSettings({
     <View style={{ flex: 1, backgroundColor: KY.card }}>
       <Header title="Configurar recibos" onBack={onBack} />
       <ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         contentContainerStyle={{
           paddingHorizontal: s.pad,
           paddingBottom: tab + 30,

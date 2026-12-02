@@ -743,6 +743,7 @@ function SellPage({
       </View>
       {!searching && (
         <ScrollView
+          showsVerticalScrollIndicator={false}
           horizontal
           showsHorizontalScrollIndicator={false}
           style={{
@@ -778,6 +779,8 @@ function SellPage({
         </ScrollView>
       )}
       <FlatList
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         data={list}
         keyExtractor={(p) => p.id || p.name}
         initialNumToRender={12}
@@ -950,6 +953,8 @@ function CustomerPage({
         />
       </View>
       <FlatList
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         data={list}
         keyExtractor={(c) => c.id || c.name}
         initialNumToRender={12}
@@ -1050,6 +1055,8 @@ function CartPage({
         }
       />
       <ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         style={{ flex: 1, backgroundColor: '#EEF1F4' }}
         contentContainerStyle={{ paddingBottom: 20 }}
       >
@@ -1651,7 +1658,11 @@ function PaymentPage({
       />
       {s.phone ? (
         <>
-          <ScrollView style={{ flex: 1 }}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            showsHorizontalScrollIndicator={false}
+            style={{ flex: 1 }}
+          >
             {amount}
             {grid}
           </ScrollView>

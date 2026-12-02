@@ -1260,6 +1260,7 @@ export function ForwardSheet({
             {q ? 'Resultados' : 'Conversas recentes'}
           </RNText>
           <ScrollView
+            showsHorizontalScrollIndicator={false}
             style={{ flex: 1 }}
             contentContainerStyle={{ paddingBottom: px(12) }}
             keyboardShouldPersistTaps="handled"

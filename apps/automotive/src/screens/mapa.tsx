@@ -202,6 +202,11 @@ export default function MapScreen() {
         : mode === 'day'
           ? { arrival: '11:58', duration: { value: '1:12', unit: 'hrs' }, km: '24,6' }
           : { arrival: '09:59', duration: { value: '18', unit: 'min' }, km: '7,4' };
+  // Cliente anterior/próximo da rota do dia: só quando existe um para aquele lado (o
+  // primeiro não tem "anterior", o último não tem "próximo"; antes a fila dava a volta).
+  const at = wrap(stop, routeClients.length);
+  const goNext = mode === 'day' && at < routeClients.length - 1 ? () => setStop(at + 1) : undefined;
+  const goPrevious = mode === 'day' && at > 0 ? () => setStop(at - 1) : undefined;
   const stopLabel =
     mode === 'day' && routeClients.length > 1
       ? `Parada ${wrap(stop, routeClients.length) + 1} de ${routeClients.length}`
@@ -314,16 +319,8 @@ export default function MapScreen() {
                       }
                     : undefined
                 }
-                onNext={
-                  mode === 'day' && routeClients.length > 1
-                    ? () => setStop((s) => s + 1)
-                    : undefined
-                }
-                onPrevious={
-                  mode === 'day' && routeClients.length > 1
-                    ? () => setStop((s) => s - 1)
-                    : undefined
-                }
+                onNext={goNext}
+                onPrevious={goPrevious}
               />
             ) : null}
           </Presence>
@@ -353,16 +350,8 @@ export default function MapScreen() {
                   stops.reorder(plannedDay.map((x) => x.id));
                   mapNav({ rota: 'dia', id: pickedId });
                 }}
-                onNext={
-                  mode === 'day' && routeClients.length > 1
-                    ? () => setStop((s) => s + 1)
-                    : undefined
-                }
-                onPrevious={
-                  mode === 'day' && routeClients.length > 1
-                    ? () => setStop((s) => s - 1)
-                    : undefined
-                }
+                onNext={goNext}
+                onPrevious={goPrevious}
                 onNavigate={() =>
                   mode === 'explore' ? mapNav({ rota: 'cliente', id: client.id }) : navigate()
                 }
@@ -444,14 +433,14 @@ export default function MapScreen() {
               key={client.id}
               client={client}
               stopLabel={stopLabel}
+              // Só o tempo que falta para chegar (rodada 3: saíram "A caminho" e "Parada 1
+              // de 5").
               status={
                 arrivedAt
                   ? 'Você chegou'
-                  : navigating
-                    ? nextSeconds !== null
-                      ? `A caminho · ${Math.max(1, Math.round(nextSeconds / 60))} min`
-                      : 'A caminho'
-                    : 'Pronto para ir'
+                  : nextSeconds !== null
+                    ? `${Math.max(1, Math.round(nextSeconds / 60))} min`
+                    : '— min'
               }
               progress={arrivedAt ? 1 : progress}
               navigating={navigating}
@@ -466,13 +455,8 @@ export default function MapScreen() {
                     }
                   : undefined
               }
-              // Setas só na rota do dia com mais de uma parada (destino único não tem).
-              onNext={
-                mode === 'day' && routeClients.length > 1 ? () => setStop((s) => s + 1) : undefined
-              }
-              onPrevious={
-                mode === 'day' && routeClients.length > 1 ? () => setStop((s) => s - 1) : undefined
-              }
+              onNext={goNext}
+              onPrevious={goPrevious}
               onClose={() => {
                 setIslandOpen(false);
                 mapNav();
@@ -541,8 +525,11 @@ function MapIsland({
     );
   });
   useEffect(() => () => clearIslandActivity('mapa'), []);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: fecha ao trocar de destino
-  useEffect(() => setIslandOpen(false), [client?.id, starting, navigating]);
+  // Passar de cliente pelas setas ou pela Lista mantém a ilha aberta (o cartão novo entra
+  // com a transição); só chegar/sair de um destino, começar rota ou navegar fecha.
+  const hasClient = !!client;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fecha só nessas mudanças
+  useEffect(() => setIslandOpen(false), [hasClient, starting, navigating]);
   return null;
 }
 

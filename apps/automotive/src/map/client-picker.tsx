@@ -90,6 +90,7 @@ export function ClientPicker({ onClose }: { onClose: () => void }) {
       </View>
       {!kyte.names && (
         <ScrollView
+          showsVerticalScrollIndicator={false}
           horizontal
           showsHorizontalScrollIndicator={false}
           style={{ flexGrow: 0 }}
@@ -119,6 +120,8 @@ export function ClientPicker({ onClose }: { onClose: () => void }) {
         </Text>
       )}
       <ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         style={{ flex: 1 }}
         contentContainerStyle={{ gap: spacing[3], paddingBottom: spacing[2] }}
         keyboardShouldPersistTaps="handled"

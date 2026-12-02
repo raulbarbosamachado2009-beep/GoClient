@@ -252,6 +252,7 @@ export function SendToSheet({
               />
             </View>
             <ScrollView
+              showsHorizontalScrollIndicator={false}
               style={{ flex: 1 }}
               contentContainerStyle={{ paddingBottom: endPad }}
               keyboardShouldPersistTaps="handled"

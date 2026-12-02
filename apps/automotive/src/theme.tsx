@@ -191,6 +191,14 @@ export const layout = {
    * As páginas ficam entre as duas.
    */
   headerHeight: 106,
+  /**
+   * Páginas em tela cheia (02/12/2026, rodada 4): o cabeçalho das páginas sobe para a faixa de
+   * cima, ao lado da ilha. `headerRight` é o espaço da hora, do sinal e da bateria à direita
+   * (os botões da página ficam à esquerda dele) e `islandMaxW` a largura máxima da ilha
+   * fechada no meio (o que fica de cada lado é das páginas).
+   */
+  headerRight: 250,
+  islandMaxW: 520,
   dockHeight: 132,
   /** Raio da moldura das páginas na multimídia (o mesmo do painel do Mapa). */
   pageRadius: 48,

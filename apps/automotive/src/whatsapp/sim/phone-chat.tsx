@@ -254,6 +254,7 @@ export function ChatScreen({
     <View ref={root} collapsable={false} style={{ flex: 1, backgroundColor: C.wall }}>
       <Wallpaper dark={P.dark} />
       <ScrollView
+        showsHorizontalScrollIndicator={false}
         ref={scroll}
         style={{ flex: 1 }}
         contentContainerStyle={{

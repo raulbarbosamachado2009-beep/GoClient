@@ -46,6 +46,7 @@ export function AppIntro({
     <View style={{ flex: 1 }}>
       <View style={[StyleSheet.absoluteFill, { left: -bleed, backgroundColor: c.background }]} />
       <ScrollView
+        showsHorizontalScrollIndicator={false}
         contentContainerStyle={[
           styles.scroll,
           { paddingBottom: tabSpace + (phone ? 40 : 24), paddingTop: phone ? system.top : 0 },

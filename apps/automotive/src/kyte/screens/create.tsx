@@ -149,6 +149,8 @@ export function NewProduct() {
         />
       </View>
       <ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           padding: s.pad,
@@ -269,6 +271,8 @@ export function NewClient() {
     <View style={{ flex: 1, backgroundColor: KY.bg }}>
       <Header title="Adicionar cliente" onBack={nav.back} />
       <ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           padding: s.pad,

@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-02 13:07 — **Ilha dinâmica, rodada 2 (só no Preview, sem APK)**: o Lucas mora na ilha (a nuvem no meio do menu abre a ilha grande com a nuvem, o que a pessoa fala e o que ele responde, e as opções em cápsulas quando ele pede confirmação); os quadradinhos de carregamento só aparecem em processos (rota calculando, Lucas pensando, mensagem enviando); a hora foi para a direita, junto do sinal e da bateria, e o cartão da manobra ficou no canto de cima à esquerda; chegada, tempo e km ficam sempre na ilha; Ir/Encerrar mais perto do canto de baixo; tudo dentro da ilha refeito no Design System da Apple (SF Pro); a notificação do WhatsApp tem o logo do WhatsApp e abre na ilha antes de ir para a conversa; ligação na ilha com tempo, nome, botões redondos e foto; cliente da rota com foto, nome, endereço, linha de progresso azul e botões Situação e WhatsApp; páginas vão até o fim da tela, por trás do menu. O PR #56 fica aberto e **não** vai para a main até o usuário liberar. Antes, às 11:10 — **Ilha dinâmica e menu no rodapé (multimídia)**: o menu de apps foi da lateral para o rodapé (Mapa, Kyte, WhatsApp, Lucas e Ajustes) e o cabeçalho ganhou uma ilha dinâmica preta colada no topo, com a hora e o sinal nas laterais. A ilha mostra o que está acontecendo (data e "Falar com o Lucas" em repouso; "Para onde vamos?" no Mapa; parada, destino, chegada e km na rota) e as mensagens novas do WhatsApp. No Mapa saíram o cartão do cliente e a busca: tocar na ilha abre "Para onde vamos?" (escolher cliente ou rota montada) ou o cliente da rota (Situação, Lista, WhatsApp). Os PRs #53, #54 e #55 entraram junto. Antes, às 08:45 — **Mapa da multimídia em tela cheia**: o mapa vai de borda a borda e o cartão do cliente fica no canto de cima à direita, do tamanho do conteúdo; o cartão do WhatsApp saiu do Mapa (o aviso de mensagem nova no alto da tela vem do PR #55). O cartão da manobra encosta na barra lateral e tem uma setinha que mostra chegada, tempo e km. Fonte um pouco mais fina nos títulos. Antes, em 2026-12-01 20:10 — **Design system da Apple na main (PR #46)**: barra de abas do iOS 26 com nomes (dá para ocultar em Ajustes → Aparência), botões, buscas e seletores em cápsula, listas e títulos do iOS; o Kyte mantém o design oficial do Kyte e o WhatsApp o do WhatsApp. Ajustes no celular vai até o rodapé. Para voltar ao visual de antes, peça "retroceder o design Apple" (reverter o PR #46). Antes, no mesmo dia: **WhatsApp mais fiel ao original na main (PR #47)**: menu de segurar com a mensagem parada e sem cobrir a barra de digitar, reações aparecendo no Safari, Conversas/Encaminhar/ligação como no WhatsApp do iPhone, faixa da ligação minimizada e sem zoom nos campos; **Cartão do cliente no celular**: um cliente só não mostra Lista de outros, Situação fecha tocando no próprio botão e a aba fica do tamanho do conteúdo; **App fluido de novo**: o fundo desfocado atrás das páginas da multimídia deixou de copiar a página a cada troca de aba e a cada 3 s no Preview (isso travava a tela por até 1,5 s, principalmente no WhatsApp e no Kyte); no aparelho a cópia passa a ser a cada 15 s. Os desfoques de movimento do Mapa só existem durante a animação. Antes, no mesmo dia: 15:00 — **Ajustes funcionando**: toda opção faz algo de verdade. 14:45 — **Comanda do Kyte** com PDF. Busca do Mapa reorganizada (14:33), mapa sem internet (07:45). Antes: "Enviar para" escurece a tela toda e fica dentro da moldura (15:15)._
+_Última atualização: 2026-12-02 16:25 — **Ilha dinâmica, rodada 4 (só no Preview, sem APK; PR #57 em cima do #56, sem merge)**: nenhuma barra de rolagem visível no app; Kyte, WhatsApp e Ajustes sobem o próprio cabeçalho para a faixa de cima, ao lado da ilha (títulos e botões perto do topo), e vão até o rodapé; a hora fica numa cápsula preta, legível em qualquer página; a ilha fechada tem largura máxima para os lados serem das páginas; "Registrar venda" e a caixa de mensagem do WhatsApp ficam acima do menu; no cartão do cliente o tempo ("6 min") foi para o lado do nome e a linha de progresso ficou centralizada entre as setas; o Lucas aberto na ilha não mostra mais o nome "LUCAS". Antes, às 13:50 — **Ilha dinâmica, rodada 3 (só no Preview, sem APK)**: na multimídia todas as páginas (WhatsApp, Kyte, Ajustes…) ficam em tela cheia, sem a moldura arredondada, por trás da ilha e do menu do rodapé; o cartão do cliente da rota mostra só os minutos que faltam, as setas de cliente anterior/próximo ficam nas pontas da linha de progresso e só existem quando há cliente para aquele lado (o primeiro não tem "anterior", o último não tem "próximo"), o fechar foi para o canto e a Lista virou cápsula junto de Situação e WhatsApp; a ilha ganhou transições de forma e de efeito (as linhas encolhem e voltam escalonadas ao abrir e fechar, o texto antigo sai enquanto o novo entra, o conteúdo aberto entra escalonado e escolher uma rota passa para os clientes dela deslizando), respeitando "reduzir movimento". O PR #56 continua aberto, sem merge. Antes, às 13:07 — **Ilha dinâmica, rodada 2 (só no Preview, sem APK)**: o Lucas mora na ilha (a nuvem no meio do menu abre a ilha grande com a nuvem, o que a pessoa fala e o que ele responde, e as opções em cápsulas quando ele pede confirmação); os quadradinhos de carregamento só aparecem em processos (rota calculando, Lucas pensando, mensagem enviando); a hora foi para a direita, junto do sinal e da bateria, e o cartão da manobra ficou no canto de cima à esquerda; chegada, tempo e km ficam sempre na ilha; Ir/Encerrar mais perto do canto de baixo; tudo dentro da ilha refeito no Design System da Apple (SF Pro); a notificação do WhatsApp tem o logo do WhatsApp e abre na ilha antes de ir para a conversa; ligação na ilha com tempo, nome, botões redondos e foto; cliente da rota com foto, nome, endereço, linha de progresso azul e botões Situação e WhatsApp; páginas vão até o fim da tela, por trás do menu. O PR #56 fica aberto e **não** vai para a main até o usuário liberar. Antes, às 11:10 — **Ilha dinâmica e menu no rodapé (multimídia)**: o menu de apps foi da lateral para o rodapé (Mapa, Kyte, WhatsApp, Lucas e Ajustes) e o cabeçalho ganhou uma ilha dinâmica preta colada no topo, com a hora e o sinal nas laterais. A ilha mostra o que está acontecendo (data e "Falar com o Lucas" em repouso; "Para onde vamos?" no Mapa; parada, destino, chegada e km na rota) e as mensagens novas do WhatsApp. No Mapa saíram o cartão do cliente e a busca: tocar na ilha abre "Para onde vamos?" (escolher cliente ou rota montada) ou o cliente da rota (Situação, Lista, WhatsApp). Os PRs #53, #54 e #55 entraram junto. Antes, às 08:45 — **Mapa da multimídia em tela cheia**: o mapa vai de borda a borda e o cartão do cliente fica no canto de cima à direita, do tamanho do conteúdo; o cartão do WhatsApp saiu do Mapa (o aviso de mensagem nova no alto da tela vem do PR #55). O cartão da manobra encosta na barra lateral e tem uma setinha que mostra chegada, tempo e km. Fonte um pouco mais fina nos títulos. Antes, em 2026-12-01 20:10 — **Design system da Apple na main (PR #46)**: barra de abas do iOS 26 com nomes (dá para ocultar em Ajustes → Aparência), botões, buscas e seletores em cápsula, listas e títulos do iOS; o Kyte mantém o design oficial do Kyte e o WhatsApp o do WhatsApp. Ajustes no celular vai até o rodapé. Para voltar ao visual de antes, peça "retroceder o design Apple" (reverter o PR #46). Antes, no mesmo dia: **WhatsApp mais fiel ao original na main (PR #47)**: menu de segurar com a mensagem parada e sem cobrir a barra de digitar, reações aparecendo no Safari, Conversas/Encaminhar/ligação como no WhatsApp do iPhone, faixa da ligação minimizada e sem zoom nos campos; **Cartão do cliente no celular**: um cliente só não mostra Lista de outros, Situação fecha tocando no próprio botão e a aba fica do tamanho do conteúdo; **App fluido de novo**: o fundo desfocado atrás das páginas da multimídia deixou de copiar a página a cada troca de aba e a cada 3 s no Preview (isso travava a tela por até 1,5 s, principalmente no WhatsApp e no Kyte); no aparelho a cópia passa a ser a cada 15 s. Os desfoques de movimento do Mapa só existem durante a animação. Antes, no mesmo dia: 15:00 — **Ajustes funcionando**: toda opção faz algo de verdade. 14:45 — **Comanda do Kyte** com PDF. Busca do Mapa reorganizada (14:33), mapa sem internet (07:45). Antes: "Enviar para" escurece a tela toda e fica dentro da moldura (15:15)._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -40,6 +40,63 @@ _Última atualização: 2026-12-02 13:07 — **Ilha dinâmica, rodada 2 (só no 
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-12-02 16:25 — Ilha dinâmica, rodada 4 (tela cheia de verdade, sem barras de rolagem)
+
+Pedido do usuário (02/12, com 7 imagens). Continua só no Preview (PR #57, sem merge na main).
+
+- **Sem barras de rolagem**: todas as listas do app desligam o indicador
+  (`showsVerticalScrollIndicator`/`showsHorizontalScrollIndicator={false}`) e, na Web, um CSS
+  global em `app/_layout.tsx` esconde as barras.
+- **Cabeçalho das páginas na faixa de cima** (multimídia): Kyte (`kyte/ui.tsx` → `Header` com a
+  altura do cabeçalho e os botões parando antes da hora), Ajustes (título ao lado da ilha) e a
+  lista do WhatsApp (o cabeçalho "WhatsApp ☎ +" para antes da ilha). A conversa do WhatsApp
+  começa abaixo da ilha, com a cor do cabeçalho dela indo até o topo. Telas sem cabeçalho
+  (apresentação e login do Kyte, conectar o WhatsApp) começam abaixo da ilha.
+  `layout.headerRight` (espaço da hora) e `layout.islandMaxW` (ilha fechada no máximo 520 de
+  largura) em `theme.tsx` dividem a faixa.
+- **Até o rodapé**: a lista de conversas do WhatsApp vai até o pé da tela (o fim da lista para
+  acima do menu); a barra de escrever continua acima do menu, e a ligação também.
+- **Botões fora de trás do menu**: com o cabeçalho do Kyte subindo, "Registrar venda" ficou
+  acima do menu.
+- **Hora em cápsula preta** à direita, legível em qualquer fundo (Kyte escuro, mapa, claro).
+- **Cartão do cliente**: o tempo para chegar foi para o lado do nome; a linha de progresso
+  fica centralizada entre as setas (a seta que não existe deixa o espaço dela).
+- **Lucas na ilha** sem o nome "LUCAS" no alto (só o estado: Ouvindo, Pensando…).
+
+**Resumo para continuar em outra conversa** (rodadas 1 a 4 da ilha, 02/12): a multimídia tem a
+ilha dinâmica no cabeçalho (`shell/dynamic-island.tsx`, estado em `shell/island.ts`, kit Apple em
+`shell/island-ui.tsx`), o menu no rodapé (`shell/dock.tsx`) e páginas em tela cheia
+(`app/(main)/_layout.tsx`, `TOP_HEADER`). O Mapa abre tudo pela ilha (`map/island-map.tsx`). Está
+tudo no PR #56 (base) + PR #57 (rodadas 3 e 4), abertos e **sem merge** até o usuário liberar o
+APK. Falta testar no Android real.
+
+### 2026-12-02 13:50 — Ilha dinâmica, rodada 3 (tela cheia, cartão da rota, transições)
+
+Pedido do usuário (02/12, com 2 imagens). Continua só no Preview: o PR #56 fica aberto, sem merge.
+
+- **Todas as páginas em tela cheia na multimídia** (`app/(main)/_layout.tsx`): saiu a moldura de
+  cantos arredondados com margens (e o fundo desfocado atrás dela, `shell/page-backdrop*`, que
+  ficou sem uso). WhatsApp, Kyte, Ajustes e as outras vão de borda a borda, por trás da ilha e do
+  menu do rodapé; o conteúdo começa abaixo da ilha. No WhatsApp o fundo vai até o pé da tela e a
+  lista e a barra de escrever param acima do menu (`whatsapp/sim/simulated.tsx`,
+  `screens/whatsapp.tsx`).
+- **Cartão do cliente da rota** (`map/island-map.tsx`): sem "A caminho" e "Parada 1 de 5", só os
+  minutos que faltam para chegar (ou "Você chegou"). Cliente (foto, nome, endereço) em cima com o
+  fechar no canto, como nas folhas do iOS; no meio os minutos e a linha de progresso entre as
+  setas de cliente anterior e próximo; embaixo Situação, WhatsApp e Lista em cápsulas iguais.
+- **Lógica das setas** (`screens/mapa.tsx`): no primeiro cliente da rota não existe "anterior" e
+  no último não existe "próximo" (antes a fila dava a volta). Vale também para o celular.
+  Passar de cliente pelas setas ou pela Lista mantém a ilha aberta.
+- **Transições da ilha** (`shell/dynamic-island.tsx`, `ui/motion.tsx`): ao abrir, as linhas da
+  ilha fechada encolhem e somem com desfoque enquanto a ilha cresce, e o conteúdo aberto chega
+  crescendo de leve do alto; ao fechar, o conteúdo some primeiro e as linhas voltam quando a ilha
+  já está quase fechada. Quando o assunto muda, o texto antigo sai e o novo entra escalonado
+  (linha de cima, depois ícone e linha grande). Dentro da ilha, cada bloco entra escalonado
+  (`Stagger`): Para onde vamos?, Clientes, Rotas montadas, Começar rota?, cartão do cliente, Lista,
+  Situação, mensagem do WhatsApp e ligação. Escolher uma rota passa para os clientes dela com a
+  troca deslizante (antes trocava seco). Com "reduzir movimento" ligado, tudo vira fade rápido
+  (`useReducedMotion`).
 
 ### 2026-12-02 13:07 — Ilha dinâmica, rodada 2 (Lucas na ilha, Apple, ligação, cliente)
 

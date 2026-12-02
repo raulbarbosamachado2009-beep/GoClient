@@ -35,6 +35,7 @@ export default function ClientsScreen() {
       <SearchField placeholder="Buscar por nome, loja ou cidade" />
       <View style={{ flex: 1 }}>
         <ScrollView
+          showsHorizontalScrollIndicator={false}
           {...fade.scrollProps}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: spacing[10] }}
@@ -120,6 +121,7 @@ function ClientDetailsContent({ client }: { client: MockClient }) {
       </View>
 
       <ScrollView
+        showsHorizontalScrollIndicator={false}
         style={{ flex: 1 }}
         contentContainerStyle={[styles.sheetBody, phone && { flexDirection: 'column' }]}
         showsVerticalScrollIndicator={false}

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { AppState, Image, Platform, StyleSheet, View } from 'react-native';
 import { usePhone, useSystemInsets, useTabBarSpace } from '../layout/form-factor';
 import { setBadge } from '../shell/badges';
-import { concentric, useColors } from '../theme';
+import { concentric, layout, useColors } from '../theme';
 import { AppIntro, type IntroFeature } from '../ui/app-intro';
 import { Appear, Presence } from '../ui/motion';
 import { Icon, Text, Touchable } from '../ui/primitives';
@@ -90,7 +90,10 @@ function RealWhatsApp() {
   }, [sentTo]);
   // Telas que não são as do WhatsApp (apresentação, conectar, página original) põem a margem
   // da câmera e da barra de abas (o WhatsApp do celular é tela cheia).
-  const pad = phone ? { paddingTop: insets.top, paddingBottom: tabSpace } : null;
+  // Na multimídia a página vai até o pé da tela; o conteúdo para acima do menu do rodapé.
+  const pad = phone
+    ? { paddingTop: insets.top, paddingBottom: tabSpace }
+    : { paddingTop: layout.headerHeight, paddingBottom: tabSpace };
 
   if (!open)
     return (
@@ -144,7 +147,7 @@ function RealWhatsApp() {
           <LinkScreen qr={live?.qr ?? ''} loading={live?.logged == null} />
         </View>
       )}
-      {raw && <BackToGoClient top={(pad?.paddingTop ?? 0) + 12} />}
+      {raw && <BackToGoClient top={(phone ? insets.top : layout.headerHeight) + 12} />}
       <Presence show={!!draft || !!sentTo} distance={-16} style={styles.bannerWrap}>
         <DraftBanner draft={draft} sentTo={sentTo} onClose={() => setDraft(null)} />
       </Presence>

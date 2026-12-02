@@ -4,12 +4,22 @@ import { NavigationBar } from 'expo-navigation-bar';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
+import { Platform } from 'react-native';
 import { fontAssets } from '../fonts';
 import { useSystemInsets } from '../layout/form-factor';
 import { MapWarmup } from '../map/live-map';
 import { AutomotiveFrame } from '../preview/automotive-frame';
 import { PrototypeProvider } from '../prototype/state';
 import { ThemeProvider, useColors } from '../theme';
+
+// Nenhuma barra de rolagem visível no app (pedido de 02/12/2026). No aparelho, cada lista
+// desliga o indicador (showsVerticalScrollIndicator); na Web (Preview), este CSS.
+if (Platform.OS === 'web' && typeof document !== 'undefined') {
+  const css = document.createElement('style');
+  css.textContent =
+    '*{scrollbar-width:none!important;-ms-overflow-style:none}*::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}';
+  document.head.appendChild(css);
+}
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts(fontAssets);

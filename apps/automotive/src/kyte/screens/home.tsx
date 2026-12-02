@@ -95,6 +95,8 @@ export function HomeScreen() {
   const recent = (sales.list ?? []).filter((x) => x.date != null).slice(0, 4);
   return (
     <ScrollView
+      showsVerticalScrollIndicator={false}
+      showsHorizontalScrollIndicator={false}
       style={{ flex: 1, backgroundColor: KY.bg }}
       contentContainerStyle={{ paddingBottom: tabSpace + 30 }}
     >

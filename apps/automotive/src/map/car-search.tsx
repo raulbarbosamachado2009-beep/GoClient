@@ -273,6 +273,7 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
             >
               <SheetLock.Provider value={setDragging}>
                 <ScrollView
+                  showsHorizontalScrollIndicator={false}
                   scrollEnabled={!dragging}
                   showsVerticalScrollIndicator={false}
                   keyboardShouldPersistTaps="handled"
