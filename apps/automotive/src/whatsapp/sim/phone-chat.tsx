@@ -389,6 +389,7 @@ export function ChatScreen({
         onChange={setText}
         onSend={send}
         onAttach={() => !blocked && setAttach(true)}
+        onCamera={() => !blocked && onAttach('photo')}
         onVoice={onVoice}
         above={
           bar ? (
@@ -476,6 +477,7 @@ function Composer({
   onChange,
   onSend,
   onAttach,
+  onCamera,
   onVoice,
   above,
 }: {
@@ -487,6 +489,8 @@ function Composer({
   onChange: (t: string) => void;
   onSend: () => void;
   onAttach: () => void;
+  /** Câmera ao lado do campo: manda uma foto (no Preview, a de exemplo). */
+  onCamera: () => void;
   onVoice: (clip: VoiceClip) => void;
   /** Faixa em cima do campo ("respondendo" ou "editando"). */
   above?: ReactNode;
@@ -581,15 +585,35 @@ function Composer({
           alignItems: 'center',
         }}
       >
-        <Icon name="camera-outline" pt={26} color={P.ink} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Câmera"
+          onPress={onCamera}
+          style={styles.center}
+        >
+          <Icon name="camera-outline" pt={26} color={P.ink} />
+        </Pressable>
       </Animated.View>
       <Touchable
         accessibilityRole="button"
         accessibilityLabel={typing ? 'Enviar' : 'Mensagem de voz'}
         onPress={typing ? onSend : blocked ? undefined : () => void voice.start()}
         scaleTo={0.88}
-        style={[styles.send, { backgroundColor: P.green }]}
+        style={styles.send}
       >
+        {/* Como no WhatsApp do iPhone: parado, o microfone é só o símbolo; digitando, vira o
+            botão verde redondo de enviar. */}
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              borderRadius: 999,
+              backgroundColor: P.green,
+              opacity: v,
+              transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) }],
+            },
+          ]}
+        />
         <Animated.View
           style={[
             StyleSheet.absoluteFill,
@@ -600,7 +624,7 @@ function Composer({
             },
           ]}
         >
-          <Icon name="mic" pt={20} color="#FFFFFF" />
+          <Icon name="mic-outline" pt={26} color={P.ink} />
         </Animated.View>
         <Animated.View
           style={[

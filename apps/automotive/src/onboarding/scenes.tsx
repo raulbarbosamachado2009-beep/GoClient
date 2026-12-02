@@ -64,10 +64,11 @@ function useEnter(delay: number) {
   useEffect(() => {
     const a = Animated.sequence([
       Animated.delay(delay),
+      // Sem quique (antes 15): o cartão assenta direto, sem tremer no lugar.
       Animated.spring(v, {
         toValue: 1,
-        damping: 15,
-        stiffness: 160,
+        damping: 22,
+        stiffness: 170,
         useNativeDriver: nativeDriver,
       }),
     ]);
@@ -92,19 +93,23 @@ function Floating({
   at: { top: number; left?: number; right?: number; width?: number };
   tilt: number;
   delay: number;
+  /** Não usado mais: os cartões de uma cena flutuam juntos (ver abaixo). */
   phase?: number;
   from?: number;
   children: ReactNode;
 }) {
   const enter = useEnter(delay);
-  const float = useFloat(phase);
+  // Todos flutuam no mesmo ritmo (02/12/2026): com fases diferentes os cartões empilhados
+  // deslizavam uns sobre os outros e as bordas "piscavam", parecendo erro de desenho.
+  void phase;
+  const float = useFloat(0);
   return (
     <Animated.View
       style={[
         styles.floating,
         at,
         {
-          opacity: enter.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }),
+          opacity: enter.interpolate({ inputRange: [0, 0.7, 1], outputRange: [0, 1, 1] }),
           transform: [
             { translateY: float },
             { translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [from, 0] }) },
@@ -134,9 +139,9 @@ function GlassPill({ icon, label }: { icon: IconName; label: string }) {
 // ─── 1. Clientes do Kyte ───────────────────────────────────────────────────────────────
 
 const CLIENTS = [
-  { initials: 'BA', name: 'Boutique Albuquerque', value: 'R$ 1.240,00', color: BLUE, tilt: -5 },
-  { initials: 'SC', name: 'Santana Calçados', value: 'R$ 860,50', color: GRAY, tilt: 3 },
-  { initials: 'RC', name: 'Rocha Concept', value: 'R$ 2.315,90', color: INDIGO, tilt: -2.5 },
+  { initials: 'BA', name: 'Boutique Albuquerque', value: 'R$ 1.240,00', color: BLUE, tilt: -3 },
+  { initials: 'SC', name: 'Santana Calçados', value: 'R$ 860,50', color: GRAY, tilt: 2 },
+  { initials: 'RC', name: 'Rocha Concept', value: 'R$ 2.315,90', color: INDIGO, tilt: -1.5 },
 ];
 
 /** Três cartões de cliente empilhados, como na referência (nome, valor e "Vender"). */
@@ -146,9 +151,11 @@ export function ClientsScene() {
       {CLIENTS.map((cl, i) => (
         <Floating
           key={cl.initials}
-          at={{ top: 40 + i * 122, left: 22 + (i === 1 ? 26 : 0), width: 490 }}
+          // Afastados o bastante para um não morder a borda do outro (antes se sobrepunham e
+          // a ponta de um aparecia por baixo do outro).
+          at={{ top: 14 + i * 150, left: 22 + (i === 1 ? 26 : 0), width: 490 }}
           tilt={cl.tilt}
-          delay={120 + i * 130}
+          delay={40 + i * 110}
           phase={i * 450}
         >
           <View style={[styles.clientCard, { backgroundColor: cl.color }]}>
@@ -227,7 +234,7 @@ export function RouteScene() {
   const span = rowY(STOPS.length - 1) - first;
   return (
     <View style={styles.box}>
-      <Floating at={{ top: 34, left: 30, width: 440 }} tilt={-3} delay={100}>
+      <Floating at={{ top: 34, left: 30, width: 440 }} tilt={-2} delay={40}>
         <View style={[styles.routeCard, { backgroundColor: c.elevated }]}>
           <View style={styles.routeHead}>
             <Text variant="headline" style={{ fontSize: 30, lineHeight: 36 }}>
@@ -330,7 +337,7 @@ export function RouteScene() {
  */
 export function WhatsAppScene() {
   const c = useColors();
-  const msg = useEnter(700);
+  const msg = useEnter(380);
   const pulse = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const loop = Animated.loop(
@@ -349,7 +356,7 @@ export function WhatsAppScene() {
   }, [pulse]);
   return (
     <View style={styles.box}>
-      <Floating at={{ top: 96, left: 40, width: 470 }} tilt={2.5} delay={100}>
+      <Floating at={{ top: 110, left: 40, width: 470 }} tilt={2} delay={40}>
         <View style={[styles.chatCard, { backgroundColor: c.elevated }]}>
           <View style={styles.chatHead}>
             <View style={[styles.chatAvatar, { backgroundColor: GRAY }]}>
@@ -389,7 +396,7 @@ export function WhatsAppScene() {
           </Animated.View>
         </View>
       </Floating>
-      <Floating at={{ top: 0, right: 10 }} tilt={-5} delay={420} phase={500}>
+      <Floating at={{ top: 0, right: 10 }} tilt={-3} delay={300} phase={500}>
         <View style={[styles.chip, { backgroundColor: INDIGO }]}>
           <LucasCloud size={44} ambient />
           <Text variant="headline" color="#FFFFFF" style={styles.chipText}>
@@ -397,7 +404,7 @@ export function WhatsAppScene() {
           </Text>
         </View>
       </Floating>
-      <Floating at={{ top: 350, left: 400 }} tilt={0} delay={900} phase={900}>
+      <Floating at={{ top: 360, left: 400 }} tilt={0} delay={600} phase={900}>
         <View style={styles.sendWrap}>
           <Animated.View
             style={[
@@ -425,16 +432,34 @@ export function WhatsAppScene() {
 export function VoiceScene() {
   const c = useColors();
   const [round, setRound] = useState(0);
+  // Cada rodada termina esmaecendo as falas antes de recomeçar (antes elas sumiam de uma vez a
+  // cada 5,6 s e voltavam, o que parecia um travamento).
+  const fade = useRef(new Animated.Value(1)).current;
   useEffect(() => {
-    const id = setInterval(() => setRound((r) => r + 1), 5600);
-    return () => clearInterval(id);
-  }, []);
+    let alive = true;
+    const id = setInterval(() => {
+      Animated.timing(fade, {
+        toValue: 0,
+        duration: 320,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: nativeDriver,
+      }).start(() => {
+        if (!alive) return;
+        setRound((r) => r + 1);
+        fade.setValue(1);
+      });
+    }, 5600);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [fade]);
   return (
     <View style={styles.box}>
       <View style={styles.cloud}>
         <LucasCloud size={230} state="speak" />
       </View>
-      <View key={round} style={StyleSheet.absoluteFill}>
+      <Animated.View key={round} style={[StyleSheet.absoluteFill, { opacity: fade }]}>
         <Floating at={{ top: 24, left: 14 }} tilt={-4} delay={250} from={40}>
           <View style={[styles.speech, { backgroundColor: c.elevated }]}>
             <Text variant="headline" style={styles.speechText}>
@@ -449,7 +474,7 @@ export function VoiceScene() {
             </Text>
           </View>
         </Floating>
-      </View>
+      </Animated.View>
     </View>
   );
 }

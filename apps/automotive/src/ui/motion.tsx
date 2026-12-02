@@ -434,7 +434,7 @@ export function Morph({
     if (id === shown) return;
     const out = Animated.timing(v, {
       toValue: 0,
-      duration: mode === 'scene' ? 260 : 180,
+      duration: mode === 'scene' ? 200 : 160,
       delay,
       easing: Easing.in(Easing.quad),
       useNativeDriver: nativeDriver,
@@ -466,14 +466,8 @@ export function Morph({
             { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-28, 0] }) },
             { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) },
           ],
-          ...(web
-            ? {
-                filter: v.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: ['blur(6px)', 'blur(0px)'],
-                }),
-              }
-            : null),
+          // Sem desfoque na cena (02/12/2026): cartões grandes desfocados borravam a tela
+          // inteira por um instante e pareciam erro de desenho.
         }
       : {
           opacity: v,
@@ -481,7 +475,7 @@ export function Morph({
             ? {
                 filter: v.interpolate({
                   inputRange: [0, 1],
-                  outputRange: ['blur(10px)', 'blur(0px)'],
+                  outputRange: ['blur(4px)', 'blur(0px)'],
                 }),
               }
             : null),
