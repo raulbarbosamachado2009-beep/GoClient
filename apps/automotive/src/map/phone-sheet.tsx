@@ -24,7 +24,7 @@ import { Avatar, Blur, Icon, type IconName, Text, Touchable } from '../ui/primit
 import { useMapNav } from './map-nav';
 import { type PlaceResult, usePlaceSearch } from './place-search';
 import { FIXED_LABEL, fromClient, noteRecent, places, usePlaces } from './places';
-import type { FixedSlot, SavedPlace } from './places-model';
+import { type FixedSlot, isFixedId, type SavedPlace } from './places-model';
 import { RoutePlanner } from './route-planner';
 import { RouteQueue } from './route-queue';
 import { SavedRoutes } from './saved-routes';
@@ -638,11 +638,7 @@ export function ExploreSheet() {
       mapNav({ rota: 'cliente', id: p.ref });
     } else if (p.kind === 'client')
       stops.goNow({ name: p.title, address: p.address, phone: p.phone });
-    else
-      stops.goPlace(
-        { name: p.title, address: p.address },
-        { remember: p.id !== 'home' && p.id !== 'work' },
-      );
+    else stops.goPlace({ name: p.title, address: p.address }, { remember: !isFixedId(p.id) });
   };
   const startAssign = (slot: FixedSlot) => {
     setAssign(slot);

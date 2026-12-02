@@ -19,7 +19,7 @@ import { useMapNav } from './map-nav';
 import { useKyteNames } from './phone-sheet';
 import { usePlaceSearch } from './place-search';
 import { FIXED_LABEL, fromClient, noteRecent, places, usePlaces } from './places';
-import type { FixedSlot, SavedPlace } from './places-model';
+import { type FixedSlot, isFixedId, type SavedPlace } from './places-model';
 import { OptionGroup, OptionRow, SavedRoutes, useTint } from './saved-routes';
 import { Favorites, type QuickClient, QuickClients, RecentPlaces } from './search-parts';
 import { shareMyLocation } from './share-host';
@@ -115,11 +115,7 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
     }
     hide();
     if (sp.kind === 'client') stops.goNow({ name: sp.title, address: sp.address, phone: sp.phone });
-    else
-      stops.goPlace(
-        { name: sp.title, address: sp.address },
-        { remember: sp.id !== 'home' && sp.id !== 'work' },
-      );
+    else stops.goPlace({ name: sp.title, address: sp.address }, { remember: !isFixedId(sp.id) });
   };
   const startAssign = (slot: FixedSlot) => {
     setAssign(slot);

@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { can } from '@goclient/core';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { type ComponentRef, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   Platform,
   Pressable,
   ScrollView,
@@ -35,6 +36,9 @@ import { Stagger, Swap } from '../ui/motion';
 import { WhatsAppLogo } from '../whatsapp/brand';
 import { useMapNav } from './map-nav';
 import { useKyteNames } from './phone-sheet';
+import { usePlaceSearch } from './place-search';
+import { FIXED_LABEL, fromClient, noteRecent, places, usePlaces } from './places';
+import { type FixedSlot, isFixedId, type SavedPlace } from './places-model';
 import { RouteQueue } from './route-queue';
 import { SheetLock } from './sheet-context';
 import { money, useCustomerSituation } from './situation';
@@ -78,38 +82,344 @@ export function DestinationIsland({ onDone }: { onDone: () => void }) {
 function DestinationHome({ onClients, onRoutes }: { onClients: () => void; onRoutes: () => void }) {
   const stops = useStops();
   const count = stops.saved.length;
+  // Busca de lugares (rodada 5, 02/12/2026): tocar na barra tira os cartões Cliente e Rotas e
+  // mostra Casa, Escola, Trabalho e os Recentes; digitando aparecem sugestões. A ilha mantém a
+  // altura que tinha com os cartões; o que não couber rola.
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState('');
+  const [homeH, setHomeH] = useState(0);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const close = () => {
+    setSearching(false);
+    setQuery('');
+    input.current?.blur();
+    Keyboard.dismiss();
+  };
   return (
-    <View style={{ gap: pt(14) }}>
+    <View
+      style={{ gap: pt(14), height: searching && homeH ? homeH : undefined }}
+      onLayout={(e) => {
+        if (!searching) setHomeH(e.nativeEvent.layout.height);
+      }}
+    >
       <Stagger>
         <View>
           <Text style={T.largeTitle}>Para onde vamos?</Text>
-          <Text style={T.subhead}>Escolha um cliente ou comece uma rota montada.</Text>
+          <Text style={T.subhead}>
+            {searching
+              ? 'Busque uma rua, um bairro, um lugar ou um cliente.'
+              : 'Escolha um cliente, comece uma rota montada ou busque um lugar.'}
+          </Text>
         </View>
-        <View style={styles.tiles}>
-          <Tile
-            icon="person-crop"
-            tint={IOS.blue}
-            title="Cliente"
-            sub="Traçar o caminho até ele"
-            onPress={onClients}
-          />
-          <Tile
-            icon="map"
-            tint={IOS.green}
-            title="Rotas"
-            sub={
-              count === 0
-                ? 'Monte no celular'
-                : count === 1
-                  ? '1 rota montada'
-                  : `${count} rotas montadas`
-            }
-            onPress={onRoutes}
-          />
+        <View style={styles.searchRow}>
+          <Pressable
+            accessibilityRole="search"
+            accessibilityLabel="Buscar um lugar"
+            onPress={() => {
+              setSearching(true);
+              input.current?.focus();
+            }}
+            style={[styles.search, styles.searchBig]}
+          >
+            <Ionicons name="search" size={pt(19)} color={IOS.secondary} />
+            <TextInput
+              ref={input}
+              value={query}
+              onChangeText={setQuery}
+              onFocus={() => setSearching(true)}
+              placeholder="Buscar lugar ou endereço"
+              placeholderTextColor={IOS.secondary}
+              autoCorrect={false}
+              returnKeyType="search"
+              style={[styles.input, { fontSize: pt(18) }]}
+            />
+            {query ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Apagar a busca"
+                hitSlop={12}
+                onPress={() => setQuery('')}
+              >
+                <Ionicons name="close-circle" size={pt(19)} color={IOS.secondary} />
+              </Pressable>
+            ) : null}
+          </Pressable>
+          {searching && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Cancelar a busca"
+              onPress={close}
+              hitSlop={10}
+            >
+              <Text style={[T.body, { color: IOS.blue }]}>Cancelar</Text>
+            </Pressable>
+          )}
         </View>
       </Stagger>
+      {searching ? (
+        <PlaceSearchView query={query} onClear={() => setQuery('')} />
+      ) : (
+        <Stagger delay={110}>
+          <View style={styles.tiles}>
+            <Tile
+              icon="person-crop"
+              tint={IOS.blue}
+              title="Cliente"
+              sub="Traçar o caminho até ele"
+              onPress={onClients}
+            />
+            <Tile
+              icon="map"
+              tint={IOS.green}
+              title="Rotas"
+              sub={
+                count === 0
+                  ? 'Monte no celular'
+                  : count === 1
+                    ? '1 rota montada'
+                    : `${count} rotas montadas`
+              }
+              onPress={onRoutes}
+            />
+          </View>
+        </Stagger>
+      )}
     </View>
   );
+}
+
+const FIXED: { slot: FixedSlot; icon: 'home' | 'school' | 'briefcase' }[] = [
+  { slot: 'home', icon: 'home' },
+  { slot: 'school', icon: 'school' },
+  { slot: 'work', icon: 'briefcase' },
+];
+
+/**
+ * Busca de lugares dentro da ilha: sem texto, Casa/Escola/Trabalho e os Recentes; com texto,
+ * clientes e lugares sugeridos enquanto a pessoa digita (`usePlaceSearch`, a mesma busca do
+ * Mapa). Casa, Escola e Trabalho sem endereço pedem um (o próximo lugar escolhido vira o
+ * endereço deles); segurar troca o endereço.
+ */
+function PlaceSearchView({ query, onClear }: { query: string; onClear: () => void }) {
+  const stops = useStops();
+  const mapNav = useMapNav();
+  const saved = usePlaces();
+  const [assign, setAssign] = useState<FixedSlot | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const text = query.trim();
+  const q = norm(text);
+  const kyte = useKyteNames(text, !!text);
+  const found = usePlaceSearch(query);
+  const clients = q
+    ? CLIENTS.filter((x) =>
+        norm(`${x.tradeName} ${x.name} ${x.address} ${x.district}`).includes(q),
+      ).slice(0, 4)
+    : [];
+
+  const setFixed = (slot: FixedSlot, at: { address: string; phone?: string; ref?: string }) => {
+    places.setFixed(slot, at);
+    setAssign(null);
+    setNotice(`${FIXED_LABEL[slot]}: ${at.address}`);
+    onClear();
+  };
+  const goSaved = (sp: SavedPlace) => {
+    if (assign) return setFixed(assign, { address: sp.address, phone: sp.phone, ref: sp.ref });
+    if (sp.ref && CLIENTS.some((k) => k.id === sp.ref)) {
+      noteRecent(sp);
+      mapNav({ rota: 'cliente', id: sp.ref });
+      return;
+    }
+    if (sp.kind === 'client') stops.goNow({ name: sp.title, address: sp.address, phone: sp.phone });
+    else stops.goPlace({ name: sp.title, address: sp.address }, { remember: !isFixedId(sp.id) });
+  };
+  const goClient = (x: MockClient) => {
+    const sp = fromClient(x);
+    if (assign) return setFixed(assign, { address: sp.address, phone: sp.phone, ref: x.id });
+    noteRecent(sp);
+    mapNav({ rota: 'cliente', id: x.id });
+  };
+  const goPlace = (title: string, label: string) => {
+    if (assign) return setFixed(assign, { address: label });
+    stops.goPlace({ name: title, address: label });
+  };
+
+  return (
+    <ScrollView
+      showsVerticalScrollIndicator={false}
+      showsHorizontalScrollIndicator={false}
+      style={{ flex: 1, minHeight: 0 }}
+      contentContainerStyle={{ gap: pt(12), paddingBottom: pt(4) }}
+      keyboardShouldPersistTaps="handled"
+    >
+      <Stagger delay={40} step={35}>
+        {(assign || notice) && (
+          <Text style={T.footnote}>
+            {assign
+              ? `Escolha o endereço de ${FIXED_LABEL[assign]}: busque e toque num lugar ou cliente.`
+              : notice}
+          </Text>
+        )}
+        {!text && (
+          <View style={styles.fixedRow}>
+            {FIXED.map(({ slot, icon }) => {
+              const at = saved[slot];
+              const picking = assign === slot;
+              return (
+                <Pressable
+                  key={slot}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    at ? `Ir para ${FIXED_LABEL[slot]}` : `Definir ${FIXED_LABEL[slot]}`
+                  }
+                  accessibilityHint={at ? 'Segure para trocar o endereço' : undefined}
+                  onPress={() => {
+                    setNotice(null);
+                    if (at) goSaved(at);
+                    else setAssign(picking ? null : slot);
+                  }}
+                  onLongPress={() => {
+                    setNotice(null);
+                    setAssign(slot);
+                  }}
+                  style={({ pressed }) => [
+                    styles.fixed,
+                    (pressed || picking) && { backgroundColor: '#2C2C2E' },
+                  ]}
+                >
+                  <View style={[styles.fixedIcon, { backgroundColor: at ? IOS.blue : IOS.fill }]}>
+                    <Ionicons name={icon} size={pt(22)} color={at ? '#FFFFFF' : IOS.blue} />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={T.headline}>
+                      {FIXED_LABEL[slot]}
+                    </Text>
+                    <Text numberOfLines={1} style={[T.footnote, !at && { color: IOS.blue }]}>
+                      {at ? at.address : 'Adicionar'}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+        {!text && saved.recent.length > 0 && <Text style={T.footnoteStrong}>RECENTES</Text>}
+        {!text && saved.recent.length > 0 && (
+          <Group>
+            {saved.recent.map((r, i) => (
+              <ListRow
+                key={r.id}
+                first={i === 0}
+                title={r.title}
+                subtitle={r.address}
+                leading={
+                  <RowIcon
+                    icon={r.kind === 'client' ? 'storefront' : 'location'}
+                    tint={r.kind === 'client' ? IOS.blue : IOS.red}
+                  />
+                }
+                accessory={<Ionicons name="navigate" size={pt(20)} color={IOS.blue} />}
+                onPress={() => goSaved(r)}
+              />
+            ))}
+          </Group>
+        )}
+        {!text && saved.recent.length === 0 && (
+          <Text style={T.footnote}>Os lugares e clientes que você visitar aparecem aqui.</Text>
+        )}
+        {!!text && (kyte.names ? kyte.names.length > 0 : clients.length > 0) && (
+          <Text style={T.footnoteStrong}>CLIENTES</Text>
+        )}
+        {!!text && (kyte.names ? kyte.names.length > 0 : clients.length > 0) && (
+          <Group>
+            {kyte.names
+              ? kyte.names
+                  .slice(0, 4)
+                  .map((name, i) => (
+                    <ListRow
+                      key={name}
+                      first={i === 0}
+                      title={name}
+                      subtitle="Cliente do Kyte"
+                      leading={<RowIcon icon="storefront" tint={IOS.blue} />}
+                      accessory={<Ionicons name="navigate" size={pt(20)} color={IOS.blue} />}
+                      onPress={() => pickKyteClient(name, stops, setNotice)}
+                    />
+                  ))
+              : clients.map((x, i) => (
+                  <ListRow
+                    key={x.id}
+                    first={i === 0}
+                    title={x.tradeName}
+                    subtitle={`${x.address} · ${x.district.split(' · ')[0]}`}
+                    leading={<RowIcon icon="storefront" tint={IOS.blue} />}
+                    accessory={<Ionicons name="navigate" size={pt(20)} color={IOS.blue} />}
+                    onPress={() => goClient(x)}
+                  />
+                ))}
+          </Group>
+        )}
+        {!!text && <Text style={T.footnoteStrong}>LUGARES</Text>}
+        {!!text && (
+          <Group>
+            {found.places.map((x, i) => (
+              <ListRow
+                key={x.label}
+                first={i === 0}
+                title={x.title}
+                subtitle={[x.distance, x.sub].filter(Boolean).join(' · ')}
+                leading={<RowIcon icon="location" tint={IOS.red} />}
+                accessory={<Ionicons name="navigate" size={pt(20)} color={IOS.blue} />}
+                onPress={() => goPlace(x.title, x.label)}
+              />
+            ))}
+            {found.places.length === 0 && (
+              <ListRow
+                first
+                title={
+                  found.loading
+                    ? 'Procurando…'
+                    : text.length < 3
+                      ? 'Continue digitando…'
+                      : 'Nenhum lugar encontrado'
+                }
+                leading={
+                  found.loading ? (
+                    <ActivityIndicator color={IOS.secondary} />
+                  ) : (
+                    <RowIcon icon="search" tint={IOS.fill} />
+                  )
+                }
+                accessory={<View />}
+              />
+            )}
+          </Group>
+        )}
+      </Stagger>
+    </ScrollView>
+  );
+}
+
+/** Cliente do Kyte: usa o endereço guardado ou busca na ficha dele (janela do Kyte). */
+function pickKyteClient(
+  name: string,
+  stops: ReturnType<typeof useStops>,
+  setNotice: (t: string) => void,
+) {
+  const known = findCustomer(name);
+  if (known) {
+    const address = customerAddress(known);
+    if (!address) return setNotice(`${name} não tem endereço cadastrado no Kyte.`);
+    stops.goNow({ name: known.name, address, phone: known.phone });
+    return;
+  }
+  setNotice(`Buscando o endereço de ${name}…`);
+  kyteAgent
+    .openClient(name)
+    .then(({ client }) => {
+      if (!client?.address) return setNotice(`${name} não tem endereço cadastrado no Kyte.`);
+      stops.goNow({ name: client.name || name, address: client.address, phone: client.phone });
+    })
+    .catch((e: Error) => setNotice(e.message));
 }
 
 /** Opção grande, como os botões das Live Activities: símbolo em círculo, título e detalhe. */
@@ -165,23 +475,7 @@ function ClientPick({ onBack }: { onBack: () => void }) {
       (!region || x.region === region) &&
       (!q || norm(`${x.tradeName} ${x.name} ${x.address} ${x.district}`).includes(q)),
   );
-  const pickKyte = (name: string) => {
-    const known = findCustomer(name);
-    if (known) {
-      const address = customerAddress(known);
-      if (!address) return setNotice(`${name} não tem endereço cadastrado no Kyte.`);
-      stops.goNow({ name: known.name, address, phone: known.phone });
-      return;
-    }
-    setNotice(`Buscando o endereço de ${name}…`);
-    kyteAgent
-      .openClient(name)
-      .then(({ client }) => {
-        if (!client?.address) return setNotice(`${name} não tem endereço cadastrado no Kyte.`);
-        stops.goNow({ name: client.name || name, address: client.address, phone: client.phone });
-      })
-      .catch((e: Error) => setNotice(e.message));
-  };
+  const pickKyte = (name: string) => pickKyteClient(name, stops, setNotice);
   const rows = kyte.names
     ? kyte.names.map((name) => ({
         key: name,
@@ -378,23 +672,24 @@ function StartRoute({
   const count = queue.length === 1 ? '1 parada' : `${queue.length} paradas`;
   return (
     <View style={{ gap: pt(12), maxHeight: CONTENT_MAX }}>
-      <Stagger>
-        <IslandHeader
-          title="Começar rota?"
-          subtitle={`${route.name} · ${count}`}
-          onBack={onBack}
-          right={
-            <Capsule
-              label="Ir"
-              icon="navigate"
-              tint={IOS.blue}
-              height={pt(40)}
-              accessibilityLabel={`Ir: começar ${route.name}`}
-              onPress={() => onGo(ids)}
-            />
-          }
-        />
-        <SheetLock.Provider value={setDragging}>
+      {/* A lista é filha direta do Stagger: só assim ela encolhe e rola (rodada 5). */}
+      <SheetLock.Provider value={setDragging}>
+        <Stagger>
+          <IslandHeader
+            title="Começar rota?"
+            subtitle={`${route.name} · ${count}`}
+            onBack={onBack}
+            right={
+              <Capsule
+                label="Ir"
+                icon="navigate"
+                tint={IOS.blue}
+                height={pt(40)}
+                accessibilityLabel={`Ir: começar ${route.name}`}
+                onPress={() => onGo(ids)}
+              />
+            }
+          />
           <ScrollView
             showsVerticalScrollIndicator={false}
             showsHorizontalScrollIndicator={false}
@@ -410,14 +705,14 @@ function StartRoute({
               onPick={() => {}}
             />
           </ScrollView>
-        </SheetLock.Provider>
-        {canReorder && queue.length > 1 && (
-          <View style={styles.note}>
-            <Ionicons name="reorder-three" size={pt(17)} color={IOS.secondary} />
-            <Text style={T.footnote}>Arraste pela alça para mudar a ordem.</Text>
-          </View>
-        )}
-      </Stagger>
+          {canReorder && queue.length > 1 && (
+            <View style={styles.note}>
+              <Ionicons name="reorder-three" size={pt(17)} color={IOS.secondary} />
+              <Text style={T.footnote}>Arraste pela alça para mudar a ordem.</Text>
+            </View>
+          )}
+        </Stagger>
+      </SheetLock.Provider>
     </View>
   );
 }
@@ -619,9 +914,11 @@ function QueueView({
   const [dragging, setDragging] = useState(false);
   return (
     <View style={{ gap: pt(12), maxHeight: CONTENT_MAX }}>
-      <Stagger>
-        <IslandHeader title="Rota de hoje" subtitle={stopLabel} onBack={onBack} />
-        <SheetLock.Provider value={setDragging}>
+      {/* A lista é filha direta do Stagger: só assim ela encolhe e rola (antes ficava travada,
+          rodada 5 de 02/12/2026). */}
+      <SheetLock.Provider value={setDragging}>
+        <Stagger>
+          <IslandHeader title="Rota de hoje" subtitle={stopLabel} onBack={onBack} />
           <ScrollView
             showsVerticalScrollIndicator={false}
             showsHorizontalScrollIndicator={false}
@@ -646,14 +943,14 @@ function QueueView({
               }}
             />
           </ScrollView>
-        </SheetLock.Provider>
-        {onReorder && queue.length > 1 && (
-          <View style={styles.note}>
-            <Ionicons name="reorder-three" size={pt(17)} color={IOS.secondary} />
-            <Text style={T.footnote}>Arraste pela alça para mudar a ordem.</Text>
-          </View>
-        )}
-      </Stagger>
+          {onReorder && queue.length > 1 && (
+            <View style={styles.note}>
+              <Ionicons name="reorder-three" size={pt(17)} color={IOS.secondary} />
+              <Text style={T.footnote}>Arraste pela alça para mudar a ordem.</Text>
+            </View>
+          )}
+        </Stagger>
+      </SheetLock.Provider>
     </View>
   );
 }
@@ -796,6 +1093,25 @@ const styles = StyleSheet.create({
     width: pt(44),
     height: pt(44),
     borderRadius: pt(22),
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: pt(12) },
+  searchBig: { flex: 1, height: pt(46), borderRadius: pt(23) },
+  fixedRow: { flexDirection: 'row', gap: pt(10) },
+  fixed: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: pt(10),
+    backgroundColor: IOS.group,
+    borderRadius: INNER_R,
+    padding: pt(10),
+  },
+  fixedIcon: {
+    width: pt(40),
+    height: pt(40),
+    borderRadius: pt(20),
     alignItems: 'center',
     justifyContent: 'center',
   },

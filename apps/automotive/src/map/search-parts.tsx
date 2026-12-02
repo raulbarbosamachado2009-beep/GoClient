@@ -98,6 +98,7 @@ export function Favorites({
   return (
     <View style={styles.favorites}>
       {fixed('home', 'home')}
+      {fixed('school', 'school')}
       {fixed('work', 'briefcase')}
       {/* Sem "Rota de hoje", a terceira coluna fica vazia: Casa e Trabalho não se espalham. */}
       {!showRoute && <View style={styles.circleWrap} />}
