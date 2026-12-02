@@ -240,7 +240,7 @@ export function CallBar({ onWhatsApp }: { onWhatsApp: boolean }) {
       style={
         phone
           ? [styles.barPhone, { height: system.top + CALL_BAR_H }]
-          : [styles.barCar, { top: layout.gutter + 16, right: layout.gutter + 16 }]
+          : [styles.barCar, { top: layout.headerHeight + 16, right: layout.gutter + 16 }]
       }
     >
       {call && (

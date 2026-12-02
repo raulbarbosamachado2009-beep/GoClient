@@ -208,7 +208,7 @@ function Card({
           styles.lane,
           phone
             ? { top, left: s(10), right: s(10) }
-            : { top, left: layout.sidebarWidth + layout.gutter, right: layout.gutter },
+            : { top, left: layout.gutter, right: layout.gutter },
         ]}
       >
         <Animated.View
@@ -238,7 +238,7 @@ function Card({
                 position: 'absolute',
                 width: area.w,
                 height: area.h,
-                left: -(box.x + (phone ? s(10) : layout.sidebarWidth + layout.gutter)),
+                left: -(box.x + (phone ? s(10) : layout.gutter)),
                 top: -(box.y + top),
                 // A foto fica parada na tela enquanto o cartão se move.
                 transform: [{ translateY: Animated.multiply(ty, -1) }],

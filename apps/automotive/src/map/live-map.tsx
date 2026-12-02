@@ -25,9 +25,6 @@ export interface MapPin {
  * A tela do app é desenhada num tamanho de referência e reduzida para caber no aparelho;
  * aqui a WebView desfaz essa redução, para os nomes das ruas saírem no tamanho normal.
  */
-/** Multimídia: largura ocupada pela coluna de cartões à direita (600 + margens). */
-const CAR_CARDS_W = 600 + layout.gutter * 2;
-
 export function LiveMap({
   dark,
   user,
@@ -86,18 +83,18 @@ export function LiveMap({
     ? follow
       ? { top: 300 + system.top, right: 40, bottom: tabSpace + 420, left: 40 }
       : { top: 160 + system.top, right: 60, bottom: tabSpace + 700, left: 60 }
-    : // Multimídia: o mapa ocupa a tela toda (02/12/2026); a área livre fica entre a barra
-      // lateral e a coluna de cartões.
+    : // Multimídia: o mapa ocupa a tela toda (02/12/2026); a área livre fica entre o
+      // cabeçalho (ilha dinâmica e cartão da manobra) e o menu do rodapé.
       {
-        top: 180,
-        right: CAR_CARDS_W + 60,
-        bottom: 140,
-        left: layout.sidebarWidth + layout.gutter + 60,
+        top: layout.headerHeight + 180,
+        right: 60,
+        bottom: layout.dockHeight + 40,
+        left: 60,
       };
   // Botão de centralizar, em pixels da WebView (no celular, como antes: 16 px da borda).
   const ctl = phone
     ? { top: Math.max(pad.top * scale, 16), right: 16 }
-    : { top: (controlsTop ?? layout.gutter) * scale, right: (CAR_CARDS_W + layout.gutter) * scale };
+    : { top: (controlsTop ?? layout.gutter) * scale, right: layout.gutter * scale };
   const state: MapState = {
     dark,
     user: user ? { lat: user.latitude, lng: user.longitude } : null,

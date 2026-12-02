@@ -5,7 +5,6 @@ import { Animated, ScrollView, StyleSheet, View } from 'react-native';
 import { openWhatsApp } from '../integrations/contact';
 import { MAPS_ENABLED } from '../integrations/env';
 import { usePhone, useSystemInsets } from '../layout/form-factor';
-import { CarSearch } from '../map/car-search';
 import { ClientPicker } from '../map/client-picker';
 import { LiveMap, type MapPin } from '../map/live-map';
 import { rememberMap, useMapNav } from '../map/map-nav';
@@ -35,6 +34,7 @@ import { districtOf, publishTrip } from '../map/trip';
 import { useCarPosition, useClientPlaces, useLiveRoute } from '../map/use-live-map';
 import { CLIENT_FOCUS, DAY_FOCUS, type MapMode, USER } from '../map/world';
 import { CLIENTS, type MockClient } from '../mocks/data';
+import { clearIslandActivity, setIslandActivity, setIslandOpen } from '../shell/island';
 import { useKeptParams } from '../shell/kept-context';
 import { concentric, layout, spacing, useColors } from '../theme';
 import { BlurArea, BlurTargetProvider } from '../ui/blur-target';
@@ -385,8 +385,10 @@ export default function MapScreen() {
     );
   }
 
-  // Multimídia (02/12/2026): o mapa ocupa a tela inteira, por trás da barra lateral e até as
-  // bordas, e os cartões (busca, WhatsApp e cliente) flutuam por cima dele.
+  // Multimídia (02/12/2026): o mapa ocupa a tela inteira, entre a ilha dinâmica do
+  // cabeçalho e o menu do rodapé. O cartão do cliente e a busca saíram do mapa (pedido de
+  // 02/12/2026): o destino aparece na ilha e, tocando nela, ela abre com "Para onde vamos?"
+  // (escolher cliente ou rota montada) ou com o cliente da rota (Situação, Lista, WhatsApp).
   return (
     <View style={{ flex: 1 }}>
       <View style={[StyleSheet.absoluteFill, { backgroundColor: c.fill }]}>
@@ -399,23 +401,17 @@ export default function MapScreen() {
               path={shownRoute?.path ?? []}
               pins={pins}
               follow={navigating}
-              // Em rota a orientação ocupa o topo: o botão desce para baixo dela.
-              controlsTop={mode === 'explore' ? layout.gutter : 196}
+              // Em rota a orientação ocupa o canto de cima: o botão desce para baixo dela.
+              controlsTop={layout.headerHeight + (mode === 'explore' ? 0 : 172)}
             />
           ) : (
-            // O ponto de interesse fica no meio da área livre (entre a barra lateral e a
-            // coluna de cartões), não no meio da tela.
-            <PannableMap mode={mode} focus={{ x: target.x + FOCUS_SHIFT, y: target.y }} />
+            <PannableMap mode={mode} focus={{ x: target.x, y: target.y }} />
           )}
         </BlurArea>
       </View>
       {/* Os cartões por cima desfocam o mapa (no Android, ver ui/blur-target.tsx). */}
       <View pointerEvents="box-none" style={styles.mapOverlay}>
         <BlurTargetProvider value={mapArea}>
-          {/* Entrar ou sair de uma rota: a busca e os controles da viagem trocam com fade. */}
-          <Presence show={mode === 'explore'} distance={-16} style={StyleSheet.absoluteFill}>
-            <CarSearch maxHeight={layout.height - layout.gutter * 4} />
-          </Presence>
           <Presence show={mode !== 'explore'} distance={16} style={StyleSheet.absoluteFill}>
             {/* Cartão da manobra (antes do "Ir", o destino), com a setinha que mostra
                 chegada, tempo e distância. */}
@@ -441,61 +437,130 @@ export default function MapScreen() {
           </Presence>
         </BlurTargetProvider>
       </View>
-
-      {/* Coluna da direita, flutuando sobre o mapa: o cartão do destino no canto de cima, do
-          tamanho do conteúdo (o cartão do WhatsApp saiu em 02/12/2026; as mensagens novas
-          chegam pelo aviso no topo da tela). */}
-      <View style={styles.side} pointerEvents="box-none">
-        <BlurTargetProvider value={mapArea}>
-          <FloatColumn fit={fitH}>
-            {/* Trocar de cartão (entrar ou sair de uma rota, ir para outra parada) desliza: o
-              atual sai e o novo entra, sem corte seco. */}
-            <Swap
-              id={client ? `${mode}:${client.id}` : 'welcome'}
-              index={client ? (mode === 'day' ? wrap(stop, routeClients.length) + 1 : 1) : 0}
-              style={{ flex: 1 }}
-            >
-              {client ? (
-                <ClientCard
-                  key={client.id}
-                  client={client}
-                  stopLabel={stopLabel}
-                  queue={mode === 'day' ? routeClients : []}
-                  current={wrap(stop, routeClients.length)}
-                  onPick={setStop}
-                  onReorder={
-                    mode === 'day' && canReorder
-                      ? (ids) => {
-                          stops.reorder(ids);
-                          setStop(Math.max(0, ids.indexOf(client.id)));
-                        }
-                      : undefined
-                  }
-                  // Setas só na rota do dia com mais de uma parada (destino único não tem).
-                  onNext={
-                    mode === 'day' && routeClients.length > 1
-                      ? () => setStop((s) => s + 1)
-                      : undefined
-                  }
-                  onPrevious={
-                    mode === 'day' && routeClients.length > 1
-                      ? () => setStop((s) => s - 1)
-                      : undefined
-                  }
-                  onClose={() => mapNav()}
-                  onFit={setFit}
-                />
-              ) : (
-                <WelcomeCard onFit={setFit} />
-              )}
-            </Swap>
-          </FloatColumn>
-        </BlurTargetProvider>
-      </View>
+      <MapIsland
+        mode={mode}
+        client={client ?? null}
+        stopLabel={stopLabel}
+        trip={live && !left ? null : trip}
+        navigating={navigating}
+        arrivedAt={arrivedAt}
+        starting={stops.starting !== null}
+        panel={
+          client ? (
+            <ClientCard
+              key={client.id}
+              client={client}
+              stopLabel={stopLabel}
+              queue={mode === 'day' ? routeClients : []}
+              current={wrap(stop, routeClients.length)}
+              onPick={setStop}
+              onReorder={
+                mode === 'day' && canReorder
+                  ? (ids) => {
+                      stops.reorder(ids);
+                      setStop(Math.max(0, ids.indexOf(client.id)));
+                    }
+                  : undefined
+              }
+              // Setas só na rota do dia com mais de uma parada (destino único não tem).
+              onNext={
+                mode === 'day' && routeClients.length > 1 ? () => setStop((s) => s + 1) : undefined
+              }
+              onPrevious={
+                mode === 'day' && routeClients.length > 1 ? () => setStop((s) => s - 1) : undefined
+              }
+              onClose={() => {
+                setIslandOpen(false);
+                mapNav();
+              }}
+              onFit={setFit}
+            />
+          ) : (
+            <WelcomeCard onFit={setFit} />
+          )
+        }
+        panelHeight={fitH}
+      />
       <RouteLoading show={stops.starting !== null} />
       <ShareHost />
     </View>
   );
+}
+
+/**
+ * Conta para a ilha dinâmica o que o Mapa está fazendo (multimídia). Linha de cima: contexto
+ * ("Parada 2 de 5", "Chegada 11:58"); linha de baixo: o destino. Escolher um destino ou
+ * começar uma rota fecha a ilha aberta, para o mapa aparecer.
+ */
+function MapIsland({
+  mode,
+  client,
+  stopLabel,
+  trip,
+  navigating,
+  arrivedAt,
+  starting,
+  panel,
+  panelHeight,
+}: {
+  mode: MapMode;
+  client: MockClient | null;
+  stopLabel?: string;
+  /** Chegada, tempo e distância (null enquanto a rota real é calculada). */
+  trip: TripInfo | null;
+  navigating: boolean;
+  arrivedAt: string | null;
+  starting: boolean;
+  panel: ReactNode;
+  panelHeight: number;
+}) {
+  const name = client ? client.tradeName || client.name : '';
+  const time = trip ? `${trip.duration.value} ${trip.duration.unit}` : undefined;
+  useEffect(() => {
+    setIslandActivity(
+      arrivedAt
+        ? {
+            section: 'mapa',
+            sub: 'Você chegou',
+            title: arrivedAt,
+            tone: 'route',
+            panel,
+            panelHeight,
+          }
+        : !client
+          ? {
+              section: 'mapa',
+              sub: 'Mapa',
+              title: 'Para onde vamos?',
+              tone: 'map',
+              panel,
+              panelHeight,
+            }
+          : navigating
+            ? {
+                section: 'mapa',
+                sub: trip ? `Chegada ${trip.arrival}` : 'Navegando',
+                detail: trip ? `${time} · ${trip.km} km` : undefined,
+                title: name,
+                tone: 'nav',
+                panel,
+                panelHeight,
+              }
+            : {
+                section: 'mapa',
+                sub: stopLabel ?? (mode === 'explore' ? 'Cliente' : 'Destino'),
+                detail: time,
+                title: name,
+                tone: 'route',
+                panel,
+                panelHeight,
+              },
+    );
+  });
+  useEffect(() => () => clearIslandActivity('mapa'), []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fecha ao trocar de destino
+  useEffect(() => setIslandOpen(false), [client?.id, starting, navigating]);
+  return null;
 }
 
 function Guidance({
@@ -861,76 +926,8 @@ function StopButton({ onPress }: { onPress: () => void }) {
   );
 }
 
-/** Altura "toda a coluna" para cartões com listas (escolher cliente, rotas, Situação). */
+/** Altura "toda a ilha" para cartões com listas (escolher cliente, rotas, Situação). */
 const FULL = 100_000;
-
-/**
- * Coluna da direita da multimídia (02/12/2026), flutuando sobre o mapa em tela cheia: o
- * cartão do destino fica no canto de cima, do tamanho do conteúdo (`fit`, medido pelo
- * próprio cartão). Listas pedem `FULL` e o cartão cresce até embaixo. O resto é mapa. A
- * troca de altura anima a casca; o conteúdo é montado já no tamanho final e a casca recorta,
- * para nada se espremer.
- */
-function FloatColumn({ fit, children }: { fit: number; children: ReactNode }) {
-  const c = useColors();
-  const [total, setTotal] = useState(0);
-  const max = total;
-  // Antes da primeira medida o cartão fica escondido (sem pular de tamanho ao abrir).
-  const target = fit > 0 ? Math.min(fit + 2, max) : 0;
-  const h = useRef(new Animated.Value(target)).current;
-  const m = useRef(new Animated.Value(0)).current;
-  const shown = useRef(target > 0);
-  useEffect(() => {
-    if (!total || target <= 0) return;
-    if (!shown.current) {
-      shown.current = true;
-      h.setValue(target);
-      return;
-    }
-    m.setValue(0);
-    Animated.parallel([
-      Animated.timing(h, {
-        toValue: target,
-        duration: 480,
-        easing: appleEase,
-        useNativeDriver: false,
-      }),
-      Animated.timing(m, { toValue: 1, duration: 480, useNativeDriver: false }),
-    ]).start();
-  }, [target, total, h, m]);
-  const { live: blurLive, filter: webBlur, opacity: blurO } = useMotionBlur(m, 6);
-  return (
-    <View
-      style={{ flex: 1 }}
-      pointerEvents="box-none"
-      onLayout={(e) => setTotal(e.nativeEvent.layout.height)}
-    >
-      {total > 0 && (
-        <Appear delay={120} distance={40} fade={false}>
-          <Animated.View
-            style={[
-              styles.morph,
-              styles.floatShadow,
-              { height: h, borderColor: c.material.border, opacity: target > 0 ? 1 : 0 },
-            ]}
-          >
-            <Blur radius={30} tint={c.material.tint} />
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: c.material.fallback }]} />
-            <Animated.View style={[{ height: max }, webBlur as object]}>{children}</Animated.View>
-            {blurLive ? (
-              <Animated.View
-                pointerEvents="none"
-                style={[StyleSheet.absoluteFill, { opacity: blurO }]}
-              >
-                <Blur radius={18} tint={c.material.tint} />
-              </Animated.View>
-            ) : null}
-          </Animated.View>
-        </Appear>
-      )}
-    </View>
-  );
-}
 
 /**
  * Cartão do cliente com o destino escolhido. Em cima: "Ver lista" (fila da rota) à esquerda e
@@ -1339,17 +1336,7 @@ const COMPACT_R = 48;
 const TRIP_R = layout.radius.xl;
 const COMPACT_INNER = concentric(COMPACT_R, spacing[6]);
 
-const LEFT = layout.sidebarWidth + layout.gutter;
-/** Folga da barra lateral até as bordas da tela (ver shell/sidebar.tsx). */
-const RAIL_INSET = 16;
-/** Coluna de cartões à direita do mapa. */
-const SIDE_W = 600;
 let savedFit = 0;
-/**
- * Mapa em tela cheia (multimídia): quanto o foco anda para a direita para o ponto de
- * interesse ficar no meio da área livre, entre a barra lateral e a coluna de cartões.
- */
-const FOCUS_SHIFT = (SIDE_W + layout.gutter * 2 - LEFT) / 2;
 
 /** Celular em pé: busca/orientação no topo, cartão embaixo (acima das abas). */
 const PHONE = StyleSheet.create({
@@ -1359,27 +1346,16 @@ const PHONE = StyleSheet.create({
 
 const styles = StyleSheet.create({
   placeIcon: { width: 132, height: 132, alignItems: 'center', justifyContent: 'center' },
-  // Multimídia: o cartão da manobra encosta na barra lateral (mesma folga da barra até a
-  // borda da tela, 16) e alinha com o topo dela (pedido de 02/12/2026).
-  topLeft: {
-    position: 'absolute',
-    top: RAIL_INSET - layout.gutter,
-    left: layout.sidebarWidth - LEFT,
-  },
-  bottomLeft: { position: 'absolute', bottom: layout.gutter, left: layout.gutter },
+  // Multimídia: o cartão da manobra no canto de cima, logo abaixo do cabeçalho (ilha), e o
+  // "Ir"/"Encerrar" no canto de baixo, acima do menu do rodapé.
+  topLeft: { position: 'absolute', top: 0, left: 0 },
+  bottomLeft: { position: 'absolute', bottom: 0, left: 0 },
   mapOverlay: {
     position: 'absolute',
-    top: layout.gutter,
-    bottom: layout.gutter,
-    left: LEFT,
-    right: SIDE_W + layout.gutter * 2,
-  },
-  side: {
-    position: 'absolute',
-    top: layout.gutter,
+    top: layout.headerHeight,
+    bottom: layout.dockHeight,
+    left: layout.gutter,
     right: layout.gutter,
-    bottom: layout.gutter,
-    width: SIDE_W,
   },
   maneuver: { flexDirection: 'row', alignItems: 'center', gap: spacing[6] },
   // Celular: manobra em cima e a faixa de chegada/tempo/distância embaixo.

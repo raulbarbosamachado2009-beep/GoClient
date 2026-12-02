@@ -184,8 +184,14 @@ export const spacing = {
 export const layout = {
   width: 1600,
   height: 900,
-  sidebarWidth: 204,
   gutter: 24,
+  /**
+   * Multimídia (02/12/2026): o menu fica no rodapé (dock) e a ilha dinâmica fica colada no
+   * cabeçalho. `headerHeight` é a faixa de cima (ilha, hora e sinal); `dockHeight` a de baixo.
+   * As páginas ficam entre as duas.
+   */
+  headerHeight: 106,
+  dockHeight: 132,
   /** Raio da moldura das páginas na multimídia (o mesmo do painel do Mapa). */
   pageRadius: 48,
   /** Alvo mínimo de toque no carro. */

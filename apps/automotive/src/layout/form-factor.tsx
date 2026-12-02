@@ -1,5 +1,4 @@
 import { createContext, useContext } from 'react';
-import { layout } from '../theme';
 
 /**
  * Formato da interface:
@@ -44,9 +43,12 @@ export const FormFactorProvider = FormFactorContext.Provider;
 export const useFormFactor = () => useContext(FormFactorContext);
 export const usePhone = () => useContext(FormFactorContext) === 'phone';
 
-/** Quanto os fundos das telas avançam por baixo da barra lateral (0 no celular). */
+/**
+ * Quanto os fundos das telas avançam por baixo da barra lateral. Desde 02/12/2026 o menu da
+ * multimídia fica no rodapé, então não há mais barra lateral: 0 nos dois formatos.
+ */
 export function useBleed() {
-  return usePhone() ? 0 : layout.sidebarWidth;
+  return 0;
 }
 
 /**

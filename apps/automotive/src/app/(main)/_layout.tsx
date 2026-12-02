@@ -15,10 +15,12 @@ import { OfflineEngineHost } from '../../map/offline/engine-host';
 import { StopsProvider } from '../../map/stops';
 import { usePrototype } from '../../prototype/state';
 import { setBadge, setCurrentApp } from '../../shell/badges';
+import { Dock } from '../../shell/dock';
+import { DynamicIsland } from '../../shell/dynamic-island';
 import { isKept, KeptScreens, type KeptSection } from '../../shell/kept-screens';
 import { MessageBanner } from '../../shell/message-banner';
 import { PageBackdrop } from '../../shell/page-backdrop';
-import { Sidebar } from '../../shell/sidebar';
+
 import { TabBar } from '../../shell/tab-bar';
 import { layout, useColors } from '../../theme';
 import { BlurArea, BlurTargetProvider } from '../../ui/blur-target';
@@ -30,8 +32,8 @@ import { CALL_BAR_H, CallBar, CallScreen } from '../../whatsapp/sim/call-layer';
 import { CHATS } from '../../whatsapp/sim/data';
 
 /**
- * Estrutura das telas principais. Multimídia (ou celular deitado): barra lateral do CarPlay
- * + conteúdo. Celular em pé: conteúdo + barra de abas embaixo. As rotas são as mesmas, então
+ * Estrutura das telas principais. Multimídia (ou celular deitado): ilha dinâmica colada no
+ * cabeçalho + conteúdo + menu no rodapé (desde 02/12/2026; antes, barra lateral). Celular em pé: conteúdo + barra de abas embaixo. As rotas são as mesmas, então
  * girar o celular mantém a tela aberta.
  */
 export default function MainLayout() {
@@ -66,14 +68,14 @@ export default function MainLayout() {
     const waFull = phone && s === 'whatsapp';
     // Ajustes (celular): a lista vai até o rodapé, passando por trás da barra de abas (01/12).
     const fullHeight = underBar || s === 'kyte' || waFull || (phone && s === 'configuracoes');
-    // Multimídia: as outras páginas ficam numa moldura de cantos arredondados, como o painel
-    // do Mapa (mesmo raio e mesmo afastamento da barra lateral e das bordas).
+    // Multimídia: as outras páginas ficam numa moldura de cantos arredondados, entre o
+    // cabeçalho (ilha dinâmica) e o menu do rodapé.
     if (!phone && !underBar)
       return {
-        top: layout.gutter,
-        bottom: layout.gutter,
+        top: layout.headerHeight,
+        bottom: layout.dockHeight,
         right: layout.gutter,
-        left: layout.sidebarWidth + layout.gutter,
+        left: layout.gutter,
         borderRadius: layout.pageRadius,
         overflow: 'hidden',
         borderWidth: 1,
@@ -81,7 +83,6 @@ export default function MainLayout() {
         backgroundColor: c.background,
       };
     return {
-      marginLeft: phone || underBar ? 0 : layout.sidebarWidth,
       marginBottom: phone && !fullHeight ? tabSpace : 0,
       // Celular: o fundo vai até a borda de cima; o conteúdo desce da câmera/entalhe.
       // (O Mapa vai inteiro até a borda e afasta só os próprios controles.)
@@ -164,9 +165,7 @@ export default function MainLayout() {
                 />
               </BlurTargetProvider>
             </BlurArea>
-            <BlurTargetProvider value={content}>
-              {phone ? <TabBar /> : <Sidebar />}
-            </BlurTargetProvider>
+            <BlurTargetProvider value={content}>{phone ? <TabBar /> : <Dock />}</BlurTargetProvider>
           </BlurArea>
         </SystemInsetsProvider>
         {/* Ligação do WhatsApp minimizada: faixa no alto (celular) ou cápsula no canto
@@ -176,8 +175,9 @@ export default function MainLayout() {
         {phone && <CallScreen />}
         {/* Folhas ("Enviar para"...): por cima das barras, com a tela toda escurecida. */}
         <PortalHost />
-        {/* Mensagem nova do WhatsApp: aviso que desce do alto (desfoca a tela atrás). */}
-        <MessageBanner behind={screenNode} />
+        {/* Mensagem nova do WhatsApp: no celular, aviso que desce do alto (desfoca a tela
+            atrás); na multimídia, a ilha dinâmica do cabeçalho mostra o aviso. */}
+        {phone ? <MessageBanner behind={screenNode} /> : <DynamicIsland />}
         {/* Lucas e janelas: sempre por cima de tudo (botões, cartões, barra de abas e barra
             lateral). No Android, a ordem de desenho vem da elevação: a barra de abas tem 50 e
             os cartões têm sombra, então esta camada precisa de elevação maior. collapsable
