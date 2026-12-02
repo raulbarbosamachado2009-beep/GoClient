@@ -1,5 +1,5 @@
 import { Slot, usePathname } from 'expo-router';
-import { type ComponentRef, useEffect, useMemo, useRef } from 'react';
+import { type ComponentRef, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Animated, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { warmVoice } from '../../havena/voice';
 import { WakeListener } from '../../havena/wake';
@@ -16,6 +16,7 @@ import { StopsProvider } from '../../map/stops';
 import { usePrototype } from '../../prototype/state';
 import { setBadge, setCurrentApp } from '../../shell/badges';
 import { isKept, KeptScreens, type KeptSection } from '../../shell/kept-screens';
+import { MessageBanner } from '../../shell/message-banner';
 import { PageBackdrop } from '../../shell/page-backdrop';
 import { Sidebar } from '../../shell/sidebar';
 import { TabBar } from '../../shell/tab-bar';
@@ -42,6 +43,7 @@ export default function MainLayout() {
   // conteúdo; janelas e o Lucas desfocam o conteúdo + a barra lateral.
   const content = useRef<ComponentRef<typeof View>>(null);
   const screen = useRef<ComponentRef<typeof View>>(null);
+  const screenNode = useCallback(() => screen.current, []);
   const phone = usePhone();
   const outer = useSystemInsets();
   // Celular com ligação minimizada: a faixa da ligação fica no alto e todas as páginas
@@ -166,6 +168,8 @@ export default function MainLayout() {
         {phone && <CallScreen />}
         {/* Folhas ("Enviar para"...): por cima das barras, com a tela toda escurecida. */}
         <PortalHost />
+        {/* Mensagem nova do WhatsApp: aviso que desce do alto (desfoca a tela atrás). */}
+        <MessageBanner behind={screenNode} />
         {/* Lucas e janelas: sempre por cima de tudo (botões, cartões, barra de abas e barra
             lateral). No Android, a ordem de desenho vem da elevação: a barra de abas tem 50 e
             os cartões têm sombra, então esta camada precisa de elevação maior. collapsable

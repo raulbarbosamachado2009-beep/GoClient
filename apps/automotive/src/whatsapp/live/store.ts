@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
+import { incomingFrom } from '../incoming';
+import { notifyIncoming } from '../notify';
 import type { SimChat, SimContact, SimMessage } from '../sim/data';
 import { DELETED_IN, DELETED_OUT } from '../sim/msg-ops';
 
@@ -189,7 +191,7 @@ export async function liveForward(
   return ok;
 }
 
-/** Liga/desliga a leitura de conversas (fora do WhatsApp só a bolinha de não lidas conta). */
+/** Liga/desliga a leitura da conversa aberta (fora do WhatsApp só a lista, para os avisos). */
 export function setLiveActive(on: boolean) {
   inject?.(`window.__gcLiveActive && window.__gcLiveActive(${on}); true;`);
 }
@@ -217,6 +219,8 @@ export function handleLiveMessage(m: { type: string }): boolean {
       emit();
       return true;
     case 'wa-list':
+      // Mensagem nova (de outra pessoa): aviso no alto da tela.
+      for (const m of incomingFrom(rows, x.chats)) notifyIncoming(m);
       rows = x.chats;
       rebuild();
       emit();

@@ -6,7 +6,12 @@ import type { SimMessage } from './data';
  * "Compartilhar"). Fica um registro: a tela do WhatsApp (celular ou multimídia) aplica tudo
  * ao abrir e recebe as novas enquanto está aberta. Só no Preview; dados fictícios.
  */
-export type Delivery = { chatId: string; messages: SimMessage[] };
+export type Delivery = {
+  chatId: string;
+  messages: SimMessage[];
+  /** Mensagem recebida (Preview): conta como não lida se a conversa não estiver aberta. */
+  incoming?: boolean;
+};
 
 const log: Delivery[] = [];
 const listeners = new Set<() => void>();

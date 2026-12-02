@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 20:10 — **Design system da Apple na main (PR #46)**: barra de abas do iOS 26 com nomes (dá para ocultar em Ajustes → Aparência), botões, buscas e seletores em cápsula, listas e títulos do iOS; o Kyte mantém o design oficial do Kyte e o WhatsApp o do WhatsApp. Ajustes no celular vai até o rodapé. Para voltar ao visual de antes, peça "retroceder o design Apple" (reverter o PR #46). Antes, no mesmo dia: **WhatsApp mais fiel ao original na main (PR #47)**: menu de segurar com a mensagem parada e sem cobrir a barra de digitar, reações aparecendo no Safari, Conversas/Encaminhar/ligação como no WhatsApp do iPhone, faixa da ligação minimizada e sem zoom nos campos; **Cartão do cliente no celular**: um cliente só não mostra Lista de outros, Situação fecha tocando no próprio botão e a aba fica do tamanho do conteúdo; **App fluido de novo**: o fundo desfocado atrás das páginas da multimídia deixou de copiar a página a cada troca de aba e a cada 3 s no Preview (isso travava a tela por até 1,5 s, principalmente no WhatsApp e no Kyte); no aparelho a cópia passa a ser a cada 15 s. Os desfoques de movimento do Mapa só existem durante a animação. Antes, no mesmo dia: 15:00 — **Ajustes funcionando**: toda opção faz algo de verdade. 14:45 — **Comanda do Kyte** com PDF. Busca do Mapa reorganizada (14:33), mapa sem internet (07:45). Antes: "Enviar para" escurece a tela toda e fica dentro da moldura (15:15)._
+_Última atualização: 2026-12-02 08:45 — **Aviso de mensagem do WhatsApp**: quando chega mensagem, desce do alto da tela um cartão arredondado com a foto, o nome e a mensagem, com o fundo desfocado; fica uns 3 s e sobe de volta (tocar abre a conversa, arrastar para cima fecha). Liga/desliga e simulação no Preview em Ajustes → Notificações. Antes: 2026-12-01 20:10 — **Design system da Apple na main (PR #46)**: barra de abas do iOS 26 com nomes (dá para ocultar em Ajustes → Aparência), botões, buscas e seletores em cápsula, listas e títulos do iOS; o Kyte mantém o design oficial do Kyte e o WhatsApp o do WhatsApp. Ajustes no celular vai até o rodapé. Para voltar ao visual de antes, peça "retroceder o design Apple" (reverter o PR #46). Antes, no mesmo dia: **WhatsApp mais fiel ao original na main (PR #47)**: menu de segurar com a mensagem parada e sem cobrir a barra de digitar, reações aparecendo no Safari, Conversas/Encaminhar/ligação como no WhatsApp do iPhone, faixa da ligação minimizada e sem zoom nos campos; **Cartão do cliente no celular**: um cliente só não mostra Lista de outros, Situação fecha tocando no próprio botão e a aba fica do tamanho do conteúdo; **App fluido de novo**: o fundo desfocado atrás das páginas da multimídia deixou de copiar a página a cada troca de aba e a cada 3 s no Preview (isso travava a tela por até 1,5 s, principalmente no WhatsApp e no Kyte); no aparelho a cópia passa a ser a cada 15 s. Os desfoques de movimento do Mapa só existem durante a animação. Antes, no mesmo dia: 15:00 — **Ajustes funcionando**: toda opção faz algo de verdade. 14:45 — **Comanda do Kyte** com PDF. Busca do Mapa reorganizada (14:33), mapa sem internet (07:45). Antes: "Enviar para" escurece a tela toda e fica dentro da moldura (15:15)._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -40,6 +40,29 @@ _Última atualização: 2026-12-01 20:10 — **Design system da Apple na main (P
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-12-02 08:45 — Aviso de mensagem nova do WhatsApp no alto da tela
+
+Pedido do usuário: quando chegar uma mensagem do WhatsApp, aparece uma notificação no
+cabeçalho, um retângulo arredondado com a foto de quem mandou, o nome como título e a mensagem
+como subtítulo; desce de cima, fica uns três segundos e sai subindo; o fundo dela desfoca o que
+está atrás.
+
+- **Aviso** (`shell/message-banner.tsx`, montado em `app/(main)/_layout.tsx`): no celular, logo
+  abaixo da câmera, na largura da tela; na multimídia, centralizado em cima do conteúdo e maior.
+  Bordas concêntricas (o canto acompanha a foto redonda). Só movimento vertical, sem zoom. Tocar
+  abre a conversa no WhatsApp; arrastar para cima fecha antes da hora. Uma mensagem nova
+  enquanto o aviso está na tela troca o aviso. Mensagem da conversa que já está aberta não avisa.
+- **Desfoque:** na Web e no iOS é o desfoque do sistema. No Android o desfoque ao vivo continua
+  desligado (travava o app); o aviso tira uma foto pequena da tela quando aparece e mostra essa
+  foto borrada atrás dele.
+- **App instalado:** a ponte do WhatsApp Web passa a ler a lista de conversas também fora da aba
+  WhatsApp (a cada ~2 s, sem ler as mensagens); quando sobe o número de não lidas de uma conversa
+  e a prévia muda, vira aviso (`whatsapp/incoming.ts` + testes, `live/store.ts`, `live/script.ts`).
+- **Ajustes → Notificações:** "Mensagens do WhatsApp" liga/desliga o aviso (fica só a bolinha).
+  No Preview, "Simular mensagem recebida": em 3 s uma mensagem fictícia chega (entra na conversa
+  com não lida, acende a bolinha e mostra o aviso), dá tempo de ir para o Mapa.
+- Falta testar no aparelho com o WhatsApp real (leitura da lista fora da aba e a foto do perfil).
 
 ### 2026-12-01 20:00 — Cartão do cliente: Lista, Situação e altura (celular)
 

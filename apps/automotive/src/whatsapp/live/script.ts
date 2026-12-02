@@ -284,7 +284,8 @@ export const WHATSAPP_LIVE_SCRIPT = String.raw`
 
   var last = { logged: null, qr: '', list: '', chat: '' };
   var active = true;
-  window.__gcLiveActive = function (on) { active = !!on; if (on) { last.list = ''; last.chat = ''; } };
+  var tick = 0;
+  window.__gcLiveActive = function (on) { active = !!on; if (on) { last.chat = ''; } };
   var scan = function () {
     var logged = !!$('#pane-side');
     if (logged !== last.logged) { last.logged = logged; post({ type: 'wa-state', logged: logged }); }
@@ -293,10 +294,14 @@ export const WHATSAPP_LIVE_SCRIPT = String.raw`
       if (code !== last.qr) { last.qr = code; post({ type: 'wa-qr', data: code }); }
       return;
     }
-    if (!active) return;
+    // Fora da aba WhatsApp: só a lista, a cada ~2 s (para o aviso de mensagem nova no alto
+    // da tela); as mensagens da conversa aberta não são lidas.
+    tick += 1;
+    if (!active && tick % 3) return;
     var list = readList();
     var l = JSON.stringify(list);
     if (l !== last.list) { last.list = l; post({ type: 'wa-list', chats: list }); }
+    if (!active) return;
     var chat = readChat();
     var c = JSON.stringify(chat);
     if (c !== last.chat) { last.chat = c; post({ type: 'wa-chat', chat: chat }); }

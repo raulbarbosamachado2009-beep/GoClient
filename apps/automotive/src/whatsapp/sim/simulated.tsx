@@ -34,6 +34,7 @@ import {
   setRawWhatsApp,
   useLive,
 } from '../live/store';
+import { setViewingChat } from '../notify';
 import { AttachBody, AttachMenu, previewOf, showsText } from './attach';
 import { startCall } from './call';
 import { CallPanel } from './call-layer';
@@ -262,6 +263,13 @@ function WhatsAppCar() {
   const [blocked, setBlocked] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [call, setCall] = useState<string | null>(null);
+  // Conversa à vista: mensagem nova dela não vira aviso no alto da tela.
+  const openRef = useRef(open);
+  openRef.current = open;
+  useEffect(() => {
+    setViewingChat(open);
+  }, [open]);
+  useEffect(() => () => setViewingChat(null), []);
 
   useEffect(() => {
     if (!loading) return;
@@ -299,17 +307,20 @@ function WhatsAppCar() {
   };
 
   // Acrescenta mensagens no fim de uma conversa (criando-a se preciso) e a leva ao topo.
-  const push = (contactId: string, msgs: SimMessage[]) =>
+  const push = (contactId: string, msgs: SimMessage[], incoming = false) =>
     setChats((cur) => {
       const had = cur.find((c) => c.id === contactId);
       const base = had ?? { id: contactId, contact: contactId, unread: 0, messages: [] };
+      // Recebida com a conversa fechada: conta como não lida.
+      const unread =
+        incoming && openRef.current !== contactId ? base.unread + msgs.length : base.unread;
       return [
-        { ...base, messages: [...base.messages, ...msgs] },
+        { ...base, unread, messages: [...base.messages, ...msgs] },
         ...cur.filter((c) => c.id !== contactId),
       ];
     });
   // Recibo compartilhado pelo Kyte ("Enviar para"): chega na conversa de cada destinatário.
-  useOutbox((d) => push(d.chatId, d.messages));
+  useOutbox((d) => push(d.chatId, d.messages, d.incoming));
   // Conversa tocada no cartão do WhatsApp do Mapa: abre direto nela.
   useOpenRequest((id) => openChat(id));
 
