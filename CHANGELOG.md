@@ -79,6 +79,29 @@ cliente ficam só por cima dele.
 - Código: `FloatColumn` no lugar de `MorphColumn` em `src/screens/mapa.tsx` (cada cartão
   avisa a altura do conteúdo por `onFit`), `src/map/live-map.tsx` (área livre e botão),
   `src/shell/sidebar.tsx` (sem fundo no Mapa).
+### 2026-12-02 08:45 — Aviso de mensagem nova do WhatsApp no alto da tela
+
+Pedido do usuário: quando chegar uma mensagem do WhatsApp, aparece uma notificação no
+cabeçalho, um retângulo arredondado com a foto de quem mandou, o nome como título e a mensagem
+como subtítulo; desce de cima, fica uns três segundos e sai subindo; o fundo dela desfoca o que
+está atrás.
+
+- **Aviso** (`shell/message-banner.tsx`, montado em `app/(main)/_layout.tsx`): no celular, logo
+  abaixo da câmera, na largura da tela; na multimídia, centralizado em cima do conteúdo e maior.
+  Bordas concêntricas (o canto acompanha a foto redonda). Só movimento vertical, sem zoom. Tocar
+  abre a conversa no WhatsApp; arrastar para cima fecha antes da hora. Uma mensagem nova
+  enquanto o aviso está na tela troca o aviso. Mensagem da conversa que já está aberta não avisa.
+- **Desfoque:** na Web e no iOS é o desfoque do sistema. No Android o desfoque ao vivo continua
+  desligado (travava o app); o aviso tira uma foto pequena da tela quando aparece e mostra essa
+  foto borrada atrás dele.
+- **App instalado:** a ponte do WhatsApp Web passa a ler a lista de conversas também fora da aba
+  WhatsApp (a cada ~2 s, sem ler as mensagens); quando sobe o número de não lidas de uma conversa
+  e a prévia muda, vira aviso (`whatsapp/incoming.ts` + testes, `live/store.ts`, `live/script.ts`).
+- **Ajustes → Notificações:** "Mensagens do WhatsApp" liga/desliga o aviso (fica só a bolinha).
+  No Preview, "Simular mensagem recebida": em 3 s uma mensagem fictícia chega (entra na conversa
+  com não lida, acende a bolinha e mostra o aviso), dá tempo de ir para o Mapa. No Preview uma
+  mensagem também chega sozinha 8 s depois de entrar no app.
+- Falta testar no aparelho com o WhatsApp real (leitura da lista fora da aba e a foto do perfil).
 
 ### 2026-12-01 20:00 — Cartão do cliente: Lista, Situação e altura (celular)
 

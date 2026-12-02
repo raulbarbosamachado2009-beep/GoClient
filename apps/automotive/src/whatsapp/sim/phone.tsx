@@ -5,6 +5,7 @@ import { usePrototype } from '../../prototype/state';
 import { FONT, nativeDriver } from '../../theme';
 import { Touchable } from '../../ui/primitives';
 import { liveCmd, liveForward, setRawWhatsApp, useLive } from '../live/store';
+import { setViewingChat } from '../notify';
 import { previewOf } from './attach';
 import { startCall } from './call';
 import {
@@ -88,6 +89,14 @@ export function PhoneWhatsApp() {
     setImmersive(deep);
   }, [deep, setImmersive]);
   useEffect(() => () => setImmersive(false), [setImmersive]);
+  // Conversa à vista: mensagem nova dela não vira aviso no alto da tela.
+  const viewingId = top.kind === 'chat' ? top.id : null;
+  const viewingRef = useRef(viewingId);
+  viewingRef.current = viewingId;
+  useEffect(() => {
+    setViewingChat(viewingId);
+  }, [viewingId]);
+  useEffect(() => () => setViewingChat(null), []);
 
   const contactOf = (id: string) => contacts.find((c) => c.id === id);
   const push = (s: Screen) => {
@@ -103,12 +112,14 @@ export function PhoneWhatsApp() {
     const d = new Date();
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   };
-  const append = (contactId: string, msg: SimMessage) =>
+  const append = (contactId: string, msg: SimMessage, incoming = false) =>
     setChats((cur) => {
       const had = cur.find((c) => c.id === contactId);
       const base = had ?? { id: contactId, contact: contactId, unread: 0, messages: [] };
+      // Recebida com a conversa fechada: conta como não lida.
+      const unread = incoming && viewingRef.current !== contactId ? base.unread + 1 : 0;
       return [
-        { ...base, unread: 0, messages: [...base.messages, msg] },
+        { ...base, unread, messages: [...base.messages, msg] },
         ...cur.filter((c) => c.id !== contactId),
       ];
     });
@@ -126,7 +137,7 @@ export function PhoneWhatsApp() {
   };
   // Recibo compartilhado pelo Kyte ("Enviar para"): chega na conversa de cada destinatário.
   useOutbox((d) => {
-    for (const m of d.messages) append(d.chatId, m);
+    for (const m of d.messages) append(d.chatId, m, d.incoming);
   });
 
   const openChat = (id: string) => {

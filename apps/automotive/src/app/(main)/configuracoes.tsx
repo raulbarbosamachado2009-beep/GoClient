@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import {
   BackHandler,
+  Platform,
   type ScrollView as RNScrollView,
   ScrollView,
   StyleSheet,
@@ -41,6 +42,8 @@ import {
   Text,
   Touchable,
 } from '../../ui/primitives';
+import { WhatsAppLogo } from '../../whatsapp/brand';
+import { simulateIncomingSoon, waBannerPref } from '../../whatsapp/notify';
 
 /**
  * Ajustes no estilo do iOS. Desde 01/12/2026 toda linha faz algo de verdade (pedido do
@@ -136,6 +139,7 @@ function SettingsList({ open, toEnd }: { open: (p: SettingsPage) => void; toEnd:
   const [voiceReplies, setVoiceReplies] = usePref(voiceRepliesPref);
   const [navVoice, setNavVoice] = usePref(navVoicePref);
   const [offline, setOffline] = usePref(forceOfflinePref);
+  const [waBanner, setWaBanner] = usePref(waBannerPref);
   const [confirmExit, setConfirmExit] = useState(false);
   const account = useAccountName();
   const kyte = useKyteConnected();
@@ -248,6 +252,29 @@ function SettingsList({ open, toEnd }: { open: (p: SettingsPage) => void; toEnd:
             subtitle="Pacote de voz do Google para entender sem internet"
             value="Baixar"
             onPress={() => void offlineVoice.download()}
+          />
+        )}
+      </Group>
+    </View>,
+
+    <View key="notificacoes">
+      <SectionHeader title="Notificações" />
+      <Group inset={inset}>
+        <Row
+          leading={<WhatsAppLogo size={ic} />}
+          title="Mensagens do WhatsApp"
+          subtitle={
+            waBanner ? 'Aviso no alto da tela com foto, nome e mensagem' : 'Só a bolinha no menu'
+          }
+          trailing={<Switch value={waBanner} onChange={setWaBanner} />}
+        />
+        {/* Preview: não há WhatsApp de verdade, então uma mensagem de exemplo "chega". */}
+        {Platform.OS === 'web' && waBanner && (
+          <Row
+            title="Simular mensagem recebida"
+            subtitle="Chega em 3 segundos: dá tempo de ir para o Mapa"
+            value="Simular"
+            onPress={simulateIncomingSoon}
           />
         )}
       </Group>
