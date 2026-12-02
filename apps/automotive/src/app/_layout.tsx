@@ -1,7 +1,7 @@
 import { automotiveScale, ScaleProvider } from '@goclient/native';
 import { useFonts } from 'expo-font';
 import { NavigationBar } from 'expo-navigation-bar';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
 import { Platform } from 'react-native';
@@ -42,19 +42,31 @@ export default function RootLayout() {
   );
 }
 
+/**
+ * O onboarding é sempre escuro: enquanto ele abre, o fundo já é preto (antes aparecia um
+ * quadro cinza-claro por um instante, que dava a impressão de tela bugada, 02/12/2026).
+ */
+function useBackground() {
+  const c = useColors();
+  const path = usePathname();
+  return path === '/' || path.startsWith('/onboarding') ? '#000000' : c.background;
+}
+
 function Frame({ children }: { children: ReactNode }) {
   const c = useColors();
+  const bg = useBackground();
   return (
     <>
       {/* Botões do Android no tom do app (escuro no tema escuro). */}
       <NavigationBar style={c.mode === 'dark' ? 'dark' : 'light'} />
-      <AutomotiveFrame background={c.background}>{children}</AutomotiveFrame>
+      <AutomotiveFrame background={bg}>{children}</AutomotiveFrame>
     </>
   );
 }
 
 function Routes() {
   const c = useColors();
+  const bg = useBackground();
   // Telas soltas (boas-vindas, permissões, login, diagnóstico): descem da câmera/entalhe.
   // O app principal cuida disso por conta própria (fundos até a borda).
   const top = useSystemInsets().top;
@@ -67,7 +79,7 @@ function Routes() {
         animation: 'none',
         // Sem gesto de deslizar para voltar: evita toques acidentais no carro.
         gestureEnabled: false,
-        contentStyle: { backgroundColor: c.background, paddingTop: top },
+        contentStyle: { backgroundColor: bg, paddingTop: top },
       }}
     >
       <Stack.Screen name="(main)" options={{ contentStyle: { backgroundColor: c.background } }} />

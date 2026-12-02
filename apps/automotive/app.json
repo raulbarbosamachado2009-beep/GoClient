@@ -8,7 +8,7 @@
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#F2F2F7",
+    "backgroundColor": "#000000",
     "android": {
       "package": "com.goclient.automotive",
       "adaptiveIcon": {

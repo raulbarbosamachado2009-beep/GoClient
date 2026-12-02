@@ -44,10 +44,11 @@ export function usePalette() {
         out: '#144D37',
         in: '#242626',
         red: '#F15C6D',
-        avatar: '#103B4F',
-        avatarInk: '#8ACDEA',
-        group: '#0B3A36',
-        groupInk: '#6FD1C5',
+        // Foto padrão do WhatsApp (sem foto): cinza com a silhueta mais clara.
+        avatar: '#6A7175',
+        avatarInk: '#CFD4D6',
+        group: '#6A7175',
+        groupInk: '#CFD4D6',
         tick: '#53BDEB',
         press: '#1A1B1B',
       }
@@ -70,10 +71,10 @@ export function usePalette() {
         out: '#D9FDD3',
         in: '#FFFFFF',
         red: '#EA0038',
-        avatar: '#CAECFA',
-        avatarInk: '#3D9BD1',
-        group: '#CBF2EE',
-        groupInk: '#048479',
+        avatar: '#DFE5E7',
+        avatarInk: '#FFFFFF',
+        group: '#DFE5E7',
+        groupInk: '#FFFFFF',
         tick: '#53BDEB',
         press: '#F2F2F2',
       };
@@ -148,17 +149,24 @@ export function Avatar({
         style={{ width: s, height: s, borderRadius: s / 2, backgroundColor: P.avatar }}
       />
     );
+  // Foto padrão do WhatsApp: silhueta grande, cortada pela borda de baixo do círculo.
   return (
     <View
-      style={[
-        styles.center,
-        { width: s, height: s, borderRadius: s / 2, backgroundColor: group ? P.group : P.avatar },
-      ]}
+      style={{
+        width: s,
+        height: s,
+        borderRadius: s / 2,
+        backgroundColor: group ? P.group : P.avatar,
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+        overflow: 'hidden',
+      }}
     >
       <Ionicons
         name={group ? 'people' : 'person'}
-        size={s * (group ? 0.46 : 0.5)}
+        size={s * (group ? 0.78 : 0.84)}
         color={group ? P.groupInk : P.avatarInk}
+        style={{ marginBottom: -s * (group ? 0.12 : 0.14) }}
       />
     </View>
   );

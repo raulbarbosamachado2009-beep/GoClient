@@ -7,9 +7,12 @@ import { TAB_BAR_BOTTOM, useTabBarLift } from '../layout/form-factor';
 import { mapHref } from '../map/map-nav';
 import { useFrameScale } from '../preview/automotive-frame';
 import { usePrototype } from '../prototype/state';
-import { useColors } from '../theme';
+import { FONT, useColors } from '../theme';
 import { LIVE_BLUR } from '../ui/blur-target';
-import { Blur, Icon, type IconName, Text, Touchable } from '../ui/primitives';
+import { KyteLogo } from '../ui/brand';
+import { Blur, Text, Touchable } from '../ui/primitives';
+import { WhatsAppLogo } from '../whatsapp/brand';
+import { MapAppIcon, OutlineGlyph } from './app-icons';
 import { BadgeDot } from './badge-dot';
 import { useTabLabels } from './tab-labels';
 
@@ -20,36 +23,36 @@ export const MAP_ROUTES = ['/mapa', '/clientes', '/produtos', '/rotas', '/mais']
 const BAR_H = 112;
 const SIDE = 40;
 const BOTTOM = TAB_BAR_BOTTOM;
+/** Ícone de app dentro da barra (com nome embaixo; sem nome, um pouco maior). */
+const ICON = 58;
 
 interface TabDef {
   key: string;
   label: string;
   /** Nome curto embaixo do ícone (como na barra de abas do iOS). */
   short: string;
-  /** Símbolo cheio, monocromático, tingido pela cor da aba (padrão do iOS). */
-  icon?: IconName;
   href?: Href;
 }
 
 const TABS: TabDef[] = [
-  { key: 'mapa', label: 'Mapa', short: 'Mapa', icon: 'map', href: '/mapa' },
-  { key: 'kyte', label: 'Kyte', short: 'Kyte', icon: 'storefront', href: '/kyte' },
+  { key: 'mapa', label: 'Mapa', short: 'Mapa', href: '/mapa' },
+  { key: 'kyte', label: 'Kyte', short: 'Kyte', href: '/kyte' },
   // O Lucas fica no meio da barra (pedido do usuário em 26/11/2026).
   { key: 'havena', label: 'Falar com o Lucas', short: 'Lucas' },
   {
     key: 'whatsapp',
     label: 'WhatsApp',
     short: 'WhatsApp',
-    icon: 'logo-whatsapp',
     href: '/whatsapp',
   },
-  { key: 'ajustes', label: 'Ajustes', short: 'Ajustes', icon: 'settings', href: '/configuracoes' },
+  { key: 'ajustes', label: 'Ajustes', short: 'Ajustes', href: '/configuracoes' },
 ];
 
 /**
- * Barra de abas do celular em pé, no padrão do iOS 26: pílula flutuante de vidro, símbolos
- * cheios monocromáticos com o nome embaixo, a aba ativa no azul do sistema e uma bolha
- * clara atrás dela. A bolha desliza ao trocar de
+ * Barra de abas do celular em pé: pílula flutuante de vidro (iOS 26) com os mesmos ícones de
+ * app do menu da multimídia (pedido de 02/12/2026: "a logo do WhatsApp de verdade no menu"):
+ * Mapa, Kyte, Lucas, WhatsApp (logo verde) e Ajustes, com o nome embaixo. A aba ativa tem o
+ * nome em negrito e uma bolha clara atrás. A bolha desliza ao trocar de
  * aba; arrastando o dedo pela barra ela acompanha (um pouco maior, como uma lente) e a tela
  * troca ao soltar. O Lucas abre por cima, sem trocar de tela.
  */
@@ -73,9 +76,9 @@ export function TabBar() {
   const lift = useTabBarLift();
   const [labels] = useTabLabels();
   const dark = c.mode === 'dark';
-  // Aba ativa no acento do sistema; as outras no rótulo primário, como no iOS 26.
-  const ink = c.accent;
-  const muted = dark ? '#F2F2F7' : '#1C1C1E';
+  // Os ícones já têm cor (ícones de app): a aba ativa se marca pelo nome forte e pela bolha.
+  const ink = c.text;
+  const muted = c.textSecondary;
 
   const is = (p: string) => pathname.startsWith(p);
   // O índice vem da posição em TABS (o Lucas no meio não é uma tela e nunca fica ativo).
@@ -197,10 +200,41 @@ export function TabBar() {
   ).current;
 
   const highlighted = hover ?? active;
-  const icon = (i: number, col: string): ReactNode => {
+  // Ícones de app (os mesmos do menu da multimídia), em cantos concêntricos com a bolha.
+  const size = labels ? ICON : ICON + 8;
+  const icon = (i: number): ReactNode => {
     const t = TABS[i];
-    if (!t?.icon) return <LucasCloud size={62} ambient />;
-    return <Icon name={t.icon} size={labels ? 42 : 48} color={col} />;
+    const r = size * 0.24;
+    switch (t?.key) {
+      case 'mapa':
+        return (
+          <View style={{ width: size, height: size, borderRadius: r, overflow: 'hidden' }}>
+            <MapAppIcon size={size} dark={dark} />
+          </View>
+        );
+      case 'kyte':
+        return <KyteLogo size={size} />;
+      case 'whatsapp':
+        return <WhatsAppLogo size={size} />;
+      case 'ajustes':
+        return (
+          <View
+            style={[
+              styles.settings,
+              {
+                width: size,
+                height: size,
+                borderRadius: r,
+                backgroundColor: dark ? '#3A3A3C' : '#8E8E93',
+              },
+            ]}
+          >
+            <OutlineGlyph glyph="ajustes" size={size * 0.66} color="#FFFFFF" />
+          </View>
+        );
+      default:
+        return <LucasCloud size={size + 6} ambient />;
+    }
   };
 
   return (
@@ -268,8 +302,8 @@ export function TabBar() {
             scaleTo={0.88}
             style={styles.tab}
           >
-            <View style={styles.glyph}>
-              {icon(i, i === highlighted ? ink : muted)}
+            <View style={[styles.glyph, { height: size }]}>
+              {icon(i)}
               {(t.key === 'kyte' || t.key === 'whatsapp') && (
                 <BadgeDot
                   app={t.key}
@@ -283,8 +317,8 @@ export function TabBar() {
               <Text
                 variant="footnote"
                 numberOfLines={1}
-                color={i === highlighted && t.icon ? ink : muted}
-                style={styles.label}
+                color={i === highlighted && t.href ? ink : muted}
+                style={[styles.label, i === highlighted && t.href ? styles.labelOn : null]}
               >
                 {t.short}
               </Text>
@@ -328,8 +362,10 @@ const styles = StyleSheet.create({
     bottom: 10,
     borderRadius: (BAR_H - 20) / 2,
   },
-  tab: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center', gap: 2 },
-  glyph: { height: 50, alignItems: 'center', justifyContent: 'center' },
+  tab: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  glyph: { alignItems: 'center', justifyContent: 'center' },
+  settings: { alignItems: 'center', justifyContent: 'center' },
   // Rótulo da aba: 10 pt semibold do iOS na tela de 720.
-  label: { fontSize: 19, lineHeight: 22, letterSpacing: 0.1 },
+  label: { fontSize: 18, lineHeight: 21, letterSpacing: 0.1 },
+  labelOn: { fontFamily: FONT.displaySemibold },
 });
