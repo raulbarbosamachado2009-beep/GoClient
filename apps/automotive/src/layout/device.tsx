@@ -54,3 +54,15 @@ export function detectDevice(os: string, insetTopPt: number, param?: string | nu
 const DeviceContext = createContext<Device>(deviceFor('plain', 24));
 export const DeviceProvider = DeviceContext.Provider;
 export const useDevice = () => useContext(DeviceContext);
+
+/**
+ * Até onde (pt, a partir do topo) a ilha do app chega no estágio médio. As páginas do celular
+ * começam abaixo disso, para a ilha não cobrir cartões e cabeçalhos. Com ilha de verdade ela
+ * cresce dentro da área de status (59 pt); nos outros aparelhos a área de cima ganha a
+ * diferença.
+ */
+export const MEDIUM_ROW = 18;
+export function mediumBottom(d: Device): number {
+  if (d.kind === 'island') return d.pillTop + d.pillH + MEDIUM_ROW;
+  return Math.min(d.pillH, Math.max(26, d.statusH)) + MEDIUM_ROW;
+}

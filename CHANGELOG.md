@@ -41,6 +41,16 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 
 ## Mudanças
 
+### 2026-12-02 20:40 — Rodada 9 (ilha do celular refinada)
+
+Pedido do usuário (02/12, com 4 imagens). Só no Preview, mesma branch.
+
+- **Sem hora e sinal de mentira** no Preview: só a ilha (a área de status continua reservada).
+- **Ilha pequena sempre com texto** (`shell/dynamic-island.tsx`): o destino, ou "Para onde vamos?". Quando não cabe entre a hora e o sinal, o texto vai e volta devagar (`Ticker`). O Mapa do celular agora também conta o destino para a ilha (`MapIsland`).
+- **Ilha média baixa** (uma faixa com ícone + assunto e uma linha com o título): termina antes do cartão da manobra e dos cabeçalhos; nos aparelhos sem ilha de verdade a área de cima do celular cresce o necessário (`layout/device.tsx: mediumBottom`).
+- **Trajeto iniciado:** a ilha do celular não abre inteira (`setIslandTrip`); só o Lucas trabalha nela, num tamanho limitado, e o resto fica no médio.
+- **WhatsApp do celular:** textos como no WhatsApp real ("Todas", "Favoritos", "Pergunte à Meta AI ou pesquise").
+
 ### 2026-12-02 20:00 — Rodada 8 (ilha do celular em 3 estágios, menu do canto maior)
 
 Pedido do usuário (02/12, com print do iPhone). Só no Preview, mesma branch.

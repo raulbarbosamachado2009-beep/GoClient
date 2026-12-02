@@ -14,7 +14,7 @@ import {
 import Svg, { Path } from 'react-native-svg';
 import { LucasCloud } from '../havena/cloud';
 import { LUCAS_W, LucasIsland } from '../havena/island-lucas';
-import { useDevice } from '../layout/device';
+import { MEDIUM_ROW, useDevice } from '../layout/device';
 import { PHONE_WIDTH, usePhone } from '../layout/form-factor';
 import { useFrameScale } from '../preview/automotive-frame';
 import { FONT, layout, ThemeScope, useColors } from '../theme';
@@ -41,6 +41,7 @@ import {
   useIslandLucas,
   useIslandOpen,
   useIslandTask,
+  useIslandTrip,
 } from './island';
 import { Capsule, Face, IOS, ISLAND_PAD, ISLAND_R, pt, T } from './island-ui';
 import { PixelIcon } from './pixel-icon';
@@ -115,6 +116,7 @@ export function DynamicIsland() {
   const open = useIslandOpen();
   const lucas = useIslandLucas();
   const task = useIslandTask();
+  const tripOn = useIslandTrip();
   const call = useLiveCall();
   const callStatus = useCallStatus(call);
   const now = useMinute();
@@ -197,7 +199,7 @@ export function DynamicIsland() {
               onPress: () => openLucas(),
             };
 
-  const expanded: Expanded = lucas
+  const expandedAll: Expanded = lucas
     ? {
         kind: 'lucas',
         node: <LucasIsland key={lucas.key} wakeStart={lucas.wakeStart} />,
@@ -221,10 +223,16 @@ export function DynamicIsland() {
         : open === 'page' && page?.panel
           ? { kind: 'page', node: page.panel, close: () => setIslandOpen(false) }
           : null;
+  // Trajeto iniciado (celular): a ilha não abre inteira, só o Lucas trabalha nela (pedindo
+  // permissões etc.) num tamanho limitado; o resto fica no tamanho médio.
+  const trip = phone && tripOn;
+  const expanded: Expanded = trip && expandedAll?.kind !== 'lucas' ? null : expandedAll;
 
   // Medidas: largura natural das linhas (fechada) e altura do conteúdo (aberta).
   const [natural, setNatural] = useState(0);
   const [miniTextW, setMiniTextW] = useState(0);
+  const [subW, setSubW] = useState(0);
+  const [titleW, setTitleW] = useState(0);
   const [contentH, setContentH] = useState(0);
   // Celular: largura limitada à tela de 720 e a altura aberta até perto do menu.
   const maxW = phone ? PHONE_WIDTH - 32 : layout.width;
@@ -237,15 +245,18 @@ export function DynamicIsland() {
           40,
       )
     : OPEN_MAX;
-  const openW = expanded ? Math.min(OPEN_W[expanded.kind], maxW) : 0;
+  const openCap = trip ? Math.min(openMax, 230 * pk) : openMax;
+  const openW = expanded ? Math.min(OPEN_W[expanded.kind], trip ? 330 * pk : maxW) : 0;
   // Ilha pequena do celular (estágio 0): nuvem do Lucas + destino. Com ilha de verdade o texto
   // fica à direita do recorte da câmera; sem ela, a ilha cola no topo e tudo fica em fila.
   const mini = phone && !expanded && stage === 0;
   const miniIcon = 20 * pk;
   const miniPad = 8 * pk;
-  // No máximo ~196 pt: cabe entre a hora e o sinal da barra de status do aparelho.
-  const miniCap = 196 * pk;
-  const miniText = shown.mini ?? '';
+  // No máximo ~212 pt: cabe entre a hora e o sinal da barra de status do aparelho.
+  const miniCap = 212 * pk;
+  // Sempre mostra o destino (ou o convite para escolher um): nunca fica só a nuvem.
+  const miniText = shown.mini || 'Para onde vamos?';
+  const subText = shown.detail ? `${shown.sub} · ${shown.detail}` : shown.sub;
   const miniSide = hw
     ? Math.min(
         miniText ? Math.max(miniIcon, miniTextW) + miniPad * 2 : miniIcon + miniPad * 1.5,
@@ -258,17 +269,24 @@ export function DynamicIsland() {
         Math.max(miniIcon + miniPad * 2 + (miniText ? miniTextW + 8 * pk : 0), 100 * pk),
         miniCap,
       );
+  // Estágio médio do celular: faixa de cima (ícone + assunto) e uma linha com o título.
+  // Altura = recorte + uma linha, para não cobrir o que está logo abaixo (ver mediumBottom).
+  const medH = miniH + MEDIUM_ROW * pk;
+  const medW = Math.min(
+    Math.max(titleW + 28 * pk, hw ? Math.max(miniW, 236 * pk) : 190 * pk),
+    304 * pk,
+  );
   const target = expanded
-    ? { w: openW, h: Math.min(topPad + ISLAND_PAD * 2 + Math.max(contentH, 120), openMax) }
+    ? { w: openW, h: Math.min(topPad + ISLAND_PAD * 2 + Math.max(contentH, 120), openCap) }
     : mini
       ? { w: miniW, h: miniH }
-      : // Fechada: no máximo `layout.islandMaxW` (os lados da faixa são das páginas, rodada 4).
-        {
-          w: natural
-            ? Math.min(Math.max(natural + PAD_X * 2, phone ? miniW : 0), layout.islandMaxW, maxW)
-            : 0,
-          h: phone ? topPad + (hw ? 96 : 104) : H,
-        };
+      : phone
+        ? { w: medW, h: medH }
+        : // Fechada: no máximo `layout.islandMaxW` (os lados da faixa são das páginas, rodada 4).
+          {
+            w: natural ? Math.min(natural + PAD_X * 2, layout.islandMaxW, maxW) : 0,
+            h: H,
+          };
   const w = useRef(new Animated.Value(target.w)).current;
   const h = useRef(new Animated.Value(target.h)).current;
   const radius = useRef(new Animated.Value(expanded ? ISLAND_R : R)).current;
@@ -382,6 +400,7 @@ export function DynamicIsland() {
   // Primeiro toque: estágio médio. Segundo toque: abre (o que a ilha abre em cada caso).
   const press = () => {
     if (phone && stage === 0) return setStage(1);
+    if (trip && !lucas) return setStage(0);
     if (shown.onPress) return shown.onPress();
     if (phone) setStage(0);
   };
@@ -400,7 +419,6 @@ export function DynamicIsland() {
       {/* Hora numa cápsula preta, como a ilha: legível sobre qualquer página (rodada 4). No
           celular a hora é a do próprio sistema. */}
       {!phone && <HeaderStatus color="#FFFFFF" now={now} />}
-      {phone && Platform.OS === 'web' && <StatusMock height={dev.statusH * pk} pk={pk} />}
       <View
         pointerEvents="box-none"
         style={[styles.center, phone && { top: hw ? dev.pillTop * pk : 0 }]}
@@ -414,14 +432,32 @@ export function DynamicIsland() {
           <LinesContent shown={shown} still />
         </View>
         {phone && (
-          <Text
-            numberOfLines={1}
-            pointerEvents="none"
-            style={[styles.miniText, { fontSize: 12 * pk, lineHeight: 15 * pk }, styles.measure]}
-            onLayout={(e) => setMiniTextW(Math.ceil(e.nativeEvent.layout.width))}
-          >
-            {miniText}
-          </Text>
+          <>
+            <Text
+              numberOfLines={1}
+              pointerEvents="none"
+              style={[styles.miniText, { fontSize: 12 * pk, lineHeight: 15 * pk }, styles.measure]}
+              onLayout={(e) => setMiniTextW(Math.ceil(e.nativeEvent.layout.width))}
+            >
+              {miniText}
+            </Text>
+            <Text
+              numberOfLines={1}
+              pointerEvents="none"
+              style={[styles.miniText, { fontSize: 12 * pk, lineHeight: 15 * pk }, styles.measure]}
+              onLayout={(e) => setSubW(Math.ceil(e.nativeEvent.layout.width))}
+            >
+              {subText}
+            </Text>
+            <Text
+              numberOfLines={1}
+              pointerEvents="none"
+              style={[styles.miniText, { fontSize: 13 * pk, lineHeight: 16 * pk }, styles.measure]}
+              onLayout={(e) => setTitleW(Math.ceil(e.nativeEvent.layout.width))}
+            >
+              {shown.title}
+            </Text>
+          </>
         )}
         <Animated.View style={{ width: w, height: h }}>
           {(!phone || (!hw && !isOpen)) && <Ear side="left" flush={phone} />}
@@ -435,11 +471,7 @@ export function DynamicIsland() {
           >
             <Animated.View
               pointerEvents={isOpen || mini ? 'none' : 'box-none'}
-              style={[
-                styles.compact,
-                compactStyle,
-                phone && { top: topPad, height: target.h - topPad },
-              ]}
+              style={[styles.compact, compactStyle, phone && { top: 0, height: target.h }]}
             >
               <Pressable
                 accessibilityRole="button"
@@ -448,7 +480,21 @@ export function DynamicIsland() {
                 disabled={isOpen || mini || (!shown.onPress && !phone)}
                 style={styles.compactPress}
               >
-                <Lines shown={shown} still={still} />
+                {phone ? (
+                  <MediumPhone
+                    shown={shown}
+                    subText={subText}
+                    subW={subW}
+                    pk={pk}
+                    w={medW}
+                    bandH={miniH}
+                    pillW={pillW}
+                    iconSize={miniIcon}
+                    pad={miniPad}
+                  />
+                ) : (
+                  <Lines shown={shown} still={still} />
+                )}
               </Pressable>
             </Animated.View>
             {phone && (
@@ -475,26 +521,21 @@ export function DynamicIsland() {
                     {hw && <View style={{ width: pillW }} />}
                     {hw ? (
                       <View style={{ width: miniSide, alignItems: 'center' }}>
-                        {miniText ? (
-                          <Text
-                            numberOfLines={1}
-                            style={[styles.miniText, { fontSize: 12 * pk, lineHeight: 15 * pk }]}
-                          >
-                            {miniText}
-                          </Text>
-                        ) : null}
+                        <Ticker
+                          text={miniText}
+                          textW={miniTextW}
+                          width={miniSide - miniPad * 1.5}
+                          size={12 * pk}
+                        />
                       </View>
-                    ) : miniText ? (
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.miniText,
-                          { fontSize: 12 * pk, lineHeight: 15 * pk, flexShrink: 1 },
-                        ]}
-                      >
-                        {miniText}
-                      </Text>
-                    ) : null}
+                    ) : (
+                      <Ticker
+                        text={miniText}
+                        textW={miniTextW}
+                        width={miniW - miniIcon - miniPad * 3 - 8 * pk}
+                        size={12 * pk}
+                      />
+                    )}
                   </View>
                 </Animated.View>
               </Pressable>
@@ -504,7 +545,7 @@ export function DynamicIsland() {
                 pointerEvents={isOpen ? 'box-none' : 'none'}
                 style={[
                   styles.panel,
-                  { width: Math.min(OPEN_W[panel.kind], maxW) - ISLAND_PAD * 2 },
+                  { width: Math.min(OPEN_W[panel.kind], trip ? 330 * pk : maxW) - ISLAND_PAD * 2 },
                   phone && { top: topPad + ISLAND_PAD },
                   panelStyle,
                 ]}
@@ -515,6 +556,129 @@ export function DynamicIsland() {
             )}
           </Animated.View>
         </Animated.View>
+      </View>
+    </View>
+  );
+}
+
+/* ---------------- Ilha pequena e média do celular ---------------- */
+
+/**
+ * Texto de uma linha que, quando não cabe, vai e volta devagar (o destino inteiro sempre
+ * pode ser lido, mesmo entre a hora e o sinal do aparelho).
+ */
+function Ticker({
+  text,
+  textW,
+  width,
+  size,
+}: {
+  text: string;
+  textW: number;
+  width: number;
+  size: number;
+}) {
+  const x = useRef(new Animated.Value(0)).current;
+  const over = Math.max(0, textW - width);
+  useEffect(() => {
+    x.setValue(0);
+    if (over < 2) return;
+    const move = (to: number) =>
+      Animated.timing(x, {
+        toValue: to,
+        duration: over * 45 + 500,
+        easing: Easing.inOut(Easing.quad),
+        useNativeDriver: false,
+      });
+    const loop = Animated.loop(
+      Animated.sequence([Animated.delay(900), move(-over), Animated.delay(900), move(0)]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [over, x]);
+  return (
+    <View style={{ width: Math.max(0, width), overflow: 'hidden' }}>
+      <Animated.View
+        style={{
+          width: Math.max(textW, width),
+          alignItems: over < 2 ? 'center' : 'flex-start',
+          transform: [{ translateX: x }],
+        }}
+      >
+        <Text
+          numberOfLines={1}
+          ellipsizeMode="clip"
+          style={[styles.miniText, { fontSize: size, lineHeight: size * 1.25 }]}
+        >
+          {text}
+        </Text>
+      </Animated.View>
+    </View>
+  );
+}
+
+/**
+ * Estágio médio da ilha do celular: faixa de cima com o ícone e o assunto (à direita do
+ * recorte da câmera, quando há) e, embaixo, uma linha com o título. Baixa de propósito, para
+ * não cobrir o cartão ou o cabeçalho que fica logo abaixo.
+ */
+function MediumPhone({
+  shown,
+  subText,
+  subW,
+  pk,
+  w,
+  bandH,
+  pillW,
+  iconSize,
+  pad,
+}: {
+  shown: Shown;
+  subText: string;
+  subW: number;
+  pk: number;
+  w: number;
+  bandH: number;
+  pillW: number;
+  iconSize: number;
+  pad: number;
+}) {
+  const side = pillW ? (w - pillW) / 2 : 0;
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <View style={[styles.medBand, { height: bandH }]}>
+        {pillW ? (
+          <View style={[styles.miniInner, { width: w }]}>
+            <View style={{ width: side, alignItems: 'center' }}>
+              <Lead icon={shown.icon} size={iconSize} />
+            </View>
+            <View style={{ width: pillW }} />
+            <View style={{ width: side, alignItems: 'center' }}>
+              <Ticker text={subText} textW={subW} width={side - pad * 1.5} size={12 * pk} />
+            </View>
+          </View>
+        ) : (
+          <View style={[styles.miniInner, { gap: 8 * pk, paddingHorizontal: pad }]}>
+            <Lead icon={shown.icon} size={iconSize} />
+            <Ticker
+              text={subText}
+              textW={subW}
+              width={w - iconSize - pad * 3 - 8 * pk}
+              size={12 * pk}
+            />
+          </View>
+        )}
+      </View>
+      <View style={[styles.medTitle, { top: bandH, height: MEDIUM_ROW * pk }]}>
+        <Text
+          numberOfLines={1}
+          style={[
+            styles.miniText,
+            { fontSize: 13 * pk, lineHeight: 16 * pk, maxWidth: w - 20 * pk },
+          ]}
+        >
+          {shown.title}
+        </Text>
       </View>
     </View>
   );
@@ -813,39 +977,6 @@ function CallButton({
 
 /* ---------------- Cabeçalho ---------------- */
 
-/** Preview no navegador: hora e sinal do aparelho simulado, dos dois lados da ilha. */
-function StatusMock({ height, pk }: { height: number; pk: number }) {
-  const c = useColors();
-  const now = useMinute();
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
-  const row = { top: 0, height, flexDirection: 'row', alignItems: 'center' } as const;
-  return (
-    <>
-      <View
-        pointerEvents="none"
-        style={[styles.mockSide, row, { left: 0, width: '34%', justifyContent: 'center' }]}
-      >
-        <Text style={{ fontFamily: FONT.displaySemibold, fontSize: 16 * pk, color: c.text }}>
-          {hh}:{mm}
-        </Text>
-      </View>
-      <View
-        pointerEvents="none"
-        style={[
-          styles.mockSide,
-          row,
-          { right: 0, width: '34%', justifyContent: 'center', gap: 5 * pk },
-        ]}
-      >
-        <Ionicons name="cellular" size={16 * pk} color={c.text} />
-        <Ionicons name="wifi" size={16 * pk} color={c.text} />
-        <Ionicons name="battery-full" size={22 * pk} color={c.text} />
-      </View>
-    </>
-  );
-}
-
 /** Hora, sinal e bateria juntos no canto direito do cabeçalho (rodada 2). */
 function HeaderStatus({ color, now }: { color: string; now: Date }) {
   const hh = String(now.getHours()).padStart(2, '0');
@@ -989,7 +1120,21 @@ const styles = StyleSheet.create({
   },
   clock: { fontFamily: FONT.displaySemibold, fontSize: 34, lineHeight: 40, marginRight: 6 },
   // Ilha pequena do celular: nuvem + destino.
-  mockSide: { position: 'absolute' },
+  medBand: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  medTitle: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+  },
   miniPress: { position: 'absolute', top: 0, left: 0, right: 0 },
   miniRow: { alignItems: 'center', justifyContent: 'center' },
   miniInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },

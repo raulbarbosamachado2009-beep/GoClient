@@ -53,6 +53,8 @@ export interface IslandTask {
   title: string;
 }
 let task: IslandTask | null = null;
+/** Trajeto em andamento no Mapa: no celular a ilha não abre inteira (só até o tamanho médio). */
+let trip = false;
 const listeners = new Set<() => void>();
 const emit = () => {
   for (const l of listeners) l();
@@ -108,6 +110,14 @@ export function endIslandTask(id: string) {
   emit();
 }
 
+export function setIslandTrip(v: boolean) {
+  if (trip === v) return;
+  trip = v;
+  emit();
+}
+
+const getTrip = () => trip;
+export const useIslandTrip = () => useSyncExternalStore(subscribe, getTrip, getTrip);
 const getActivity = () => activity;
 const getOpen = () => open;
 const getLucas = () => lucas;

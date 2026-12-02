@@ -2,7 +2,7 @@ import { automotive } from '@goclient/design-tokens';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef } from 'react';
 import { Platform, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DeviceProvider, detectDevice } from '../layout/device';
+import { DeviceProvider, detectDevice, mediumBottom } from '../layout/device';
 import { FormFactorProvider, PHONE_WIDTH, SystemInsetsProvider } from '../layout/form-factor';
 import { preventWebZoom } from './no-zoom';
 
@@ -72,10 +72,19 @@ export function AutomotiveFrame({
   const system = useMemo(
     () => ({
       // Em pé, o navegador simula a área de status do aparelho (a ilha fica nela).
-      top: web ? (phone ? device.statusH / scale : 0) : insets.top / scale,
+      // Em pé, as páginas começam abaixo da ilha média (ver mediumBottom): na ilha de
+      // verdade isso cabe na área de status; nos outros aparelhos a área de cima cresce.
+      top: phone
+        ? Math.max(
+            web ? device.statusH : insets.top,
+            device.kind === 'island' ? 0 : mediumBottom(device),
+          ) / scale
+        : web
+          ? 0
+          : insets.top / scale,
       bottom: web || navButtons ? 0 : insets.bottom / scale,
     }),
-    [web, phone, device.statusH, navButtons, insets.top, insets.bottom, scale],
+    [web, phone, device, navButtons, insets.top, insets.bottom, scale],
   );
 
   return (

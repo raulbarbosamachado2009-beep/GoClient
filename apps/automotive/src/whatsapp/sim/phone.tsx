@@ -522,11 +522,11 @@ function ChatsScreen({
     if (filter === 'groups') return !!who.members;
     return true;
   });
-  // Mesmos nomes do WhatsApp do iPhone (Tudo, Não lidas, Favoritas, Grupos).
+  // Mesmos nomes do WhatsApp do iPhone (Todas, Não lidas, Favoritos, Grupos).
   const chips: { k: Filter; label: string; n?: number }[] = [
-    { k: 'all', label: 'Tudo' },
+    { k: 'all', label: 'Todas' },
     { k: 'unread', label: 'Não lidas', n: unread },
-    { k: 'fav', label: 'Favoritas' },
+    { k: 'fav', label: 'Favoritos' },
     { k: 'groups', label: 'Grupos', n: groups },
   ];
   const menuItems: { label: string; icon: IconName; run: () => void }[] = [
@@ -567,7 +567,7 @@ function ChatsScreen({
         >
           Conversas
         </Text>
-        <Search P={P} value={q} onChange={setQ} placeholder="Pesquisar" />
+        <Search P={P} value={q} onChange={setQ} placeholder="Pergunte à Meta AI ou pesquise" />
         <ScrollView
           showsVerticalScrollIndicator={false}
           horizontal

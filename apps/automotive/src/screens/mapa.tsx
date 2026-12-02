@@ -29,7 +29,12 @@ import { districtOf, publishTrip } from '../map/trip';
 import { useCarPosition, useClientPlaces, useLiveRoute } from '../map/use-live-map';
 import { CLIENT_FOCUS, DAY_FOCUS, type MapMode, USER } from '../map/world';
 import { CLIENTS, type MockClient } from '../mocks/data';
-import { clearIslandActivity, setIslandActivity, setIslandOpen } from '../shell/island';
+import {
+  clearIslandActivity,
+  setIslandActivity,
+  setIslandOpen,
+  setIslandTrip,
+} from '../shell/island';
 import { useKeptParams } from '../shell/kept-context';
 import { concentric, layout, spacing, useColors } from '../theme';
 import { BlurArea, BlurTargetProvider } from '../ui/blur-target';
@@ -73,6 +78,11 @@ export default function MapScreen() {
   // Navegação dentro do GoClient (voz e câmera seguindo o carro).
   const [navigating, setNavigating] = useState(false);
   const [arrivedAt, setArrivedAt] = useState<string | null>(null);
+  // Trajeto iniciado: a ilha do celular não abre inteira (o motorista olha o mapa).
+  useEffect(() => {
+    setIslandTrip(navigating);
+    return () => setIslandTrip(false);
+  }, [navigating]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: troca de destino encerra a navegação
   useEffect(() => {
     setNavigating(false);
@@ -256,6 +266,55 @@ export default function MapScreen() {
         ? 1 - toStop / startMeters.current
         : 0;
 
+  const islandPanel = client ? (
+    <ClientIsland
+      key={client.id}
+      client={client}
+      stopLabel={stopLabel}
+      // Só o tempo que falta para chegar (rodada 3: saíram "A caminho" e "Parada 1
+      // de 5").
+      status={
+        arrivedAt
+          ? 'Você chegou'
+          : nextSeconds !== null
+            ? `${Math.max(1, Math.round(nextSeconds / 60))} min`
+            : '— min'
+      }
+      progress={arrivedAt ? 1 : progress}
+      navigating={navigating}
+      queue={mode === 'day' ? routeClients : []}
+      current={wrap(stop, routeClients.length)}
+      onPick={setStop}
+      onReorder={
+        mode === 'day' && canReorder
+          ? (ids) => {
+              stops.reorder(ids);
+              setStop(Math.max(0, ids.indexOf(client.id)));
+            }
+          : undefined
+      }
+      onNext={goNext}
+      onPrevious={goPrevious}
+      onClose={() => {
+        setIslandOpen(false);
+        mapNav();
+      }}
+    />
+  ) : (
+    <DestinationIsland onDone={() => setIslandOpen(false)} />
+  );
+  const islandFeed = (
+    <MapIsland
+      client={client ?? null}
+      trip={live && !left ? null : trip}
+      navigating={navigating}
+      arrivedAt={arrivedAt}
+      starting={stops.starting !== null}
+      calculating={live && !!client && !shownRoute && !!position}
+      panel={islandPanel}
+    />
+  );
+
   // Celular em pé: mapa aberto + aba puxável (estilo Apple Maps) no lugar dos cartões.
   if (phone) {
     return (
@@ -363,6 +422,7 @@ export default function MapScreen() {
           </Presence>
         </BlurTargetProvider>
         <RouteLoading show={stops.starting !== null} />
+        {islandFeed}
         <ShareHost />
       </View>
     );
@@ -427,45 +487,7 @@ export default function MapScreen() {
         arrivedAt={arrivedAt}
         starting={stops.starting !== null}
         calculating={live && !!client && !shownRoute && !!position}
-        panel={
-          client ? (
-            <ClientIsland
-              key={client.id}
-              client={client}
-              stopLabel={stopLabel}
-              // Só o tempo que falta para chegar (rodada 3: saíram "A caminho" e "Parada 1
-              // de 5").
-              status={
-                arrivedAt
-                  ? 'Você chegou'
-                  : nextSeconds !== null
-                    ? `${Math.max(1, Math.round(nextSeconds / 60))} min`
-                    : '— min'
-              }
-              progress={arrivedAt ? 1 : progress}
-              navigating={navigating}
-              queue={mode === 'day' ? routeClients : []}
-              current={wrap(stop, routeClients.length)}
-              onPick={setStop}
-              onReorder={
-                mode === 'day' && canReorder
-                  ? (ids) => {
-                      stops.reorder(ids);
-                      setStop(Math.max(0, ids.indexOf(client.id)));
-                    }
-                  : undefined
-              }
-              onNext={goNext}
-              onPrevious={goPrevious}
-              onClose={() => {
-                setIslandOpen(false);
-                mapNav();
-              }}
-            />
-          ) : (
-            <DestinationIsland onDone={() => setIslandOpen(false)} />
-          )
-        }
+        panel={islandPanel}
       />
       <ShareHost />
     </View>
