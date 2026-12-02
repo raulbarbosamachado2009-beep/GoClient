@@ -232,6 +232,7 @@ export function DynamicIsland() {
   const [natural, setNatural] = useState(0);
   const [miniTextW, setMiniTextW] = useState(0);
   const [subW, setSubW] = useState(0);
+  const [detailW, setDetailW] = useState(0);
   const [titleW, setTitleW] = useState(0);
   const [contentH, setContentH] = useState(0);
   // Celular: largura limitada à tela de 720 e a altura aberta até perto do menu.
@@ -252,30 +253,39 @@ export function DynamicIsland() {
   const mini = phone && !expanded && stage === 0;
   const miniIcon = 20 * pk;
   const miniPad = 8 * pk;
-  // No máximo ~212 pt: cabe entre a hora e o sinal da barra de status do aparelho.
-  const miniCap = 212 * pk;
+  const miniFont = { fontSize: 12 * pk, lineHeight: 15 * pk };
+  // Ilha pequena: cresce até caber a nuvem e o texto inteiro, parado (sem rolar). No máximo
+  // ~320 pt; só passando disso o texto ganha reticências.
+  const miniCap = 320 * pk;
   // Sempre mostra o destino (ou o convite para escolher um): nunca fica só a nuvem.
   const miniText = shown.mini || 'Para onde vamos?';
-  const subText = shown.detail ? `${shown.sub} · ${shown.detail}` : shown.sub;
+  const miniGap = 8 * pk;
+  // Com a câmera no meio, nuvem à esquerda e texto à direita, lados iguais (a ilha cresce
+  // simétrica em volta do recorte).
   const miniSide = hw
-    ? Math.min(
-        miniText ? Math.max(miniIcon, miniTextW) + miniPad * 2 : miniIcon + miniPad * 1.5,
-        (miniCap - pillW) / 2,
-      )
+    ? Math.min(Math.max(miniIcon, miniTextW) + miniPad * 2, (miniCap - pillW) / 2)
     : 0;
   const miniW = hw
     ? pillW + miniSide * 2
-    : Math.min(
-        Math.max(miniIcon + miniPad * 2 + (miniText ? miniTextW + 8 * pk : 0), 100 * pk),
-        miniCap,
-      );
-  // Estágio médio do celular: faixa de cima (ícone + assunto) e uma linha com o título.
-  // Altura = recorte + uma linha, para não cobrir o que está logo abaixo (ver mediumBottom).
+    : Math.min(miniIcon + miniGap + miniTextW + miniPad * 2, miniCap);
+  // Estágio médio: faixa de cima (esquerda: ícone + assunto; direita: detalhe) e, embaixo, o
+  // título inteiro. Altura = recorte + uma linha, para não cobrir o que está logo abaixo.
   const medH = miniH + MEDIUM_ROW * pk;
-  const medW = Math.min(
-    Math.max(titleW + 28 * pk, hw ? Math.max(miniW, 236 * pk) : 190 * pk),
-    304 * pk,
-  );
+  const medLeftW = miniIcon + miniGap + subW;
+  const medCap = 330 * pk;
+  const medSide = hw
+    ? Math.min(Math.max(medLeftW, detailW) + miniPad * 2, (medCap - pillW) / 2)
+    : 0;
+  const medW = hw
+    ? Math.max(pillW + medSide * 2, Math.min(titleW + 28 * pk, medCap))
+    : Math.min(
+        Math.max(
+          medLeftW + (detailW ? detailW + miniGap * 2 : 0) + miniPad * 2,
+          titleW + 28 * pk,
+          190 * pk,
+        ),
+        medCap,
+      );
   const target = expanded
     ? { w: openW, h: Math.min(topPad + ISLAND_PAD * 2 + Math.max(contentH, 120), openCap) }
     : mini
@@ -447,7 +457,15 @@ export function DynamicIsland() {
               style={[styles.miniText, { fontSize: 12 * pk, lineHeight: 15 * pk }, styles.measure]}
               onLayout={(e) => setSubW(Math.ceil(e.nativeEvent.layout.width))}
             >
-              {subText}
+              {shown.sub}
+            </Text>
+            <Text
+              numberOfLines={1}
+              pointerEvents="none"
+              style={[styles.miniText, { fontSize: 12 * pk, lineHeight: 15 * pk }, styles.measure]}
+              onLayout={(e) => setDetailW(Math.ceil(e.nativeEvent.layout.width))}
+            >
+              {shown.detail ?? ''}
             </Text>
             <Text
               numberOfLines={1}
@@ -483,14 +501,13 @@ export function DynamicIsland() {
                 {phone ? (
                   <MediumPhone
                     shown={shown}
-                    subText={subText}
-                    subW={subW}
                     pk={pk}
                     w={medW}
                     bandH={miniH}
                     pillW={pillW}
                     iconSize={miniIcon}
                     pad={miniPad}
+                    side={medSide}
                   />
                 ) : (
                   <Lines shown={shown} still={still} />
@@ -512,30 +529,24 @@ export function DynamicIsland() {
                   <View
                     style={[
                       styles.miniInner,
-                      hw ? { width: miniW } : { gap: 8 * pk, paddingHorizontal: miniPad },
+                      hw ? { width: miniW } : { gap: miniGap, paddingHorizontal: miniPad },
                     ]}
                   >
                     <View style={hw ? { width: miniSide, alignItems: 'center' } : undefined}>
                       <Lead icon={shown.icon} size={miniIcon} />
                     </View>
                     {hw && <View style={{ width: pillW }} />}
-                    {hw ? (
-                      <View style={{ width: miniSide, alignItems: 'center' }}>
-                        <Ticker
-                          text={miniText}
-                          textW={miniTextW}
-                          width={miniSide - miniPad * 1.5}
-                          size={12 * pk}
-                        />
-                      </View>
-                    ) : (
-                      <Ticker
-                        text={miniText}
-                        textW={miniTextW}
-                        width={miniW - miniIcon - miniPad * 3 - 8 * pk}
-                        size={12 * pk}
-                      />
-                    )}
+                    <View
+                      style={
+                        hw
+                          ? { width: miniSide, paddingRight: miniPad, alignItems: 'center' }
+                          : { flexShrink: 1 }
+                      }
+                    >
+                      <Text numberOfLines={1} style={[styles.miniText, miniFont]}>
+                        {miniText}
+                      </Text>
+                    </View>
                   </View>
                 </Animated.View>
               </Pressable>
@@ -564,108 +575,61 @@ export function DynamicIsland() {
 /* ---------------- Ilha pequena e média do celular ---------------- */
 
 /**
- * Texto de uma linha que, quando não cabe, vai e volta devagar (o destino inteiro sempre
- * pode ser lido, mesmo entre a hora e o sinal do aparelho).
- */
-function Ticker({
-  text,
-  textW,
-  width,
-  size,
-}: {
-  text: string;
-  textW: number;
-  width: number;
-  size: number;
-}) {
-  const x = useRef(new Animated.Value(0)).current;
-  const over = Math.max(0, textW - width);
-  useEffect(() => {
-    x.setValue(0);
-    if (over < 2) return;
-    const move = (to: number) =>
-      Animated.timing(x, {
-        toValue: to,
-        duration: over * 45 + 500,
-        easing: Easing.inOut(Easing.quad),
-        useNativeDriver: false,
-      });
-    const loop = Animated.loop(
-      Animated.sequence([Animated.delay(900), move(-over), Animated.delay(900), move(0)]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [over, x]);
-  return (
-    <View style={{ width: Math.max(0, width), overflow: 'hidden' }}>
-      <Animated.View
-        style={{
-          width: Math.max(textW, width),
-          alignItems: over < 2 ? 'center' : 'flex-start',
-          transform: [{ translateX: x }],
-        }}
-      >
-        <Text
-          numberOfLines={1}
-          ellipsizeMode="clip"
-          style={[styles.miniText, { fontSize: size, lineHeight: size * 1.25 }]}
-        >
-          {text}
-        </Text>
-      </Animated.View>
-    </View>
-  );
-}
-
-/**
- * Estágio médio da ilha do celular: faixa de cima com o ícone e o assunto (à direita do
- * recorte da câmera, quando há) e, embaixo, uma linha com o título. Baixa de propósito, para
- * não cobrir o cartão ou o cabeçalho que fica logo abaixo.
+ * Estágio médio da ilha do celular: faixa de cima com o ícone + assunto à esquerda e o detalhe
+ * à direita (cada um de um lado do recorte da câmera, quando há) e, embaixo, o título inteiro.
+ * Baixa de propósito, para não cobrir o cartão ou o cabeçalho que fica logo abaixo.
  */
 function MediumPhone({
   shown,
-  subText,
-  subW,
   pk,
   w,
   bandH,
   pillW,
   iconSize,
   pad,
+  side,
 }: {
   shown: Shown;
-  subText: string;
-  subW: number;
   pk: number;
   w: number;
   bandH: number;
   pillW: number;
   iconSize: number;
   pad: number;
+  side: number;
 }) {
-  const side = pillW ? (w - pillW) / 2 : 0;
+  const font = { fontSize: 12 * pk, lineHeight: 15 * pk };
+  const left = (
+    <View style={styles.medLeft}>
+      <Lead icon={shown.icon} size={iconSize} />
+      <Text numberOfLines={1} style={[styles.miniText, font, { flexShrink: 1 }]}>
+        {shown.sub}
+      </Text>
+    </View>
+  );
+  const right = shown.detail ? (
+    <Text numberOfLines={1} style={[styles.miniText, font, styles.medDetail]}>
+      {shown.detail}
+    </Text>
+  ) : null;
   return (
     <View style={StyleSheet.absoluteFill}>
       <View style={[styles.medBand, { height: bandH }]}>
         {pillW ? (
           <View style={[styles.miniInner, { width: w }]}>
-            <View style={{ width: side, alignItems: 'center' }}>
-              <Lead icon={shown.icon} size={iconSize} />
+            <View style={{ width: side, paddingHorizontal: pad, alignItems: 'flex-start' }}>
+              {left}
             </View>
             <View style={{ width: pillW }} />
-            <View style={{ width: side, alignItems: 'center' }}>
-              <Ticker text={subText} textW={subW} width={side - pad * 1.5} size={12 * pk} />
+            <View style={{ width: side, paddingHorizontal: pad, alignItems: 'flex-end' }}>
+              {right}
             </View>
           </View>
         ) : (
-          <View style={[styles.miniInner, { gap: 8 * pk, paddingHorizontal: pad }]}>
-            <Lead icon={shown.icon} size={iconSize} />
-            <Ticker
-              text={subText}
-              textW={subW}
-              width={w - iconSize - pad * 3 - 8 * pk}
-              size={12 * pk}
-            />
+          <View style={[styles.miniInner, { width: w, paddingHorizontal: pad, gap: 8 * pk }]}>
+            {left}
+            <View style={{ flex: 1 }} />
+            {right}
           </View>
         )}
       </View>
@@ -1135,6 +1099,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-start',
   },
+  medLeft: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+  medDetail: { color: 'rgba(255,255,255,0.7)', flexShrink: 1 },
   miniPress: { position: 'absolute', top: 0, left: 0, right: 0 },
   miniRow: { alignItems: 'center', justifyContent: 'center' },
   miniInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },

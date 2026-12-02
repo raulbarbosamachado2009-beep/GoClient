@@ -175,7 +175,7 @@ function useSizes() {
     phone,
     k,
     // Lista um pouco mais estreita, para a conversa ganhar espaço.
-    list: phone ? 0 : 600,
+    list: phone ? 0 : 648,
     // Multimídia: a página vai até o pé da tela. O menu fica pequeno no canto de baixo à
     // esquerda, por cima da lista de conversas (rodada 5, 02/12/2026): o fim das listas deixa
     // espaço para ele e a barra de escrever volta para o rodapé da conversa.

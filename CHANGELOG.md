@@ -41,6 +41,17 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 
 ## Mudanças
 
+### 2026-12-02 21:00 — Rodada 10 (ilha estática, onboarding e login refeitos)
+
+Pedido do usuário (02/12, com 5 imagens). Só no Preview, mesma branch.
+
+- **Ilha pequena parada** (`shell/dynamic-island.tsx`): saiu o carrossel (`Ticker`). A ilha cresce (até ~320 pt) para caber a nuvem e o texto inteiro, sem rolar; só passando disso ganha reticências.
+- **Ilha média reorganizada:** ícone + assunto à esquerda, detalhe à direita (um de cada lado da câmera) e o título inteiro embaixo. O aviso do WhatsApp ficou: logo + "WhatsApp", remetente e a mensagem.
+- **Mapa do celular sem painel na ilha** quando não há cliente (a aba puxável já faz busca e rotas).
+- **WhatsApp (multimídia):** lista de conversas um pouco mais larga (648), para o menu do canto cobrir só a lista.
+- **Onboarding (multimídia):** cartão claro à direita (sem fio azul cortado), texto à esquerda, fundo aurora; as páginas seguem o tema (a abertura com o logo continua preta). Sem faixa preta no topo do celular.
+- **Login (celular e multimídia):** celular com a marca em cima e as ações embaixo, ao alcance do polegar; multimídia com a marca à esquerda e as ações num cartão à direita. Sem faixa preta no topo.
+
 ### 2026-12-02 20:40 — Rodada 9 (ilha do celular refinada)
 
 Pedido do usuário (02/12, com 4 imagens). Só no Preview, mesma branch.

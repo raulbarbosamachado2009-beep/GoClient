@@ -71,201 +71,213 @@ function MorphLogin({
 
   // Nuvem: grande na escolha, menor e mais acima nos campos (a caixa encolhe junto, então
   // tudo abaixo sobe sem corte).
-  const big = phone ? 230 : 210;
-  const small = phone ? 150 : 110;
+  const big = phone ? 200 : 260;
+  // Na multimídia a nuvem fica do mesmo tamanho (a caixa de ações é que muda).
+  const small = phone ? 120 : 260;
   const boxH = (s: number) => s * 0.74 + spacing[4];
   const [focused, setFocused] = useState(false);
 
   return (
-    <View style={[styles.page, { paddingBottom: insets.bottom }]}>
+    <View style={[styles.page, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <AuroraBackground />
-      <View style={[styles.column, phone ? styles.columnPhone : styles.columnCar]}>
-        <Animated.View
-          style={{
-            height: p.interpolate({ inputRange: [0, 1], outputRange: [boxH(big), boxH(small)] }),
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
+      <View style={phone ? styles.layoutPhone : styles.layoutCar}>
+        <View style={phone ? styles.brandPhone : styles.brandCar}>
           <Animated.View
             style={{
-              transform: [
-                { scale: p.interpolate({ inputRange: [0, 1], outputRange: [1, small / big] }) },
-              ],
+              height: p.interpolate({ inputRange: [0, 1], outputRange: [boxH(big), boxH(small)] }),
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
-            <LogoMark size={big} />
-          </Animated.View>
-        </Animated.View>
-
-        {/* Título e texto: um troca pelo outro no mesmo lugar. */}
-        <View style={{ marginTop: spacing[4] }}>
-          <CopyBlock
-            v={back}
-            title="Venda mais em cada visita"
-            text="Entre para ver seus clientes, produtos e rotas no carro e no celular."
-          />
-          <View style={StyleSheet.absoluteFill} pointerEvents="none">
-            <CopyBlock
-              v={fwd}
-              title="Entre com seu e-mail"
-              text="Use a mesma conta do GoClient no celular e no carro."
-            />
-          </View>
-        </View>
-
-        <View style={{ height: spacing[10] }} />
-
-        <Collapse v={fwd}>
-          <Text
-            variant="subhead"
-            tone="secondary"
-            style={[styles.label, { marginBottom: spacing[2] }]}
-          >
-            E-mail
-          </Text>
-        </Collapse>
-
-        {/* O botão "Continuar com e-mail" vira o campo de e-mail. */}
-        <Animated.View
-          style={[
-            styles.morph,
-            {
-              borderRadius: p.interpolate({
-                inputRange: [0, 1],
-                outputRange: [FIELD_H / 2, FIELD_R],
-              }),
-              backgroundColor: p.interpolate({
-                inputRange: [0, 1],
-                outputRange: [c.text, c.grouped],
-              }),
-              borderColor: focused
-                ? c.accent
-                : p.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: ['rgba(0,0,0,0)', c.separator],
-                  }),
-            },
-          ]}
-        >
-          <Animated.View
-            pointerEvents={email ? 'none' : 'auto'}
-            style={[
-              StyleSheet.absoluteFill,
-              {
-                opacity: p.interpolate({
-                  inputRange: [0, 0.35],
-                  outputRange: [1, 0],
-                  extrapolate: 'clamp',
-                }),
+            <Animated.View
+              style={{
                 transform: [
-                  {
-                    scale: p.interpolate({
-                      inputRange: [0, 0.35],
-                      outputRange: [1, 0.94],
-                      extrapolate: 'clamp',
-                    }),
-                  },
+                  { scale: p.interpolate({ inputRange: [0, 1], outputRange: [1, small / big] }) },
                 ],
-              },
-            ]}
-          >
-            <Touchable
-              accessibilityRole="button"
-              onPress={() => setStage('email')}
-              scaleTo={0.97}
-              style={styles.morphButton}
+              }}
             >
-              <Icon name="mail" size={34} color={c.background} />
-              <Text variant="title2" color={c.background} style={{ fontSize: 32, lineHeight: 38 }}>
-                Continuar com e-mail
-              </Text>
-            </Touchable>
+              <LogoMark size={big} />
+            </Animated.View>
           </Animated.View>
-          <Animated.View
-            pointerEvents={email ? 'auto' : 'none'}
-            style={[
-              styles.morphField,
-              {
-                opacity: p.interpolate({
-                  inputRange: [0.45, 1],
-                  outputRange: [0, 1],
-                  extrapolate: 'clamp',
-                }),
-                transform: [
-                  {
-                    translateX: p.interpolate({
-                      inputRange: [0.45, 1],
-                      outputRange: [16, 0],
-                      extrapolate: 'clamp',
-                    }),
-                  },
-                ],
-              },
-            ]}
-          >
-            <Icon name="mail-outline" size={36} color={focused ? c.accent : c.textSecondary} />
-            <TextInput
-              ref={input}
-              accessibilityLabel="E-mail"
-              placeholder="nome@empresa.com.br"
-              placeholderTextColor={c.textTertiary}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              onFocus={() => setFocused(true)}
-              onBlur={() => setFocused(false)}
-              style={[
-                type.body,
-                styles.input,
-                { color: c.text },
-                (Platform.OS === 'web' ? { outlineStyle: 'none' } : null) as object,
-              ]}
+
+          {/* Título e texto: um troca pelo outro no mesmo lugar. */}
+          <View style={{ marginTop: spacing[4] }}>
+            <CopyBlock
+              v={back}
+              title="Venda mais em cada visita"
+              text="Entre para ver seus clientes, produtos e rotas no carro e no celular."
             />
-          </Animated.View>
-        </Animated.View>
-
-        {/* Senha, Entrar e os links entram abrindo espaço (na volta, recolhem). */}
-        <Collapse v={fwd} delay={0.15}>
-          <View style={{ paddingTop: spacing[5] }}>
-            <Field label="Senha" icon="lock-closed-outline" placeholder="Sua senha" secure />
-          </View>
-        </Collapse>
-        <Collapse v={fwd} delay={0.25}>
-          <View style={{ paddingTop: spacing[8] }}>
-            <PillButton label="Entrar" onPress={enter} />
-          </View>
-        </Collapse>
-        <Collapse v={fwd} delay={0.3}>
-          <View style={[styles.links, { paddingTop: spacing[3] }]}>
-            <LinkButton label="Voltar" onPress={() => setStage('start')} />
-            <LinkButton label="Esqueci minha senha" onPress={() => {}} />
-          </View>
-        </Collapse>
-
-        {/* Código QR só faz sentido na central multimídia: no celular, o login é direto. */}
-        {!phone && (
-          <Collapse v={back}>
-            <View style={{ paddingTop: spacing[3] }}>
-              <PillButton
-                label="Entrar com o celular"
-                variant="secondary"
-                icon={<Icon name="qr-code" size={32} color={c.text} />}
-                onPress={() => setStage('qr')}
+            <View style={StyleSheet.absoluteFill} pointerEvents="none">
+              <CopyBlock
+                v={fwd}
+                title="Entre com seu e-mail"
+                text="Use a mesma conta do GoClient no celular e no carro."
               />
             </View>
-          </Collapse>
-        )}
-        <Collapse v={back}>
-          <View style={[styles.legal, { paddingTop: spacing[5] }]}>
-            <Text variant="caption" tone="tertiary" style={styles.legalText}>
-              Política de privacidade
-            </Text>
-            <Text variant="caption" tone="tertiary" style={styles.legalText}>
-              Termos de uso
-            </Text>
           </View>
-        </Collapse>
+        </View>
+        <View
+          style={
+            phone
+              ? styles.actionsPhone
+              : [styles.actionsCar, { backgroundColor: c.background, borderColor: c.separator }]
+          }
+        >
+          <Collapse v={fwd}>
+            <Text
+              variant="subhead"
+              tone="secondary"
+              style={[styles.label, { marginBottom: spacing[2] }]}
+            >
+              E-mail
+            </Text>
+          </Collapse>
+
+          {/* O botão "Continuar com e-mail" vira o campo de e-mail. */}
+          <Animated.View
+            style={[
+              styles.morph,
+              {
+                borderRadius: p.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [FIELD_H / 2, FIELD_R],
+                }),
+                backgroundColor: p.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [c.text, c.grouped],
+                }),
+                borderColor: focused
+                  ? c.accent
+                  : p.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: ['rgba(0,0,0,0)', c.separator],
+                    }),
+              },
+            ]}
+          >
+            <Animated.View
+              pointerEvents={email ? 'none' : 'auto'}
+              style={[
+                StyleSheet.absoluteFill,
+                {
+                  opacity: p.interpolate({
+                    inputRange: [0, 0.35],
+                    outputRange: [1, 0],
+                    extrapolate: 'clamp',
+                  }),
+                  transform: [
+                    {
+                      scale: p.interpolate({
+                        inputRange: [0, 0.35],
+                        outputRange: [1, 0.94],
+                        extrapolate: 'clamp',
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            >
+              <Touchable
+                accessibilityRole="button"
+                onPress={() => setStage('email')}
+                scaleTo={0.97}
+                style={styles.morphButton}
+              >
+                <Icon name="mail" size={34} color={c.background} />
+                <Text
+                  variant="title2"
+                  color={c.background}
+                  style={{ fontSize: 32, lineHeight: 38 }}
+                >
+                  Continuar com e-mail
+                </Text>
+              </Touchable>
+            </Animated.View>
+            <Animated.View
+              pointerEvents={email ? 'auto' : 'none'}
+              style={[
+                styles.morphField,
+                {
+                  opacity: p.interpolate({
+                    inputRange: [0.45, 1],
+                    outputRange: [0, 1],
+                    extrapolate: 'clamp',
+                  }),
+                  transform: [
+                    {
+                      translateX: p.interpolate({
+                        inputRange: [0.45, 1],
+                        outputRange: [16, 0],
+                        extrapolate: 'clamp',
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            >
+              <Icon name="mail-outline" size={36} color={focused ? c.accent : c.textSecondary} />
+              <TextInput
+                ref={input}
+                accessibilityLabel="E-mail"
+                placeholder="nome@empresa.com.br"
+                placeholderTextColor={c.textTertiary}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                onFocus={() => setFocused(true)}
+                onBlur={() => setFocused(false)}
+                style={[
+                  type.body,
+                  styles.input,
+                  { color: c.text },
+                  (Platform.OS === 'web' ? { outlineStyle: 'none' } : null) as object,
+                ]}
+              />
+            </Animated.View>
+          </Animated.View>
+
+          {/* Senha, Entrar e os links entram abrindo espaço (na volta, recolhem). */}
+          <Collapse v={fwd} delay={0.15}>
+            <View style={{ paddingTop: spacing[5] }}>
+              <Field label="Senha" icon="lock-closed-outline" placeholder="Sua senha" secure />
+            </View>
+          </Collapse>
+          <Collapse v={fwd} delay={0.25}>
+            <View style={{ paddingTop: spacing[8] }}>
+              <PillButton label="Entrar" onPress={enter} />
+            </View>
+          </Collapse>
+          <Collapse v={fwd} delay={0.3}>
+            <View style={[styles.links, { paddingTop: spacing[3] }]}>
+              <LinkButton label="Voltar" onPress={() => setStage('start')} />
+              <LinkButton label="Esqueci minha senha" onPress={() => {}} />
+            </View>
+          </Collapse>
+
+          {/* Código QR só faz sentido na central multimídia: no celular, o login é direto. */}
+          {!phone && (
+            <Collapse v={back}>
+              <View style={{ paddingTop: spacing[3] }}>
+                <PillButton
+                  label="Entrar com o celular"
+                  variant="secondary"
+                  icon={<Icon name="qr-code" size={32} color={c.text} />}
+                  onPress={() => setStage('qr')}
+                />
+              </View>
+            </Collapse>
+          )}
+          <Collapse v={back}>
+            <View style={[styles.legal, { paddingTop: spacing[5] }]}>
+              <Text variant="caption" tone="tertiary" style={styles.legalText}>
+                Política de privacidade
+              </Text>
+              <Text variant="caption" tone="tertiary" style={styles.legalText}>
+                Termos de uso
+              </Text>
+            </View>
+          </Collapse>
+        </View>
       </View>
     </View>
   );
@@ -506,9 +518,27 @@ const FIELD_R = 28;
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  column: { flex: 1, alignSelf: 'center', width: '100%', justifyContent: 'center' },
-  columnPhone: { paddingHorizontal: 48 },
-  columnCar: { maxWidth: 760, paddingVertical: spacing[8] },
+  // Celular: marca em cima (centralizada no espaço que sobra) e ações na parte de baixo, ao
+  // alcance do polegar. Multimídia: marca à esquerda e as ações num cartão à direita.
+  layoutPhone: { flex: 1, paddingHorizontal: 48 },
+  brandPhone: { flex: 1, justifyContent: 'center' },
+  actionsPhone: { paddingBottom: spacing[8] },
+  layoutCar: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 96,
+    paddingHorizontal: 120,
+    paddingVertical: spacing[8],
+  },
+  brandCar: { flex: 1, justifyContent: 'center' },
+  actionsCar: {
+    width: 660,
+    padding: 48,
+    borderRadius: 56,
+    borderWidth: 2,
+    justifyContent: 'center',
+  },
   titlePhone: { fontSize: 56, lineHeight: 62, letterSpacing: -0.8 },
   titleCar: { fontSize: 64, lineHeight: 70, letterSpacing: -1 },
   text: { fontSize: 30, lineHeight: 39 },

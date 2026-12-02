@@ -311,7 +311,8 @@ export default function MapScreen() {
       arrivedAt={arrivedAt}
       starting={stops.starting !== null}
       calculating={live && !!client && !shownRoute && !!position}
-      panel={islandPanel}
+      // Celular sem cliente: sem painel (a aba puxável já faz a busca e as rotas).
+      panel={phone && !client ? undefined : islandPanel}
     />
   );
 
