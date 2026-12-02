@@ -92,11 +92,8 @@ export default function MapScreen() {
   // Navegação dentro do GoClient (voz e câmera seguindo o carro).
   const [navigating, setNavigating] = useState(false);
   const [arrivedAt, setArrivedAt] = useState<string | null>(null);
-  // Coluna da direita (multimídia): o início do "Para onde vamos?" é baixo e o WhatsApp
-  // cresce; escolher cliente ou rota (ou ter um destino) aumenta o cartão de baixo.
-  const [, setWelcomeCompact] = useState(true);
-  const [homeH, setHomeH] = useState(0);
-  // Altura do cartão de destino único (medida uma vez e guardada para as próximas).
+  // Coluna da direita (multimídia): o cartão de baixo fica do tamanho do conteúdo (medido
+  // por ele e guardado para as próximas vezes); listas usam a altura toda (FULL).
   const [fitH, setFitH] = useState(savedFit);
   const setFit = useCallback((h: number) => {
     savedFit = h;
@@ -132,7 +129,6 @@ export default function MapScreen() {
   // usuário a escolher para onde ir.
   const client =
     mode === 'day' ? (routeClients[wrap(stop, routeClients.length)] as MockClient) : picked;
-  const single = !!client && !(mode === 'day' && routeClients.length > 1);
 
   const pins: MapPin[] =
     mode === 'explore'
@@ -392,11 +388,11 @@ export default function MapScreen() {
     );
   }
 
-  // Multimídia: painel de bordo — o mapa num quadro arredondado à esquerda e, à direita, a
-  // coluna com o cartão do destino/cliente.
+  // Multimídia (02/12/2026): o mapa ocupa a tela inteira, por trás da barra lateral e até as
+  // bordas, e os cartões (busca, WhatsApp e cliente) flutuam por cima dele.
   return (
     <View style={{ flex: 1 }}>
-      <View style={[styles.mapPanel, { backgroundColor: c.fill }]}>
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: c.fill }]}>
         <BlurArea targetRef={mapArea} style={StyleSheet.absoluteFill}>
           {live ? (
             <LiveMap
@@ -406,16 +402,17 @@ export default function MapScreen() {
               path={shownRoute?.path ?? []}
               pins={pins}
               follow={navigating}
-              // Em rota a orientação ocupa o topo do quadro: o botão desce para baixo dela.
-              controlsTop={mode === 'explore' ? layout.gutter : 172}
+              // Em rota a orientação ocupa o topo: o botão desce para baixo dela.
+              controlsTop={mode === 'explore' ? layout.gutter : 196}
             />
           ) : (
-            <PannableMap mode={mode} focus={{ x: target.x, y: target.y }} />
+            // O ponto de interesse fica no meio da área livre (entre a barra lateral e a
+            // coluna de cartões), não no meio da tela.
+            <PannableMap mode={mode} focus={{ x: target.x + FOCUS_SHIFT, y: target.y }} />
           )}
         </BlurArea>
       </View>
-      {/* Os cartões por cima desfocam o mapa (no Android, ver ui/blur-target.tsx). Ficam fora
-          do quadro recortado: o desfoque da Web perde os cantos dentro de um recorte. */}
+      {/* Os cartões por cima desfocam o mapa (no Android, ver ui/blur-target.tsx). */}
       <View pointerEvents="box-none" style={styles.mapOverlay}>
         <BlurTargetProvider value={mapArea}>
           {/* Entrar ou sair de uma rota: a busca e os controles da viagem trocam com fade. */}
@@ -440,64 +437,56 @@ export default function MapScreen() {
         </BlurTargetProvider>
       </View>
 
-      {/* Coluna da direita: WhatsApp em cima e destino embaixo, sempre ocupando a coluna
-          inteira. Com "Para onde vamos?" (cartão baixo) o WhatsApp cresce; ao escolher cliente
-          ou rota (cartão alto) ele encolhe. Os dois mudam de forma juntos. */}
-      <View style={styles.side}>
-        <MorphColumn
-          top={<WhatsAppCard />}
-          // O WhatsApp fica sempre no tamanho de painel (pedido do usuário, 27/11): o cartão
-          // de escolher cliente ou rota leva o resto da coluna.
-          compact={false}
-          compactHeight={homeH > 0 ? homeH + spacing[6] * 2 : 0}
-          // Destino único (um cliente só): pouca informação, então o cartão fica do tamanho
-          // dela (pedido de 27/11/2026).
-          fit={single ? fitH : 0}
-        >
-          {/* Trocar de cartão (entrar ou sair de uma rota, ir para outra parada) desliza: o
-            atual sai e o novo entra, sem corte seco. */}
-          <Swap
-            id={client ? `${mode}:${client.id}` : 'welcome'}
-            index={client ? (mode === 'day' ? wrap(stop, routeClients.length) + 1 : 1) : 0}
-            style={{ flex: 1 }}
-          >
-            {client ? (
-              <ClientCard
-                key={client.id}
-                client={client}
-                mode={mode}
-                stopLabel={stopLabel}
-                queue={mode === 'day' ? routeClients : []}
-                current={wrap(stop, routeClients.length)}
-                onPick={setStop}
-                onReorder={
-                  mode === 'day' && canReorder
-                    ? (ids) => {
-                        stops.reorder(ids);
-                        setStop(Math.max(0, ids.indexOf(client.id)));
-                      }
-                    : undefined
-                }
-                // Setas só na rota do dia com mais de uma parada (destino único não tem).
-                onNext={
-                  mode === 'day' && routeClients.length > 1
-                    ? () => setStop((s) => s + 1)
-                    : undefined
-                }
-                onPrevious={
-                  mode === 'day' && routeClients.length > 1
-                    ? () => setStop((s) => s - 1)
-                    : undefined
-                }
-                trip={trip}
-                onClose={() => mapNav()}
-                onFit={setFit}
-              />
-            ) : (
-              <WelcomeCard onCompact={setWelcomeCompact} onHomeHeight={setHomeH} />
-            )}
-          </Swap>
-        </MorphColumn>
+      {/* Coluna da direita, flutuando sobre o mapa: WhatsApp em cima (tamanho de painel) e o
+          cartão do destino embaixo, do tamanho do conteúdo. Entre os dois aparece o mapa. */}
+      <View style={styles.side} pointerEvents="box-none">
+        <BlurTargetProvider value={mapArea}>
+          <FloatColumn top={<WhatsAppCard />} fit={fitH}>
+            {/* Trocar de cartão (entrar ou sair de uma rota, ir para outra parada) desliza: o
+              atual sai e o novo entra, sem corte seco. */}
+            <Swap
+              id={client ? `${mode}:${client.id}` : 'welcome'}
+              index={client ? (mode === 'day' ? wrap(stop, routeClients.length) + 1 : 1) : 0}
+              style={{ flex: 1 }}
+            >
+              {client ? (
+                <ClientCard
+                  key={client.id}
+                  client={client}
+                  mode={mode}
+                  stopLabel={stopLabel}
+                  queue={mode === 'day' ? routeClients : []}
+                  current={wrap(stop, routeClients.length)}
+                  onPick={setStop}
+                  onReorder={
+                    mode === 'day' && canReorder
+                      ? (ids) => {
+                          stops.reorder(ids);
+                          setStop(Math.max(0, ids.indexOf(client.id)));
+                        }
+                      : undefined
+                  }
+                  // Setas só na rota do dia com mais de uma parada (destino único não tem).
+                  onNext={
+                    mode === 'day' && routeClients.length > 1
+                      ? () => setStop((s) => s + 1)
+                      : undefined
+                  }
+                  onPrevious={
+                    mode === 'day' && routeClients.length > 1
+                      ? () => setStop((s) => s - 1)
+                      : undefined
+                  }
+                  trip={trip}
+                  onClose={() => mapNav()}
+                  onFit={setFit}
+                />
+              ) : (
+                <WelcomeCard onFit={setFit} />
+              )}
+            </Swap>
+          </FloatColumn>
+        </BlurTargetProvider>
       </View>
       <RouteLoading show={stops.starting !== null} />
       <ShareHost />
@@ -916,47 +905,30 @@ function WhatsAppCard() {
   );
 }
 
+/** Altura "toda a coluna" para cartões com listas (escolher cliente, rotas, Situação). */
+const FULL = 100_000;
+
 /**
- * Coluna da direita: cartão do WhatsApp em cima e o cartão de vidro do destino embaixo,
- * sempre preenchendo a coluna de cima a baixo. Quando o destino fica baixo ("Para onde
- * vamos?"), o WhatsApp cresce e ocupa o resto; quando o destino precisa de espaço (escolher
- * cliente, rotas, um destino), o WhatsApp volta ao tamanho de painel. As duas formas andam
- * juntas (altura e cantos) e um desfoque de movimento passa pelas duas no meio da troca. O
- * conteúdo do destino é montado já no tamanho final e a casca recorta, para nada se espremer
- * durante a animação.
+ * Coluna da direita da multimídia (02/12/2026), flutuando sobre o mapa em tela cheia: o
+ * cartão do WhatsApp em cima, no tamanho de painel, e o cartão do destino embaixo, do
+ * tamanho do conteúdo (`fit`, medido pelo próprio cartão). Listas pedem `FULL` e o cartão
+ * cresce até o WhatsApp. Entre os dois aparece o mapa. A troca de altura anima a casca; o
+ * conteúdo é montado já no tamanho final e a casca recorta, para nada se espremer.
  */
-function MorphColumn({
-  compact,
-  compactHeight,
-  fit = 0,
-  top,
-  children,
-}: {
-  compact: boolean;
-  compactHeight: number;
-  /** Altura do conteúdo (destino único): o cartão fica só desse tamanho, embaixo, e o
-   * WhatsApp cresce e ocupa o resto da coluna com as últimas conversas. */
-  fit?: number;
-  top: ReactNode;
-  children: ReactNode;
-}) {
+function FloatColumn({ fit, top, children }: { fit: number; top: ReactNode; children: ReactNode }) {
   const c = useColors();
   const [total, setTotal] = useState(0);
   const gap = layout.gutter;
-  // Destino alto: o WhatsApp fica no tamanho de painel e o destino leva o resto.
-  const big = Math.max(total - WA_H - gap, 0);
-  // Início: o destino fica baixo, mas nunca deixa o WhatsApp passar de WA_HOME (divisão
-  // parecida com a do CarPlay: cartão de cima menor, o de baixo maior).
-  const small =
-    compactHeight > 0 ? Math.min(Math.max(compactHeight, total - gap - WA_HOME), big) : big;
-  const target = fit > 0 ? Math.min(fit, big) : compact ? small : big;
-  const h = useRef(new Animated.Value(0)).current;
+  const max = Math.max(total - WA_H - gap, 0);
+  // Antes da primeira medida o cartão fica escondido (sem pular de tamanho ao abrir).
+  const target = fit > 0 ? Math.min(fit + 2, max) : 0;
+  const h = useRef(new Animated.Value(target)).current;
   const m = useRef(new Animated.Value(0)).current;
-  const first = useRef(true);
+  const shown = useRef(target > 0);
   useEffect(() => {
-    if (!total) return;
-    if (first.current) {
-      first.current = false;
+    if (!total || target <= 0) return;
+    if (!shown.current) {
+      shown.current = true;
       h.setValue(target);
       return;
     }
@@ -964,44 +936,45 @@ function MorphColumn({
     Animated.parallel([
       Animated.timing(h, {
         toValue: target,
-        duration: 560,
+        duration: 480,
         easing: appleEase,
         useNativeDriver: false,
       }),
-      Animated.timing(m, { toValue: 1, duration: 560, useNativeDriver: false }),
+      Animated.timing(m, { toValue: 1, duration: 480, useNativeDriver: false }),
     ]).start();
   }, [target, total, h, m]);
-  const topH = Animated.add(total - gap, Animated.multiply(h, -1));
   const { live: blurLive, filter: webBlur, opacity: blurO } = useMotionBlur(m, 6);
-  const pulse = blurLive ? (
-    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: blurO }]}>
-      <Blur radius={18} tint={c.material.tint} />
-    </Animated.View>
-  ) : null;
   return (
-    <View style={{ flex: 1 }} onLayout={(e) => setTotal(e.nativeEvent.layout.height)}>
+    <View
+      style={{ flex: 1 }}
+      pointerEvents="box-none"
+      onLayout={(e) => setTotal(e.nativeEvent.layout.height)}
+    >
       {total > 0 && (
         <>
           <Appear delay={160} distance={40} fade={false}>
-            <Animated.View style={[styles.waShell, { height: topH }]}>
-              <Animated.View style={[{ flex: 1 }, webBlur as object]}>{top}</Animated.View>
-              {pulse}
-            </Animated.View>
+            <View style={[styles.waShell, styles.floatShadow, { height: WA_H }]}>{top}</View>
           </Appear>
+          {/* O espaço entre os cartões é do mapa: toques passam para ele. */}
+          <View style={{ flex: 1 }} pointerEvents="none" />
           <Animated.View
-            style={[styles.morph, { height: h, marginTop: gap, borderColor: c.material.border }]}
+            style={[
+              styles.morph,
+              styles.floatShadow,
+              { height: h, borderColor: c.material.border, opacity: target > 0 ? 1 : 0 },
+            ]}
           >
-            <Blur radius={44} tint={c.material.tint} />
+            <Blur radius={30} tint={c.material.tint} />
             <View style={[StyleSheet.absoluteFill, { backgroundColor: c.material.fallback }]} />
-            <Animated.View
-              style={[
-                { height: fit > 0 ? target : compact ? Math.max(target, 1) : big },
-                webBlur as object,
-              ]}
-            >
-              {children}
-            </Animated.View>
-            {pulse}
+            <Animated.View style={[{ height: max }, webBlur as object]}>{children}</Animated.View>
+            {blurLive ? (
+              <Animated.View
+                pointerEvents="none"
+                style={[StyleSheet.absoluteFill, { opacity: blurO }]}
+              >
+                <Blur radius={18} tint={c.material.tint} />
+              </Animated.View>
+            ) : null}
           </Animated.View>
         </>
       )}
@@ -1063,12 +1036,11 @@ function ClientCard({
   // Situação do cliente (quanto deve e por quê), no lugar de "Última venda" e "Histórico"
   // (pedido do usuário em 01/12/2026).
   const [sit, setSit] = useState(false);
-  // Destino único: a Situação pode ser longa (várias vendas com parcelas), então o cartão
-  // cresce até o máximo da coluna e a Situação rola por dentro. Ao voltar, mede de novo.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: só quando abre a Situação
-  useEffect(() => {
-    if (sit && queue.length <= 1) onFit?.(100_000);
-  }, [sit]);
+  // A Situação e a Lista também ficam do tamanho do conteúdo; quando passam da coluna, o
+  // cartão para no máximo e elas rolam por dentro. Ao voltar, o cartão mede de novo.
+  // Bordas do cartão em volta da rolagem: margem interna (e, na rota, a linha de cima).
+  const chrome = spacing[6] * 2 + (queue.length > 1 ? 64 - spacing[2] + spacing[4] : 0);
+  const fitScroll = (_w: number, h: number) => onFit?.(Math.ceil(h) + chrome);
   const [dragging, setDragging] = useState(false);
   const lockScroll = useCallback((locked: boolean) => setDragging(locked), []);
   const tile = c.mode === 'dark' ? 'rgba(255,255,255,0.1)' : '#FFFFFF';
@@ -1096,7 +1068,7 @@ function ClientCard({
       >
         <Swap id={sit ? 'sit' : 'card'} index={sit ? 1 : 0} style={sit ? { flex: 1 } : undefined}>
           {sit ? (
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <ScrollView showsVerticalScrollIndicator={false} onContentSizeChange={fitScroll}>
               <Situation
                 client={client}
                 tile={tile}
@@ -1186,8 +1158,12 @@ function ClientCard({
     );
   }
 
+  const full = list || sit;
   return (
-    <View style={styles.compact}>
+    <View
+      style={[styles.compact, full && { flex: 1 }]}
+      onLayout={full ? undefined : (e) => onFit?.(Math.ceil(e.nativeEvent.layout.height))}
+    >
       <View style={styles.compactTop}>
         {hasQueue ? (
           <Touchable
@@ -1225,10 +1201,10 @@ function ClientCard({
       <Swap
         id={list ? 'list' : sit ? 'sit' : 'card'}
         dir={list || sit ? 1 : -1}
-        style={{ flex: 1 }}
+        style={full ? { flex: 1 } : undefined}
       >
         {sit && !list ? (
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <ScrollView showsVerticalScrollIndicator={false} onContentSizeChange={fitScroll}>
             <Situation
               client={client}
               tile={tile}
@@ -1240,6 +1216,7 @@ function ClientCard({
           // Fila da rota: tocar vai para a parada; a alça (≡) arrasta para mudar a ordem.
           <SheetLock.Provider value={lockScroll}>
             <ScrollView
+              onContentSizeChange={fitScroll}
               scrollEnabled={!dragging}
               showsVerticalScrollIndicator={false}
               contentContainerStyle={{ paddingBottom: spacing[2] }}
@@ -1339,13 +1316,10 @@ function ClientCard({
  * só escolhe um cliente ou começa uma rota montada no celular.
  */
 function WelcomeCard({
-  onCompact,
-  onHomeHeight,
+  onFit,
 }: {
-  /** O cartão fica baixo (só o início) ou cresce (listas de clientes e rotas). */
-  onCompact: (compact: boolean) => void;
-  /** Altura do conteúdo do início, para o cartão ter só esse tamanho. */
-  onHomeHeight: (h: number) => void;
+  /** Altura do cartão: a do conteúdo no início; `FULL` nas listas de clientes e rotas. */
+  onFit: (h: number) => void;
 }) {
   const stops = useStops();
   const [view, setView] = useState<'home' | 'pick' | 'routes'>('home');
@@ -1354,7 +1328,9 @@ function WelcomeCard({
   const [dragging, setDragging] = useState(false);
   const count = stops.saved.length;
   // biome-ignore lint/correctness/useExhaustiveDependencies: avisa só na troca de tela
-  useEffect(() => onCompact(view === 'home'), [view]);
+  useEffect(() => {
+    if (view !== 'home') onFit(FULL);
+  }, [view]);
   // Mesma transição da aba "Rotas" do celular: o atual sai deslizando e o novo entra.
   return (
     <View style={styles.welcome}>
@@ -1389,10 +1365,10 @@ function WelcomeCard({
             </SheetLock.Provider>
           </>
         ) : (
-          // Só o título e as opções: o cartão fica baixo e o WhatsApp ocupa o resto em cima.
+          // Só o título e as opções: o cartão fica do tamanho deles e o mapa aparece em cima.
           <View
-            style={{ flex: 1, gap: spacing[6], justifyContent: 'space-between' }}
-            onLayout={(e) => onHomeHeight(e.nativeEvent.layout.height)}
+            style={{ gap: spacing[6] }}
+            onLayout={(e) => onFit(Math.ceil(e.nativeEvent.layout.height) + spacing[6] * 2)}
           >
             <View style={{ gap: spacing[2] }}>
               <Text variant="largeTitle" style={{ fontSize: 50, lineHeight: 58 }}>
@@ -1449,10 +1425,12 @@ const SIDE_W = 600;
 /** Cartão do WhatsApp no tamanho de painel (quando o cartão de baixo cresce). */
 const WA_H = 136;
 let savedFit = 0;
-/** Altura do cartão do WhatsApp no início ("Para onde vamos?"). */
-const WA_HOME = 300;
 const WA_R = 48;
-const MAP_R = layout.pageRadius;
+/**
+ * Mapa em tela cheia (multimídia): quanto o foco anda para a direita para o ponto de
+ * interesse ficar no meio da área livre, entre a barra lateral e a coluna de cartões.
+ */
+const FOCUS_SHIFT = (SIDE_W + layout.gutter * 2 - LEFT) / 2;
 
 /** Celular em pé: busca/orientação no topo, cartão embaixo (acima das abas). */
 const PHONE = StyleSheet.create({
@@ -1464,15 +1442,6 @@ const styles = StyleSheet.create({
   placeIcon: { width: 132, height: 132, alignItems: 'center', justifyContent: 'center' },
   topLeft: { position: 'absolute', top: layout.gutter, left: layout.gutter },
   bottomLeft: { position: 'absolute', bottom: layout.gutter, left: layout.gutter },
-  mapPanel: {
-    position: 'absolute',
-    top: layout.gutter,
-    bottom: layout.gutter,
-    left: LEFT,
-    right: SIDE_W + layout.gutter * 2,
-    borderRadius: MAP_R,
-    overflow: 'hidden',
-  },
   mapOverlay: {
     position: 'absolute',
     top: layout.gutter,
@@ -1537,7 +1506,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
   },
   card: { flex: 1, borderRadius: 40, padding: spacing[8] },
-  compact: { flex: 1, padding: spacing[6] },
+  compact: { padding: spacing[6] },
   fitCard: { padding: spacing[6], gap: spacing[4] },
   morph: { borderRadius: COMPACT_R, overflow: 'hidden', borderWidth: 1 },
   waShell: { borderRadius: WA_R, overflow: 'hidden' },
@@ -1600,7 +1569,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  compactBody: { flex: 1, gap: spacing[5], justifyContent: 'space-between' },
+  compactBody: { gap: spacing[5] },
   welcome: {
     flex: 1,
     padding: spacing[6],

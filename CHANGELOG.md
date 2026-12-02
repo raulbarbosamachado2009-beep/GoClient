@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-01 20:10 — **Design system da Apple na main (PR #46)**: barra de abas do iOS 26 com nomes (dá para ocultar em Ajustes → Aparência), botões, buscas e seletores em cápsula, listas e títulos do iOS; o Kyte mantém o design oficial do Kyte e o WhatsApp o do WhatsApp. Ajustes no celular vai até o rodapé. Para voltar ao visual de antes, peça "retroceder o design Apple" (reverter o PR #46). Antes, no mesmo dia: **WhatsApp mais fiel ao original na main (PR #47)**: menu de segurar com a mensagem parada e sem cobrir a barra de digitar, reações aparecendo no Safari, Conversas/Encaminhar/ligação como no WhatsApp do iPhone, faixa da ligação minimizada e sem zoom nos campos; **Cartão do cliente no celular**: um cliente só não mostra Lista de outros, Situação fecha tocando no próprio botão e a aba fica do tamanho do conteúdo; **App fluido de novo**: o fundo desfocado atrás das páginas da multimídia deixou de copiar a página a cada troca de aba e a cada 3 s no Preview (isso travava a tela por até 1,5 s, principalmente no WhatsApp e no Kyte); no aparelho a cópia passa a ser a cada 15 s. Os desfoques de movimento do Mapa só existem durante a animação. Antes, no mesmo dia: 15:00 — **Ajustes funcionando**: toda opção faz algo de verdade. 14:45 — **Comanda do Kyte** com PDF. Busca do Mapa reorganizada (14:33), mapa sem internet (07:45). Antes: "Enviar para" escurece a tela toda e fica dentro da moldura (15:15)._
+_Última atualização: 2026-12-02 08:20 — **Mapa em tela cheia na multimídia**: o mapa vai de borda a borda, por trás da barra lateral, e os cartões do WhatsApp e do cliente flutuam por cima dele, cada um do tamanho do conteúdo (o celular já era assim). Antes, em 2026-12-01 20:10 — **Design system da Apple na main (PR #46)**: barra de abas do iOS 26 com nomes (dá para ocultar em Ajustes → Aparência), botões, buscas e seletores em cápsula, listas e títulos do iOS; o Kyte mantém o design oficial do Kyte e o WhatsApp o do WhatsApp. Ajustes no celular vai até o rodapé. Para voltar ao visual de antes, peça "retroceder o design Apple" (reverter o PR #46). Antes, no mesmo dia: **WhatsApp mais fiel ao original na main (PR #47)**: menu de segurar com a mensagem parada e sem cobrir a barra de digitar, reações aparecendo no Safari, Conversas/Encaminhar/ligação como no WhatsApp do iPhone, faixa da ligação minimizada e sem zoom nos campos; **Cartão do cliente no celular**: um cliente só não mostra Lista de outros, Situação fecha tocando no próprio botão e a aba fica do tamanho do conteúdo; **App fluido de novo**: o fundo desfocado atrás das páginas da multimídia deixou de copiar a página a cada troca de aba e a cada 3 s no Preview (isso travava a tela por até 1,5 s, principalmente no WhatsApp e no Kyte); no aparelho a cópia passa a ser a cada 15 s. Os desfoques de movimento do Mapa só existem durante a animação. Antes, no mesmo dia: 15:00 — **Ajustes funcionando**: toda opção faz algo de verdade. 14:45 — **Comanda do Kyte** com PDF. Busca do Mapa reorganizada (14:33), mapa sem internet (07:45). Antes: "Enviar para" escurece a tela toda e fica dentro da moldura (15:15)._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -40,6 +40,27 @@ _Última atualização: 2026-12-01 20:10 — **Design system da Apple na main (P
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-12-02 08:20 — Mapa em tela cheia, com os cartões por cima (multimídia)
+
+Pedido do usuário: o mapa passa a ocupar a tela inteira e os cartões do WhatsApp e do
+cliente ficam só por cima dele.
+
+- **Multimídia:** o mapa deixou de ficar num quadro à esquerda; agora vai de borda a borda,
+  passando por trás da barra lateral (que não tem mais faixa de fundo no Mapa). A busca, a
+  orientação e o botão "Ir" continuam à esquerda; a coluna da direita flutua sobre o mapa.
+- **Cartões do tamanho do conteúdo:** o WhatsApp fica em cima no tamanho de painel e o
+  cartão de baixo ("Para onde vamos?", cliente, rota do dia, Situação, Lista) fica só do
+  tamanho do que mostra, encostado embaixo; entre os dois aparece o mapa. Listas longas
+  (escolher cliente, rotas, Lista com muitas paradas) crescem até o WhatsApp e rolam por
+  dentro. Antes os dois cartões sempre preenchiam a coluna inteira.
+- **Mapa centrado na área livre:** o ponto de interesse (você, o cliente ou a rota) fica no
+  meio do espaço entre a barra lateral e os cartões, e no app o botão de centralizar fica ao
+  lado da coluna de cartões.
+- **Celular:** já era mapa em tela cheia com a aba puxável por cima; não mudou.
+- Código: `FloatColumn` no lugar de `MorphColumn` em `src/screens/mapa.tsx` (cada cartão
+  avisa a altura do conteúdo por `onFit`), `src/map/live-map.tsx` (área livre e botão),
+  `src/shell/sidebar.tsx` (sem fundo no Mapa).
 
 ### 2026-12-01 20:00 — Cartão do cliente: Lista, Situação e altura (celular)
 

@@ -47,7 +47,7 @@ export function Sidebar() {
   const c = useColors();
   const pathname = usePathname();
   const router = useRouter();
-  const { setOverlay, kyteOpen } = usePrototype();
+  const { setOverlay } = usePrototype();
   const activeIndex = ITEMS.findIndex((i) => pathname.startsWith(i.match));
   const settingsActive = pathname.startsWith('/configuracoes');
   const y = useSpring(Math.max(activeIndex, 0) * SLOT);
@@ -55,21 +55,20 @@ export function Sidebar() {
 
   // Tema escuro: o painel fica escuro em todas as páginas, também no Kyte (pedido de
   // 29/11/2026: o painel claro no Kyte destoava do fundo escuro).
-  const onKyte = pathname.startsWith('/kyte') && kyteOpen;
   const dark = c.mode === 'dark';
   const ink = dark ? '#F2F2F7' : '#1C1C1E';
   // Fundo do painel: a cor da página aberta, translúcida, sobre uma imagem desfocada do que
   // a página mostra (o mapa no Mapa). O painel parece vidro fosco na cor de cada página.
   const onMap = pathname.startsWith('/mapa');
-  const pageBg = onKyte ? '#EEF1F5' : c.background;
   // Modo claro: o painel é cinza sólido com borda e sombra, para destacar do fundo claro em
   // todas as páginas (no Mapa o vidro claro sumia no fundo, que é da mesma cor).
   const backdrop = onMap && dark ? MAP_DARK : null;
   const veil = dark ? (backdrop ? 'rgba(18,18,20,0.5)' : 'rgba(255,255,255,0.07)') : LIGHT_PANEL;
 
   return (
-    // Fora do Mapa, atrás da barra aparece o fundo desfocado da página (sem cor própria).
-    <View style={[styles.bar, { backgroundColor: onMap ? pageBg : 'transparent' }]}>
+    // A barra não tem cor própria: fora do Mapa aparece o fundo desfocado da página e, no
+    // Mapa (tela cheia desde 02/12/2026), o próprio mapa passa por trás do painel.
+    <View style={styles.bar}>
       <View style={[styles.panel, dark ? { borderColor: c.material.border } : styles.panelLight]}>
         {backdrop && (
           <Image
