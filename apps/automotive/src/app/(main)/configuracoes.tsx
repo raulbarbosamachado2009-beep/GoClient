@@ -85,7 +85,7 @@ export default function SettingsScreen() {
           showsVerticalScrollIndicator={false}
           // Celular: a página vai até o rodapé, por trás da barra de abas; a última linha
           // para acima dela.
-          contentContainerStyle={[styles.scroll, phone && { paddingBottom: tabSpace + spacing[6] }]}
+          contentContainerStyle={[styles.scroll, { paddingBottom: tabSpace + spacing[6] }]}
         >
           <Swap id={page ?? 'lista'} dir={page ? 1 : -1}>
             {page ? (

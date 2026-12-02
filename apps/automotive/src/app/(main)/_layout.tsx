@@ -68,19 +68,25 @@ export default function MainLayout() {
     const waFull = phone && s === 'whatsapp';
     // Ajustes (celular): a lista vai até o rodapé, passando por trás da barra de abas (01/12).
     const fullHeight = underBar || s === 'kyte' || waFull || (phone && s === 'configuracoes');
-    // Multimídia: as outras páginas ficam numa moldura de cantos arredondados, entre o
-    // cabeçalho (ilha dinâmica) e o menu do rodapé.
+    // Multimídia: as outras páginas ficam numa moldura de cantos arredondados abaixo do
+    // cabeçalho (ilha dinâmica) e vão até o pé da tela, por trás do menu do rodapé (pedido de
+    // 02/12/2026): as listas rolam por baixo dele e terminam com folga para o último item
+    // aparecer (`useTabBarSpace`). O WhatsApp, que tem a barra de escrever embaixo, para
+    // acima do menu.
     if (!phone && !underBar)
       return {
         top: layout.headerHeight,
-        bottom: layout.dockHeight,
+        bottom: 0,
         right: layout.gutter,
         left: layout.gutter,
-        borderRadius: layout.pageRadius,
+        borderTopLeftRadius: layout.pageRadius,
+        borderTopRightRadius: layout.pageRadius,
         overflow: 'hidden',
         borderWidth: 1,
+        borderBottomWidth: 0,
         borderColor: c.material.border,
         backgroundColor: c.background,
+        paddingBottom: s === 'whatsapp' ? layout.dockHeight : 0,
       };
     return {
       marginBottom: phone && !fullHeight ? tabSpace : 0,
@@ -168,9 +174,9 @@ export default function MainLayout() {
             <BlurTargetProvider value={content}>{phone ? <TabBar /> : <Dock />}</BlurTargetProvider>
           </BlurArea>
         </SystemInsetsProvider>
-        {/* Ligação do WhatsApp minimizada: faixa no alto (celular) ou cápsula no canto
-            (multimídia, fora do WhatsApp). */}
-        <CallBar onWhatsApp={section === 'whatsapp'} />
+        {/* Ligação do WhatsApp minimizada: faixa no alto (celular). Na multimídia a ligação
+            fica na ilha dinâmica. */}
+        {phone && <CallBar onWhatsApp={section === 'whatsapp'} />}
         {/* Celular: a ligação abre em tela cheia, por cima da barra de abas. */}
         {phone && <CallScreen />}
         {/* Folhas ("Enviar para"...): por cima das barras, com a tela toda escurecida. */}

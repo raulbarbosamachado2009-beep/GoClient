@@ -15,7 +15,7 @@ import type { MockClient } from '../mocks/data';
 import { spacing, useColors } from '../theme';
 import { Icon, IconButton, Text, Touchable } from '../ui/primitives';
 
-const money = (cents: number) => brl(cents / 100);
+export const money = (cents: number) => brl(cents / 100);
 
 /**
  * "Situação" no cartão do cliente do Mapa (celular e multimídia), no lugar de "Última venda" e
@@ -44,38 +44,7 @@ export function Situation({
   onClose?: () => void;
 }) {
   const c = useColors();
-  const router = useRouter();
-  const sales = useKyteList('sale');
-  const customers = useKyteList('customer');
-  const payments = useAccountPayments();
-  const kyteCustomer = useMemo(
-    () => customerFor(customers.list ?? [], client),
-    [customers.list, client],
-  );
-  const who = useMemo(
-    () => ({
-      name: kyteCustomer?.name ?? client.name,
-      tradeName: client.tradeName,
-      phone: client.phone || kyteCustomer?.phone,
-    }),
-    [kyteCustomer, client],
-  );
-  const situation = useMemo(
-    () => customerSituation(sales.list ?? [], payments, who, kyteCustomer?.balance ?? null),
-    [sales.list, payments, who, kyteCustomer],
-  );
-  const loading = (sales.loading && !sales.list) || (customers.loading && !customers.list);
-
-  const openInKyte = (s: KyteSale) =>
-    router.replace({
-      pathname: '/kyte',
-      params: {
-        secao: 'historico',
-        cliente: s.customer?.name ?? client.tradeName,
-        venda: s.id,
-        t: String(Date.now()),
-      },
-    });
+  const { situation, loading, error, openInKyte } = useCustomerSituation(client);
 
   const header = onClose ? (
     <View style={styles.header}>
@@ -179,7 +148,7 @@ export function Situation({
       {owes && open.length === 0 && (
         <View style={[styles.empty, { backgroundColor: tile, borderRadius: radius }]}>
           <Text variant="body" tone="secondary" style={styles.emptyText}>
-            {sales.error ?? 'O Kyte não mostrou vendas fiado deste cliente.'}
+            {error ?? 'O Kyte não mostrou vendas fiado deste cliente.'}
           </Text>
         </View>
       )}
@@ -308,3 +277,42 @@ const styles = StyleSheet.create({
   },
   emptyText: { fontSize: 26, lineHeight: 32, textAlign: 'center' },
 });
+
+/**
+ * Dados da Situação de um cliente (quanto deve e por quê), lidos do que o app já tem do Kyte.
+ * Usado pelo cartão do celular e pela ilha dinâmica da multimídia.
+ */
+export function useCustomerSituation(client: MockClient) {
+  const router = useRouter();
+  const sales = useKyteList('sale');
+  const customers = useKyteList('customer');
+  const payments = useAccountPayments();
+  const kyteCustomer = useMemo(
+    () => customerFor(customers.list ?? [], client),
+    [customers.list, client],
+  );
+  const who = useMemo(
+    () => ({
+      name: kyteCustomer?.name ?? client.name,
+      tradeName: client.tradeName,
+      phone: client.phone || kyteCustomer?.phone,
+    }),
+    [kyteCustomer, client],
+  );
+  const situation = useMemo(
+    () => customerSituation(sales.list ?? [], payments, who, kyteCustomer?.balance ?? null),
+    [sales.list, payments, who, kyteCustomer],
+  );
+  const loading = (sales.loading && !sales.list) || (customers.loading && !customers.list);
+  const openInKyte = (s: KyteSale) =>
+    router.replace({
+      pathname: '/kyte',
+      params: {
+        secao: 'historico',
+        cliente: s.customer?.name ?? client.tradeName,
+        venda: s.id,
+        t: String(Date.now()),
+      },
+    });
+  return { situation, loading, error: sales.error ?? null, openInKyte };
+}

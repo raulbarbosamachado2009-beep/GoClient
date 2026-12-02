@@ -1,11 +1,10 @@
 import { can } from '@goclient/core';
 import { useRouter } from 'expo-router';
 import { type ComponentRef, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, ScrollView, StyleSheet, View } from 'react-native';
-import { openWhatsApp } from '../integrations/contact';
+import { Animated, StyleSheet, View } from 'react-native';
 import { MAPS_ENABLED } from '../integrations/env';
 import { usePhone, useSystemInsets } from '../layout/form-factor';
-import { ClientPicker } from '../map/client-picker';
+import { ClientIsland, DestinationIsland } from '../map/island-map';
 import { LiveMap, type MapPin } from '../map/live-map';
 import { rememberMap, useMapNav } from '../map/map-nav';
 import { NavCard } from '../map/nav-card';
@@ -17,7 +16,6 @@ import {
 import { PannableMap } from '../map/pannable-map';
 import { ExploreSheet, RouteSheet, type TripInfo } from '../map/phone-sheet';
 import { RouteLoading } from '../map/route-loading';
-import { RouteQueue } from '../map/route-queue';
 import {
   formatArrival,
   formatDuration,
@@ -25,11 +23,8 @@ import {
   formatStepDistance,
   type LatLng,
 } from '../map/routing';
-import { OptionGroup, OptionRow, SavedRoutes } from '../map/saved-routes';
 import { ShareHost } from '../map/share-host';
-import { SheetLock } from '../map/sheet-context';
-import { Situation } from '../map/situation';
-import { isPlace, useStops } from '../map/stops';
+import { useStops } from '../map/stops';
 import { districtOf, publishTrip } from '../map/trip';
 import { useCarPosition, useClientPlaces, useLiveRoute } from '../map/use-live-map';
 import { CLIENT_FOCUS, DAY_FOCUS, type MapMode, USER } from '../map/world';
@@ -38,19 +33,8 @@ import { clearIslandActivity, setIslandActivity, setIslandOpen } from '../shell/
 import { useKeptParams } from '../shell/kept-context';
 import { concentric, layout, spacing, useColors } from '../theme';
 import { BlurArea, BlurTargetProvider } from '../ui/blur-target';
-import { Marquee } from '../ui/marquee';
 import { Appear, appleEase, Presence, Swap, useMotionBlur } from '../ui/motion';
-import {
-  Avatar,
-  Blur,
-  Button,
-  Icon,
-  IconButton,
-  type IconName,
-  Material,
-  Text,
-  Touchable,
-} from '../ui/primitives';
+import { Blur, Button, Icon, type IconName, Material, Text, Touchable } from '../ui/primitives';
 
 /**
  * Tela inicial (Mapa): o mapa ocupa todo o fundo e os painéis flutuam por cima com
@@ -89,13 +73,6 @@ export default function MapScreen() {
   // Navegação dentro do GoClient (voz e câmera seguindo o carro).
   const [navigating, setNavigating] = useState(false);
   const [arrivedAt, setArrivedAt] = useState<string | null>(null);
-  // Coluna da direita (multimídia): o cartão de baixo fica do tamanho do conteúdo (medido
-  // por ele e guardado para as próximas vezes); listas usam a altura toda (FULL).
-  const [fitH, setFitH] = useState(savedFit);
-  const setFit = useCallback((h: number) => {
-    savedFit = h;
-    setFitH(h);
-  }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: troca de destino encerra a navegação
   useEffect(() => {
     setNavigating(false);
@@ -257,6 +234,23 @@ export default function MapScreen() {
     );
   }, [client?.id, nextMinute, navigating]);
 
+  // Linha de progresso da ilha (multimídia): quanto do caminho até a parada já foi feito,
+  // pela distância que falta comparada com a do início da navegação. No Preview, um exemplo.
+  const startMeters = useRef<number | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: recomeça a cada navegação/parada
+  useEffect(() => {
+    startMeters.current = null;
+  }, [navigating, client?.id]);
+  const toStop = guidance ? guidance.remainingMeters : null;
+  if (navigating && toStop !== null && startMeters.current === null) startMeters.current = toStop;
+  const progress = !navigating
+    ? 0
+    : !live
+      ? 0.34
+      : toStop !== null && startMeters.current
+        ? 1 - toStop / startMeters.current
+        : 0;
+
   // Celular em pé: mapa aberto + aba puxável (estilo Apple Maps) no lugar dos cartões.
   if (phone) {
     return (
@@ -402,7 +396,7 @@ export default function MapScreen() {
               pins={pins}
               follow={navigating}
               // Em rota a orientação ocupa o canto de cima: o botão desce para baixo dela.
-              controlsTop={layout.headerHeight + (mode === 'explore' ? 0 : 172)}
+              controlsTop={mode === 'explore' ? layout.headerHeight : CARD_TOP + 150}
             />
           ) : (
             <PannableMap mode={mode} focus={{ x: target.x, y: target.y }} />
@@ -438,19 +432,29 @@ export default function MapScreen() {
         </BlurTargetProvider>
       </View>
       <MapIsland
-        mode={mode}
         client={client ?? null}
-        stopLabel={stopLabel}
         trip={live && !left ? null : trip}
         navigating={navigating}
         arrivedAt={arrivedAt}
         starting={stops.starting !== null}
+        calculating={live && !!client && !shownRoute && !!position}
         panel={
           client ? (
-            <ClientCard
+            <ClientIsland
               key={client.id}
               client={client}
               stopLabel={stopLabel}
+              status={
+                arrivedAt
+                  ? 'Você chegou'
+                  : navigating
+                    ? nextSeconds !== null
+                      ? `A caminho · ${Math.max(1, Math.round(nextSeconds / 60))} min`
+                      : 'A caminho'
+                    : 'Pronto para ir'
+              }
+              progress={arrivedAt ? 1 : progress}
+              navigating={navigating}
               queue={mode === 'day' ? routeClients : []}
               current={wrap(stop, routeClients.length)}
               onPick={setStop}
@@ -473,88 +477,67 @@ export default function MapScreen() {
                 setIslandOpen(false);
                 mapNav();
               }}
-              onFit={setFit}
             />
           ) : (
-            <WelcomeCard onFit={setFit} />
+            <DestinationIsland onDone={() => setIslandOpen(false)} />
           )
         }
-        panelHeight={fitH}
       />
-      <RouteLoading show={stops.starting !== null} />
       <ShareHost />
     </View>
   );
 }
 
 /**
- * Conta para a ilha dinâmica o que o Mapa está fazendo (multimídia). Linha de cima: contexto
- * ("Parada 2 de 5", "Chegada 11:58"); linha de baixo: o destino. Escolher um destino ou
- * começar uma rota fecha a ilha aberta, para o mapa aparecer.
+ * Conta para a ilha dinâmica o que o Mapa está fazendo (multimídia). Com um destino, a linha
+ * de cima é SEMPRE chegada, tempo e km (rodada 2: saíram do cartão da manobra) e a de baixo,
+ * o cliente. Os quadradinhos de carregamento só aparecem calculando a rota. Escolher um
+ * destino ou começar uma rota fecha a ilha aberta, para o mapa aparecer.
  */
 function MapIsland({
-  mode,
   client,
-  stopLabel,
   trip,
   navigating,
   arrivedAt,
   starting,
+  calculating,
   panel,
-  panelHeight,
 }: {
-  mode: MapMode;
   client: MockClient | null;
-  stopLabel?: string;
   /** Chegada, tempo e distância (null enquanto a rota real é calculada). */
   trip: TripInfo | null;
   navigating: boolean;
   arrivedAt: string | null;
   starting: boolean;
+  calculating: boolean;
   panel: ReactNode;
-  panelHeight: number;
 }) {
   const name = client ? client.tradeName || client.name : '';
-  const time = trip ? `${trip.duration.value} ${trip.duration.unit}` : undefined;
+  const time = trip ? `${trip.duration.value} ${trip.duration.unit}` : '';
   useEffect(() => {
     setIslandActivity(
-      arrivedAt
-        ? {
-            section: 'mapa',
-            sub: 'Você chegou',
-            title: arrivedAt,
-            tone: 'route',
-            panel,
-            panelHeight,
-          }
-        : !client
-          ? {
-              section: 'mapa',
-              sub: 'Mapa',
-              title: 'Para onde vamos?',
-              tone: 'map',
-              panel,
-              panelHeight,
-            }
-          : navigating
-            ? {
-                section: 'mapa',
-                sub: trip ? `Chegada ${trip.arrival}` : 'Navegando',
-                detail: trip ? `${time} · ${trip.km} km` : undefined,
-                title: name,
-                tone: 'nav',
-                panel,
-                panelHeight,
-              }
-            : {
-                section: 'mapa',
-                sub: stopLabel ?? (mode === 'explore' ? 'Cliente' : 'Destino'),
-                detail: time,
-                title: name,
-                tone: 'route',
-                panel,
-                panelHeight,
-              },
+      starting
+        ? { section: 'mapa', sub: 'Rota', title: 'Calculando a melhor rota', icon: 'loader' }
+        : arrivedAt
+          ? { section: 'mapa', sub: 'Você chegou', title: arrivedAt, icon: 'lucas', panel }
+          : !client
+            ? { section: 'mapa', sub: 'Mapa', title: 'Para onde vamos?', icon: 'lucas', panel }
+            : calculating || !trip
+              ? {
+                  section: 'mapa',
+                  sub: 'Calculando o caminho…',
+                  title: name,
+                  icon: 'loader',
+                  panel,
+                }
+              : {
+                  section: 'mapa',
+                  sub: `Chegada ${trip.arrival}`,
+                  detail: `${time} · ${trip.km} km`,
+                  title: name,
+                  icon: 'lucas',
+                  panel,
+                },
     );
   });
   useEffect(() => () => clearIslandActivity('mapa'), []);
@@ -617,9 +600,8 @@ function Guidance({
 }
 
 /**
- * Casca do cartão da manobra. Celular: chegada, tempo e distância sempre embaixo. Multimídia
- * (02/12/2026): o cartão fica só com a manobra e ganha uma setinha; tocar nela abre o cartão
- * e mostra chegada, tempo e distância (que saíram do cartão do cliente).
+ * Casca do cartão da manobra. Celular: chegada, tempo e distância sempre embaixo. Multimídia:
+ * só a manobra (chegada, tempo e km ficam na ilha dinâmica desde 02/12/2026).
  */
 function GuidanceShell({
   trip,
@@ -631,8 +613,6 @@ function GuidanceShell({
   children: ReactNode;
 }) {
   const phone = usePhone();
-  const c = useColors();
-  const [open, setOpen] = useState(false);
   if (phone)
     return (
       <Material style={trip ? styles.guidanceStack : styles.guidance}>
@@ -640,29 +620,10 @@ function GuidanceShell({
         {trip && <TripStrip trip={trip} />}
       </Material>
     );
+  // Multimídia (rodada 2 da ilha, 02/12/2026): chegada, tempo e km ficam sempre na ilha
+  // dinâmica; o cartão da manobra fica só com a manobra.
   return (
-    <Material style={[styles.guidanceCar, maxWidth ? { maxWidth } : null]}>
-      <View style={styles.guidanceRow}>
-        <View style={{ flexShrink: 1 }}>{children}</View>
-        {trip && (
-          <Touchable
-            accessibilityRole="button"
-            accessibilityLabel={
-              open ? 'Esconder chegada, tempo e distância' : 'Ver chegada, tempo e distância'
-            }
-            onPress={() => setOpen((v) => !v)}
-            style={[styles.guidanceToggle, { backgroundColor: c.fill }]}
-          >
-            <Icon name={open ? 'chevron-up' : 'chevron-down'} size={36} color={c.text} />
-          </Touchable>
-        )}
-      </View>
-      {trip && (
-        <Presence show={open} distance={-8}>
-          {open ? <TripStrip trip={trip} car /> : null}
-        </Presence>
-      )}
-    </Material>
+    <Material style={[styles.guidanceCar, maxWidth ? { maxWidth } : null]}>{children}</Material>
   );
 }
 
@@ -926,419 +887,20 @@ function StopButton({ onPress }: { onPress: () => void }) {
   );
 }
 
-/** Altura "toda a ilha" para cartões com listas (escolher cliente, rotas, Situação). */
-const FULL = 100_000;
-
-/**
- * Cartão do cliente com o destino escolhido. Em cima: "Ver lista" (fila da rota) à esquerda e
- * "Parada 2 de 5" à direita. "Ver lista" troca o conteúdo do cartão pela fila de clientes
- * (com "<" para voltar); tocar num cliente da fila vai para aquela parada.
- */
-function ClientCard({
-  client,
-  stopLabel,
-  queue,
-  current,
-  onPick,
-  onReorder,
-  onNext,
-  onPrevious,
-  onClose,
-  onFit,
-}: {
-  client: MockClient;
-  stopLabel?: string;
-  /** Clientes da rota, na ordem (só na rota do dia com mais de uma parada). */
-  queue: MockClient[];
-  current: number;
-  onPick: (index: number) => void;
-  /** Reordenar as paradas (só na rota do dia e se `can()` deixar). */
-  onReorder?: (ids: string[]) => void;
-  onNext?: () => void;
-  onPrevious?: () => void;
-  onClose: () => void;
-  /** Destino único: avisa a altura do conteúdo para o cartão ficar só desse tamanho. */
-  onFit?: (height: number) => void;
-}) {
-  const c = useColors();
-  const [list, setList] = useState(false);
-  // Situação do cliente (quanto deve e por quê), no lugar de "Última venda" e "Histórico"
-  // (pedido do usuário em 01/12/2026).
-  const [sit, setSit] = useState(false);
-  // A Situação e a Lista também ficam do tamanho do conteúdo; quando passam da coluna, o
-  // cartão para no máximo e elas rolam por dentro. Ao voltar, o cartão mede de novo.
-  // Bordas do cartão em volta da rolagem: margem interna (e, na rota, a linha de cima).
-  const chrome = spacing[6] * 2 + (queue.length > 1 ? 64 - spacing[2] + spacing[4] : 0);
-  const fitScroll = (_w: number, h: number) => onFit?.(Math.ceil(h) + chrome);
-  const [dragging, setDragging] = useState(false);
-  const lockScroll = useCallback((locked: boolean) => setDragging(locked), []);
-  const tile = c.mode === 'dark' ? 'rgba(255,255,255,0.1)' : '#FFFFFF';
-  const district = client.district.split(' · ')[0];
-  const hasQueue = queue.length > 1;
-  const place = isPlace(client.id);
-  const soft = c.mode === 'dark' ? 'rgba(10,132,255,0.2)' : 'rgba(0,122,255,0.12)';
-  const square = (icon: IconName, label: string, onPress: () => void) => (
-    <Touchable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={[styles.step, { backgroundColor: tile }]}
-    >
-      <Icon name={icon} size={48} />
-    </Touchable>
-  );
-
-  if (!hasQueue) {
-    // Destino único: cartão baixo e horizontal, do tamanho do que tem para mostrar.
-    return (
-      <View
-        style={[styles.fitCard, sit && { flex: 1 }]}
-        onLayout={sit ? undefined : (e) => onFit?.(Math.ceil(e.nativeEvent.layout.height))}
-      >
-        <Swap id={sit ? 'sit' : 'card'} index={sit ? 1 : 0} style={sit ? { flex: 1 } : undefined}>
-          {sit ? (
-            <ScrollView showsVerticalScrollIndicator={false} onContentSizeChange={fitScroll}>
-              <Situation
-                client={client}
-                tile={tile}
-                radius={COMPACT_INNER}
-                onClose={() => setSit(false)}
-              />
-            </ScrollView>
-          ) : (
-            <View style={{ gap: spacing[4] }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[4] }}>
-                {place ? (
-                  <View
-                    style={[
-                      styles.placeIcon,
-                      { borderRadius: COMPACT_INNER, backgroundColor: '#FF375F' },
-                    ]}
-                  >
-                    <Icon name="location-sharp" size={64} color="#FFFFFF" />
-                  </View>
-                ) : (
-                  <Avatar name={client.name} size={132} radius={COMPACT_INNER} />
-                )}
-                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                  {stopLabel ? (
-                    <Text
-                      variant="headline"
-                      tone="secondary"
-                      style={{ fontSize: 28, lineHeight: 34 }}
-                    >
-                      {stopLabel}
-                    </Text>
-                  ) : null}
-                  <Text variant="title" numberOfLines={1} style={{ fontSize: 46, lineHeight: 54 }}>
-                    {client.tradeName || client.name}
-                  </Text>
-                  <Marquee
-                    text={[client.address, district].filter(Boolean).join(' · ')}
-                    lineHeight={38}
-                    style={{ fontSize: 30 }}
-                  />
-                </View>
-                <IconButton
-                  icon="close"
-                  size={72}
-                  iconSize={38}
-                  variant="gray"
-                  accessibilityLabel="Fechar destino"
-                  onPress={onClose}
-                />
-              </View>
-              {/* Chegada, tempo e distância ficam no cartão da manobra (02/12/2026). */}
-              {/* Lugar da busca (rua, loja...): não tem situação nem WhatsApp. */}
-              {!place && (
-                <View style={{ flexDirection: 'row', gap: spacing[3] }}>
-                  <Touchable
-                    accessibilityRole="button"
-                    onPress={() => setSit(true)}
-                    style={[styles.wideAction, { backgroundColor: tile }]}
-                  >
-                    <Icon name="wallet" size={44} color={c.accent} />
-                    <Text variant="headline" style={{ fontSize: 34 }}>
-                      Situação
-                    </Text>
-                  </Touchable>
-                  {client.phone ? (
-                    <Touchable
-                      accessibilityRole="button"
-                      onPress={() => openWhatsApp(client.phone)}
-                      style={[styles.wideAction, { backgroundColor: tile }]}
-                    >
-                      <Icon name="logo-whatsapp" size={44} />
-                      <Text variant="headline" style={{ fontSize: 34 }}>
-                        WhatsApp
-                      </Text>
-                    </Touchable>
-                  ) : null}
-                </View>
-              )}
-            </View>
-          )}
-        </Swap>
-      </View>
-    );
-  }
-
-  const full = list || sit;
-  return (
-    <View
-      style={[styles.compact, full && { flex: 1 }]}
-      onLayout={full ? undefined : (e) => onFit?.(Math.ceil(e.nativeEvent.layout.height))}
-    >
-      <View style={styles.compactTop}>
-        {hasQueue ? (
-          <Touchable
-            accessibilityRole="button"
-            accessibilityLabel={list ? 'Voltar' : 'Ver lista'}
-            onPress={() => {
-              setSit(false);
-              setList((v) => !v);
-            }}
-            style={styles.topLink}
-          >
-            <Icon name={list ? 'chevron-back' : 'list'} size={42} color={c.accent} />
-            {!list && (
-              <Text variant="headline" tone="accent" style={{ fontSize: 34, lineHeight: 40 }}>
-                Ver lista
-              </Text>
-            )}
-          </Touchable>
-        ) : (
-          <IconButton
-            icon="close"
-            size={72}
-            iconSize={38}
-            variant="gray"
-            accessibilityLabel="Fechar destino"
-            onPress={onClose}
-          />
-        )}
-        {stopLabel ? (
-          <Text variant="headline" tone="secondary" style={{ fontSize: 30, lineHeight: 36 }}>
-            {stopLabel}
-          </Text>
-        ) : null}
-      </View>
-      <Swap
-        id={list ? 'list' : sit ? 'sit' : 'card'}
-        dir={list || sit ? 1 : -1}
-        style={full ? { flex: 1 } : undefined}
-      >
-        {sit && !list ? (
-          <ScrollView showsVerticalScrollIndicator={false} onContentSizeChange={fitScroll}>
-            <Situation
-              client={client}
-              tile={tile}
-              radius={COMPACT_INNER}
-              onClose={() => setSit(false)}
-            />
-          </ScrollView>
-        ) : list ? (
-          // Fila da rota: tocar vai para a parada; a alça (≡) arrasta para mudar a ordem.
-          <SheetLock.Provider value={lockScroll}>
-            <ScrollView
-              onContentSizeChange={fitScroll}
-              scrollEnabled={!dragging}
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ paddingBottom: spacing[2] }}
-            >
-              <RouteQueue
-                car
-                clients={queue}
-                currentId={client.id}
-                radius={COMPACT_INNER}
-                background={tile}
-                onReorder={onReorder}
-                onPick={(id) => {
-                  const i = queue.findIndex((q) => q.id === id);
-                  if (i === current) setList(false);
-                  else if (i >= 0) onPick(i);
-                }}
-              />
-            </ScrollView>
-          </SheetLock.Provider>
-        ) : (
-          <View style={styles.compactBody}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing[4] }}>
-              <Avatar name={client.name} size={140} radius={COMPACT_INNER} />
-              <View style={{ flex: 1, gap: 6 }}>
-                <Text variant="title" numberOfLines={2} style={{ fontSize: 50, lineHeight: 58 }}>
-                  {client.tradeName || client.name}
-                </Text>
-                {/* Endereço numa linha só: quando não cabe, passa como um carrossel. */}
-                <Marquee
-                  text={[client.address, district].filter(Boolean).join(' · ')}
-                  lineHeight={38}
-                  style={{ fontSize: 30 }}
-                />
-              </View>
-              <IconButton
-                icon="close"
-                size={72}
-                iconSize={38}
-                accessibilityLabel="Fechar destino"
-                onPress={onClose}
-              />
-            </View>
-            {/* Situação (01/12/2026, no lugar de "Última venda" e "Histórico"): quanto o
-                cliente deve, as vendas em aberto e a observação delas (parcelas). */}
-            <Touchable
-              accessibilityRole="button"
-              accessibilityLabel="Situação"
-              scaleTo={0.98}
-              onPress={() => setSit(true)}
-              style={[styles.nextStop, { backgroundColor: tile }]}
-            >
-              <View style={[styles.queueDot, { backgroundColor: soft }]}>
-                <Icon name="wallet" size={38} color={c.accent} />
-              </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text variant="headline" style={{ fontSize: 36, lineHeight: 44 }}>
-                  Situação
-                </Text>
-                <Text
-                  variant="callout"
-                  tone="secondary"
-                  numberOfLines={1}
-                  style={{ fontSize: 28, lineHeight: 34 }}
-                >
-                  Quanto deve e as parcelas
-                </Text>
-              </View>
-              <Icon name="chevron-forward" size={38} color={c.textTertiary} />
-            </Touchable>
-            {/* Chegada, tempo e distância ficam no cartão da manobra (02/12/2026). */}
-            <View style={{ flexDirection: 'row', gap: spacing[3] }}>
-              {client.phone
-                ? square('logo-whatsapp', 'WhatsApp', () => openWhatsApp(client.phone))
-                : null}
-              <View style={{ flex: 1 }} />
-              {onPrevious ? square('chevron-back', 'Cliente anterior', onPrevious) : null}
-              {onNext ? square('chevron-forward', 'Próximo cliente', onNext) : null}
-            </View>
-          </View>
-        )}
-      </Swap>
-    </View>
-  );
-}
-
-/**
- * Cartão inicial (multimídia), no estilo dos cartões do Apple Maps: título e uma lista
- * agrupada com linhas grandes, todas no azul do app. Regra 3: a multimídia não monta rotas —
- * só escolhe um cliente ou começa uma rota montada no celular.
- */
-function WelcomeCard({
-  onFit,
-}: {
-  /** Altura do cartão: a do conteúdo no início; `FULL` nas listas de clientes e rotas. */
-  onFit: (h: number) => void;
-}) {
-  const stops = useStops();
-  const [view, setView] = useState<'home' | 'pick' | 'routes'>('home');
-  const [routePicked, setRoutePicked] = useState(false);
-  // Arrastando uma parada em "Começar rota?": a lista não rola.
-  const [dragging, setDragging] = useState(false);
-  const count = stops.saved.length;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: avisa só na troca de tela
-  useEffect(() => {
-    if (view !== 'home') onFit(FULL);
-  }, [view]);
-  // Mesma transição da aba "Rotas" do celular: o atual sai deslizando e o novo entra.
-  return (
-    <View style={styles.welcome}>
-      <Swap id={view} dir={view === 'home' ? -1 : 1} style={{ flex: 1, gap: spacing[5] }}>
-        {view === 'pick' ? (
-          <ClientPicker onClose={() => setView('home')} />
-        ) : view === 'routes' ? (
-          <>
-            {/* Em "Começar rota?" o cabeçalho "Rotas" sai: a tela tem o próprio topo. */}
-            {!routePicked && (
-              <View style={styles.welcomeHead}>
-                <Text variant="largeTitle" style={{ fontSize: 40, lineHeight: 48 }}>
-                  Rotas
-                </Text>
-                <IconButton
-                  icon="close"
-                  size={80}
-                  iconSize={36}
-                  accessibilityLabel="Voltar"
-                  onPress={() => setView('home')}
-                />
-              </View>
-            )}
-            <SheetLock.Provider value={setDragging}>
-              <ScrollView scrollEnabled={!dragging} showsVerticalScrollIndicator={false}>
-                <SavedRoutes
-                  outerRadius={WELCOME_R}
-                  outerPadding={spacing[6]}
-                  onPickChange={setRoutePicked}
-                />
-              </ScrollView>
-            </SheetLock.Provider>
-          </>
-        ) : (
-          // Só o título e as opções: o cartão fica do tamanho deles e o mapa aparece em cima.
-          <View
-            style={{ gap: spacing[6] }}
-            onLayout={(e) => onFit(Math.ceil(e.nativeEvent.layout.height) + spacing[6] * 2)}
-          >
-            <View style={{ gap: spacing[2] }}>
-              <Text variant="largeTitle" style={{ fontSize: 50, lineHeight: 58 }}>
-                Para onde vamos?
-              </Text>
-              <Text variant="body" tone="secondary" style={{ fontSize: 28, lineHeight: 34 }}>
-                Escolha um cliente ou uma rota montada.
-              </Text>
-            </View>
-            <OptionGroup outerRadius={WELCOME_R} outerPadding={spacing[6]}>
-              <OptionRow
-                first
-                big
-                strong
-                icon="person"
-                title="Escolher cliente"
-                sub="Traçar o caminho até ele"
-                onPress={() => setView('pick')}
-              />
-              <OptionRow
-                big
-                icon="map"
-                title="Rotas montadas"
-                sub={
-                  count === 0
-                    ? 'Monte no celular'
-                    : count === 1
-                      ? '1 rota do celular'
-                      : `${count} rotas do celular`
-                }
-                onPress={() => setView('routes')}
-              />
-            </OptionGroup>
-          </View>
-        )}
-      </Swap>
-    </View>
-  );
-}
-
 /**
  * Bordas concêntricas dos cartões da multimídia: raio de dentro = raio de fora − espaçamento.
  * Cartão grande ("Para onde vamos?"): 56 − 24 = 32. Cartão do cliente: 48 − 24 = 24.
  * Barra da viagem: 32 − 16 = 16.
  */
-const WELCOME_R = 48;
+const _WELCOME_R = 48;
 const COMPACT_R = 48;
 const TRIP_R = layout.radius.xl;
 const COMPACT_INNER = concentric(COMPACT_R, spacing[6]);
 
-let savedFit = 0;
-
 /** Celular em pé: busca/orientação no topo, cartão embaixo (acima das abas). */
+/** Topo do cartão da manobra na multimídia: logo abaixo da faixa preta do cabeçalho. */
+const CARD_TOP = 26;
+
 const PHONE = StyleSheet.create({
   top: { position: 'absolute', top: layout.gutter, left: layout.gutter, right: layout.gutter },
   trip: { position: 'absolute', top: 150, left: layout.gutter, right: layout.gutter },
@@ -1346,10 +908,14 @@ const PHONE = StyleSheet.create({
 
 const styles = StyleSheet.create({
   placeIcon: { width: 132, height: 132, alignItems: 'center', justifyContent: 'center' },
-  // Multimídia: o cartão da manobra no canto de cima, logo abaixo do cabeçalho (ilha), e o
-  // "Ir"/"Encerrar" no canto de baixo, acima do menu do rodapé.
-  topLeft: { position: 'absolute', top: 0, left: 0 },
-  bottomLeft: { position: 'absolute', bottom: 0, left: 0 },
+  // Multimídia (rodada 2): o cartão da manobra no canto de cima à esquerda, no lugar onde
+  // ficava a hora (ao lado da ilha), e o "Ir"/"Encerrar" encostado no canto de baixo.
+  topLeft: { position: 'absolute', top: CARD_TOP - layout.headerHeight, left: 0 },
+  bottomLeft: {
+    position: 'absolute',
+    bottom: layout.gutter - layout.dockHeight,
+    left: 0,
+  },
   mapOverlay: {
     position: 'absolute',
     top: layout.headerHeight,

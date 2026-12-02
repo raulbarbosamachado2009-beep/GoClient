@@ -10,8 +10,12 @@ import { type ReactNode, useSyncExternalStore } from 'react';
  * aberta (ex.: rota do Mapa) > repouso (data e "Falar com o Lucas").
  */
 
-/** Cor e animação do ícone. Cores do sistema da Apple, uma por assunto. */
-export type IslandTone = 'map' | 'route' | 'nav' | 'whatsapp' | 'lucas';
+/**
+ * Ícone da frente da ilha fechada (02/12/2026, rodada 2): o Lucas em repouso; os
+ * quadradinhos animados (`loader`) só durante um processo (calculando rota, Lucas pensando,
+ * enviando mensagem); o logo do WhatsApp nas mensagens.
+ */
+export type IslandIcon = 'lucas' | 'loader' | 'whatsapp';
 
 export interface IslandActivity {
   /** Página dona da atividade: só aparece com essa página aberta. */
@@ -22,17 +26,33 @@ export interface IslandActivity {
   detail?: string;
   /** Linha de baixo, grande e branca (ex.: nome do cliente). */
   title: string;
-  tone: IslandTone;
+  icon: IslandIcon;
   /** Conteúdo da ilha aberta (tocar na ilha abre; tocar fora fecha). */
   panel?: ReactNode;
-  /** Altura do conteúdo aberto (o painel avisa; listas pedem a altura toda). */
-  panelHeight?: number;
   /** Ação do toque quando não há `panel`. */
   onPress?: () => void;
 }
 
+/** O que está aberto (maximizado) na ilha: a página, a mensagem do WhatsApp ou a ligação. */
+export type IslandOpen = false | 'page' | 'whatsapp' | 'call';
+
+/** Lucas aberto na ilha (toque na nuvem do menu, na ilha ou pela voz). */
+export interface IslandLucas {
+  key: number;
+  wakeStart?: { rest: string; greeting: string };
+}
+
 let activity: IslandActivity | null = null;
-let open = false;
+let open: IslandOpen = false;
+let lucas: IslandLucas | null = null;
+let lucasKey = 0;
+/** Processo em andamento contado por quem o faz (ex.: "Enviando mensagem"). */
+export interface IslandTask {
+  id: string;
+  sub: string;
+  title: string;
+}
+let task: IslandTask | null = null;
 const listeners = new Set<() => void>();
 const emit = () => {
   for (const l of listeners) l();
@@ -44,7 +64,7 @@ const subscribe = (l: () => void) => {
 
 export function setIslandActivity(a: IslandActivity | null) {
   activity = a;
-  if (!a?.panel && open) open = false;
+  if (!a?.panel && open === 'page') open = false;
   emit();
 }
 
@@ -54,14 +74,46 @@ export function clearIslandActivity(section: string) {
   setIslandActivity(null);
 }
 
-export function setIslandOpen(v: boolean) {
-  if (open === v) return;
-  open = v;
+export function setIslandOpen(v: IslandOpen | boolean) {
+  const next: IslandOpen = v === true ? 'page' : v;
+  if (open === next) return;
+  open = next;
+  emit();
+}
+
+export function openLucas(wakeStart?: IslandLucas['wakeStart']) {
+  lucasKey += 1;
+  lucas = { key: lucasKey, wakeStart };
+  emit();
+}
+
+/** O Lucas já está aberto na ilha (a ativação por voz não abre outro por cima). */
+export const isLucasOpen = () => lucas !== null;
+
+export function closeLucas() {
+  if (!lucas) return;
+  lucas = null;
+  emit();
+}
+
+/** Mostra um processo na ilha (com os quadradinhos) até `endIslandTask` com o mesmo id. */
+export function startIslandTask(t: IslandTask) {
+  task = t;
+  emit();
+}
+
+export function endIslandTask(id: string) {
+  if (task?.id !== id) return;
+  task = null;
   emit();
 }
 
 const getActivity = () => activity;
 const getOpen = () => open;
+const getLucas = () => lucas;
+const getTask = () => task;
+export const useIslandLucas = () => useSyncExternalStore(subscribe, getLucas, getLucas);
+export const useIslandTask = () => useSyncExternalStore(subscribe, getTask, getTask);
 export const useIslandActivity = () => useSyncExternalStore(subscribe, getActivity, getActivity);
 export const useIslandOpen = () => useSyncExternalStore(subscribe, getOpen, getOpen);
 

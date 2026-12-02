@@ -1206,11 +1206,11 @@ function EmptyCard({
   footer: string;
 }) {
   // O painel vazio usa uma escala um pouco menor para o cartão e os atalhos caberem.
-  const k = Math.min(S.k, 1.45);
+  const k = Math.min(S.k, 1.2);
   const tile = Math.round(60 * k);
   return (
-    <View style={[styles.center, { flex: 1, backgroundColor: P.bar, padding: 48 }]}>
-      <Appear style={[styles.center, { gap: Math.round(32 * k) }]}>
+    <View style={{ flex: 1, backgroundColor: P.bar, padding: 32, gap: 16 }}>
+      <Appear style={[styles.center, { flex: 1, minHeight: 0, gap: Math.round(32 * k) }]}>
         <View
           style={{
             width: Math.round(352 * k),
@@ -1279,7 +1279,7 @@ function EmptyCard({
           ))}
         </View>
       </Appear>
-      <View style={[styles.footer, { bottom: 28, left: 32, right: 32 }]}>
+      <View style={[styles.footer, { position: 'relative' }]}>
         <Icon name="lock-closed-outline" size={S.small} color={P.sub} />
         <Text size={S.small} color={P.sub} lines={1}>
           {footer}

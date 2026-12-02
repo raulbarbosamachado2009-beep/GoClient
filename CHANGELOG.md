@@ -5,7 +5,7 @@ Leia este arquivo antes de começar qualquer trabalho.
 
 ## Estado atual do app
 
-_Última atualização: 2026-12-02 11:10 — **Ilha dinâmica e menu no rodapé (multimídia)**: o menu de apps foi da lateral para o rodapé (Mapa, Kyte, WhatsApp, Lucas e Ajustes) e o cabeçalho ganhou uma ilha dinâmica preta colada no topo, com a hora e o sinal nas laterais. A ilha mostra o que está acontecendo (data e "Falar com o Lucas" em repouso; "Para onde vamos?" no Mapa; parada, destino, chegada e km na rota) e as mensagens novas do WhatsApp. No Mapa saíram o cartão do cliente e a busca: tocar na ilha abre "Para onde vamos?" (escolher cliente ou rota montada) ou o cliente da rota (Situação, Lista, WhatsApp). Os PRs #53, #54 e #55 entraram junto. Antes, às 08:45 — **Mapa da multimídia em tela cheia**: o mapa vai de borda a borda e o cartão do cliente fica no canto de cima à direita, do tamanho do conteúdo; o cartão do WhatsApp saiu do Mapa (o aviso de mensagem nova no alto da tela vem do PR #55). O cartão da manobra encosta na barra lateral e tem uma setinha que mostra chegada, tempo e km. Fonte um pouco mais fina nos títulos. Antes, em 2026-12-01 20:10 — **Design system da Apple na main (PR #46)**: barra de abas do iOS 26 com nomes (dá para ocultar em Ajustes → Aparência), botões, buscas e seletores em cápsula, listas e títulos do iOS; o Kyte mantém o design oficial do Kyte e o WhatsApp o do WhatsApp. Ajustes no celular vai até o rodapé. Para voltar ao visual de antes, peça "retroceder o design Apple" (reverter o PR #46). Antes, no mesmo dia: **WhatsApp mais fiel ao original na main (PR #47)**: menu de segurar com a mensagem parada e sem cobrir a barra de digitar, reações aparecendo no Safari, Conversas/Encaminhar/ligação como no WhatsApp do iPhone, faixa da ligação minimizada e sem zoom nos campos; **Cartão do cliente no celular**: um cliente só não mostra Lista de outros, Situação fecha tocando no próprio botão e a aba fica do tamanho do conteúdo; **App fluido de novo**: o fundo desfocado atrás das páginas da multimídia deixou de copiar a página a cada troca de aba e a cada 3 s no Preview (isso travava a tela por até 1,5 s, principalmente no WhatsApp e no Kyte); no aparelho a cópia passa a ser a cada 15 s. Os desfoques de movimento do Mapa só existem durante a animação. Antes, no mesmo dia: 15:00 — **Ajustes funcionando**: toda opção faz algo de verdade. 14:45 — **Comanda do Kyte** com PDF. Busca do Mapa reorganizada (14:33), mapa sem internet (07:45). Antes: "Enviar para" escurece a tela toda e fica dentro da moldura (15:15)._
+_Última atualização: 2026-12-02 13:07 — **Ilha dinâmica, rodada 2 (só no Preview, sem APK)**: o Lucas mora na ilha (a nuvem no meio do menu abre a ilha grande com a nuvem, o que a pessoa fala e o que ele responde, e as opções em cápsulas quando ele pede confirmação); os quadradinhos de carregamento só aparecem em processos (rota calculando, Lucas pensando, mensagem enviando); a hora foi para a direita, junto do sinal e da bateria, e o cartão da manobra ficou no canto de cima à esquerda; chegada, tempo e km ficam sempre na ilha; Ir/Encerrar mais perto do canto de baixo; tudo dentro da ilha refeito no Design System da Apple (SF Pro); a notificação do WhatsApp tem o logo do WhatsApp e abre na ilha antes de ir para a conversa; ligação na ilha com tempo, nome, botões redondos e foto; cliente da rota com foto, nome, endereço, linha de progresso azul e botões Situação e WhatsApp; páginas vão até o fim da tela, por trás do menu. O PR #56 fica aberto e **não** vai para a main até o usuário liberar. Antes, às 11:10 — **Ilha dinâmica e menu no rodapé (multimídia)**: o menu de apps foi da lateral para o rodapé (Mapa, Kyte, WhatsApp, Lucas e Ajustes) e o cabeçalho ganhou uma ilha dinâmica preta colada no topo, com a hora e o sinal nas laterais. A ilha mostra o que está acontecendo (data e "Falar com o Lucas" em repouso; "Para onde vamos?" no Mapa; parada, destino, chegada e km na rota) e as mensagens novas do WhatsApp. No Mapa saíram o cartão do cliente e a busca: tocar na ilha abre "Para onde vamos?" (escolher cliente ou rota montada) ou o cliente da rota (Situação, Lista, WhatsApp). Os PRs #53, #54 e #55 entraram junto. Antes, às 08:45 — **Mapa da multimídia em tela cheia**: o mapa vai de borda a borda e o cartão do cliente fica no canto de cima à direita, do tamanho do conteúdo; o cartão do WhatsApp saiu do Mapa (o aviso de mensagem nova no alto da tela vem do PR #55). O cartão da manobra encosta na barra lateral e tem uma setinha que mostra chegada, tempo e km. Fonte um pouco mais fina nos títulos. Antes, em 2026-12-01 20:10 — **Design system da Apple na main (PR #46)**: barra de abas do iOS 26 com nomes (dá para ocultar em Ajustes → Aparência), botões, buscas e seletores em cápsula, listas e títulos do iOS; o Kyte mantém o design oficial do Kyte e o WhatsApp o do WhatsApp. Ajustes no celular vai até o rodapé. Para voltar ao visual de antes, peça "retroceder o design Apple" (reverter o PR #46). Antes, no mesmo dia: **WhatsApp mais fiel ao original na main (PR #47)**: menu de segurar com a mensagem parada e sem cobrir a barra de digitar, reações aparecendo no Safari, Conversas/Encaminhar/ligação como no WhatsApp do iPhone, faixa da ligação minimizada e sem zoom nos campos; **Cartão do cliente no celular**: um cliente só não mostra Lista de outros, Situação fecha tocando no próprio botão e a aba fica do tamanho do conteúdo; **App fluido de novo**: o fundo desfocado atrás das páginas da multimídia deixou de copiar a página a cada troca de aba e a cada 3 s no Preview (isso travava a tela por até 1,5 s, principalmente no WhatsApp e no Kyte); no aparelho a cópia passa a ser a cada 15 s. Os desfoques de movimento do Mapa só existem durante a animação. Antes, no mesmo dia: 15:00 — **Ajustes funcionando**: toda opção faz algo de verdade. 14:45 — **Comanda do Kyte** com PDF. Busca do Mapa reorganizada (14:33), mapa sem internet (07:45). Antes: "Enviar para" escurece a tela toda e fica dentro da moldura (15:15)._
 
 - **Automotive (`apps/automotive`)** é onde está quase todo o produto: Mapa (OSM + OpenRouteService,
   navegação com voz), Kyte (telas próprias sobre a janela do Kyte) e o assistente de voz Lucas.
@@ -40,6 +40,39 @@ _Última atualização: 2026-12-02 11:10 — **Ilha dinâmica e menu no rodapé 
 - Regras de negócio em `packages/core` (com testes); visual só com `@goclient/design-tokens`.
 
 ## Mudanças
+
+### 2026-12-02 13:07 — Ilha dinâmica, rodada 2 (Lucas na ilha, Apple, ligação, cliente)
+
+Pedido do usuário (02/12, com 8 imagens). Fica só no Preview: o usuário pediu para **não subir
+nada para o APK** antes de ajustar tudo, então o PR #56 continua aberto, sem merge.
+
+- **Lucas na ilha** (`havena/island-lucas.tsx`): a nuvem do Lucas é o item do meio do menu do
+  rodapé. Tocar nela (ou na ilha em repouso, ou chamar pela voz) abre a ilha grande com a nuvem
+  no meio e, embaixo, o que a pessoa fala e o que o Lucas responde. Quando ele pede permissão ou
+  uma escolha, as opções aparecem na própria ilha em cápsulas (Sim/Não no app; Enviar/Não enviar
+  na conversa de exemplo do Preview).
+- **Carregando só em processo** (`shell/pixel-icon.tsx`, `startIslandTask`/`endIslandTask`): os
+  quadradinhos aparecem calculando a rota, com o Lucas pensando e enviando a mensagem. Fora disso,
+  a ilha mostra o ícone do Lucas. Compartilhar localização ainda não tem um processo para ligar.
+- **Hora à direita**, junto do sinal e da bateria; o **cartão da manobra** foi para o canto de
+  cima à esquerda e não mostra mais chegada/tempo/km.
+- **Chegada, tempo e km** ficam sempre na ilha ("Chegada 11:58 · 1:12 h · 24,6 km").
+- **Ir/Encerrar** mais perto do canto de baixo à esquerda.
+- **Tudo dentro da ilha aberta no Design System da Apple** (`shell/island-ui.tsx`): cores de
+  sistema do modo escuro do iOS, SF Pro nos estilos do iOS, botões em cápsula, listas agrupadas,
+  bordas concêntricas. "Para onde vamos?" (Cliente/Rotas), lista de clientes com busca e regiões,
+  rotas montadas, "Começar rota?", Situação e Lista foram refeitos sem perder informação
+  (`map/island-map.tsx`; `useCustomerSituation` saiu de `map/situation.tsx` para ser reaproveitado).
+- **WhatsApp**: a notificação na ilha tem o logo do WhatsApp; tocar abre a ilha com foto, nome e a
+  mensagem inteira, com Fechar e Abrir conversa.
+- **Ligação** (recebida ou feita, fora da página do WhatsApp): ilha com bolinha e tempo, nome,
+  microfone e foto; aberta, mostra botões redondos (encerrar, mudo, alto-falante, abrir) e a foto.
+  Contatos sem foto mostram as iniciais.
+- **Cliente da rota** (como a imagem 8): foto, nome como título, endereço menor, linha de
+  progresso azul com o carro e botões Situação e WhatsApp (com o logo).
+- **Páginas até o fim da tela**, por trás do menu do rodapé, com espaço no fim da rolagem para
+  nada ficar escondido (Kyte, Ajustes, vendas, comanda). O WhatsApp continua acima do menu (a
+  barra de digitar não pode ficar atrás dele) e o painel vazio dele não sobrepõe mais os atalhos.
 
 ### 2026-12-02 11:10 — Ilha dinâmica no cabeçalho e menu no rodapé (multimídia)
 

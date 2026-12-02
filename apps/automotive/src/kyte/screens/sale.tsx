@@ -204,7 +204,7 @@ export function SaleDetail({ id }: { id: string }) {
           gap: 16,
           paddingHorizontal: s.pad,
           paddingTop: 8,
-          paddingBottom: (s.phone ? tabSpace : 0) + 18,
+          paddingBottom: tabSpace + 18,
         }}
       >
         <Touchable

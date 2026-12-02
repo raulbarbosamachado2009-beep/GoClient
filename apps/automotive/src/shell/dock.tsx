@@ -2,9 +2,7 @@ import { type Href, usePathname, useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { LucasCloud } from '../havena/cloud';
-import { HavenaPanel } from '../havena/panel';
 import { mapHref } from '../map/map-nav';
-import { usePrototype } from '../prototype/state';
 import { concentric, layout, useColors } from '../theme';
 import { KyteLogo } from '../ui/brand';
 import { useSpring } from '../ui/motion';
@@ -12,11 +10,11 @@ import { Blur, Touchable } from '../ui/primitives';
 import { WhatsAppLogo } from '../whatsapp/brand';
 import { MapAppIcon, OutlineGlyph } from './app-icons';
 import { BadgeDot } from './badge-dot';
+import { openLucas } from './island';
 
 /**
  * Menu da multimídia no rodapé (pedido de 02/12/2026, antes era a barra lateral): um bloco
- * arredondado no meio, embaixo, com os apps lado a lado (Mapa, Kyte, WhatsApp), o Lucas e,
- * depois de um traço, os Ajustes. A hora e o sinal subiram para o cabeçalho, ao lado da ilha
+ * arredondado no meio, embaixo, com Mapa, Kyte, o Lucas no meio, WhatsApp e Ajustes. A hora e o sinal subiram para o cabeçalho, ao lado da ilha
  * dinâmica. Um pontinho embaixo do ícone marca o app aberto e desliza por mola.
  *
  * Bordas concêntricas: raio do bloco − folga = raio dos ícones.
@@ -31,15 +29,22 @@ const SLOT = ICON + GAP;
 const BOTTOM = 14;
 const PANEL_H = ICON + PAD * 2;
 
-type Tab = { href: Href; match: string; label: string; app: 'mapa' | 'kyte' | 'whatsapp' };
+type Tab = {
+  href: Href;
+  match: string;
+  label: string;
+  app: 'mapa' | 'kyte' | 'whatsapp';
+  /** Posição no menu (o Lucas fica no meio, na posição 2). */
+  slot: number;
+};
 const TABS: Tab[] = [
-  { href: '/mapa', match: '/mapa', label: 'Mapa', app: 'mapa' },
-  { href: '/kyte', match: '/kyte', label: 'Kyte', app: 'kyte' },
-  { href: '/whatsapp', match: '/whatsapp', label: 'WhatsApp', app: 'whatsapp' },
+  { href: '/mapa', match: '/mapa', label: 'Mapa', app: 'mapa', slot: 0 },
+  { href: '/kyte', match: '/kyte', label: 'Kyte', app: 'kyte', slot: 1 },
+  { href: '/whatsapp', match: '/whatsapp', label: 'WhatsApp', app: 'whatsapp', slot: 3 },
 ];
-/** Lucas (slot 3), traço e Ajustes (slot 4, depois do traço). */
-const SEP = 26;
-const SETTINGS_X = 4 * SLOT + SEP;
+/** Lucas no meio (slot 2, pedido de 02/12/2026) e Ajustes no fim (slot 4). */
+const LUCAS_X = 2 * SLOT;
+const SETTINGS_X = 4 * SLOT;
 const PANEL_W = SETTINGS_X + ICON + PAD * 2;
 
 /** Bloco no modo claro: um tom abaixo do fundo (#F2F2F7) e do mapa claro. */
@@ -49,14 +54,12 @@ export function Dock() {
   const c = useColors();
   const pathname = usePathname();
   const router = useRouter();
-  const { setOverlay } = usePrototype();
-  const tab = TABS.findIndex((t) => pathname.startsWith(t.match));
+  const tab = TABS.find((t) => pathname.startsWith(t.match));
   const settings = pathname.startsWith('/configuracoes');
-  const active = settings ? -2 : tab;
-  const x = useSpring(settings ? SETTINGS_X : Math.max(tab, 0) * SLOT);
+  const active = settings ? -2 : tab ? tab.slot : -1;
+  const x = useSpring(settings ? SETTINGS_X : (tab?.slot ?? 0) * SLOT);
   const dark = c.mode === 'dark';
   const ring = dark ? '#1C1C1E' : LIGHT_PANEL;
-  const openHavena = () => setOverlay(<HavenaPanel onClose={() => setOverlay(null)} />);
 
   return (
     <View pointerEvents="box-none" style={styles.bar}>
@@ -73,16 +76,16 @@ export function Dock() {
             style={[styles.dot, { backgroundColor: c.text, transform: [{ translateX: x }] }]}
           />
         )}
-        {TABS.map((t, i) => (
+        {TABS.map((t) => (
           <Slot
             key={t.app}
-            left={i * SLOT}
+            left={t.slot * SLOT}
             label={t.label}
-            selected={i === active}
+            selected={t.slot === active}
             onPress={() => router.replace(t.app === 'mapa' ? mapHref() : t.href)}
             badge={
               t.app === 'mapa' ? null : (
-                <BadgeDot app={t.app} size={24} ring={ring} hidden={i === active} />
+                <BadgeDot app={t.app} size={24} ring={ring} hidden={t.slot === active} />
               )
             }
           >
@@ -97,15 +100,10 @@ export function Dock() {
             )}
           </Slot>
         ))}
-        <Slot left={3 * SLOT} label="Falar com o Lucas" onPress={openHavena}>
+        {/* Lucas: a ilha dinâmica se abre com ele dentro (02/12/2026). */}
+        <Slot left={LUCAS_X} label="Falar com o Lucas" onPress={() => openLucas()}>
           <LucasCloud size={ICON - 10} ambient />
         </Slot>
-        <View
-          style={[
-            styles.sep,
-            { left: PAD + 4 * SLOT - GAP / 2 + (SEP - GAP) / 2, backgroundColor: c.separator },
-          ]}
-        />
         <Slot
           left={SETTINGS_X}
           label="Ajustes"
@@ -191,7 +189,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sep: { position: 'absolute', top: PAD + 14, width: 2, height: ICON - 28, borderRadius: 1 },
   // App aberto: pontinho embaixo do ícone (como no Dock da Apple).
   dot: {
     position: 'absolute',

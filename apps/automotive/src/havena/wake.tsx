@@ -1,7 +1,9 @@
 import { matchWakePhrase } from '@goclient/core';
 import { useEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
+import { usePhone } from '../layout/form-factor';
 import { usePrototype } from '../prototype/state';
+import { isLucasOpen, openLucas } from '../shell/island';
 import { useContinuousListener } from './listener';
 import { watchLocalLlm } from './local-llm';
 import { mic } from './mic';
@@ -20,6 +22,7 @@ import { useWakeEnabled } from './settings';
 export function WakeListener() {
   const [enabled] = useWakeEnabled();
   const { setOverlay } = usePrototype();
+  const phone = usePhone();
   const opening = useRef(false);
   // IA offline: carrega sozinha quando a internet cai e solta a memória quando ela volta.
   useEffect(() => watchLocalLlm(), []);
@@ -27,6 +30,11 @@ export function WakeListener() {
     onUtterance: (text) => {
       const m = matchWakePhrase(text);
       if (!m || opening.current) return;
+      // Multimídia: o Lucas abre dentro da ilha dinâmica (ela é quem tem o microfone agora).
+      if (!phone) {
+        if (!isLucasOpen()) openLucas(m);
+        return;
+      }
       opening.current = true;
       setOverlay(
         <HavenaPanel

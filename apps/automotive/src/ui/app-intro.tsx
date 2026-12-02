@@ -48,7 +48,7 @@ export function AppIntro({
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingBottom: phone ? tabSpace + 40 : 64, paddingTop: phone ? system.top : 0 },
+          { paddingBottom: tabSpace + (phone ? 40 : 24), paddingTop: phone ? system.top : 0 },
         ]}
         showsVerticalScrollIndicator={false}
       >

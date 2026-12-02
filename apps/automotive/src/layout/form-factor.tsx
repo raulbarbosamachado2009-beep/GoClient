@@ -36,7 +36,16 @@ export const TAB_BAR_BOTTOM = 16;
 /** Quanto a barra de abas sobe para não ficar em cima da área de gestos do Android. */
 export const useTabBarLift = () => Math.max(0, useSystemInsets().bottom - TAB_BAR_BOTTOM);
 /** Espaço da barra de abas flutuante a partir da borda de baixo (inclui a área de gestos). */
-export const useTabBarSpace = () => TAB_BAR_HEIGHT + useTabBarLift();
+/**
+ * Espaço que o fim das listas deixa para a barra de baixo: a barra de abas no celular e, na
+ * multimídia, o menu do rodapé (as páginas passam por trás dele desde 02/12/2026).
+ */
+export const useTabBarSpace = () => {
+  const lift = useTabBarLift();
+  return usePhone() ? TAB_BAR_HEIGHT + lift : DOCK_SPACE;
+};
+/** Multimídia: altura do menu do rodapé (`layout.dockHeight` em theme.tsx). */
+const DOCK_SPACE = 132;
 
 const FormFactorContext = createContext<FormFactor>('car');
 export const FormFactorProvider = FormFactorContext.Provider;

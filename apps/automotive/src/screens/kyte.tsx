@@ -26,6 +26,7 @@ import { Header, type IconName, KIcon, KY, Text, useKySize } from '../kyte/ui';
 import { KyteWindow, type KyteWindowHandle } from '../kyte/window';
 import { usePhone } from '../layout/form-factor';
 import { usePrototype } from '../prototype/state';
+import { openLucas } from '../shell/island';
 import { useKeptParams } from '../shell/kept-context';
 import { concentric } from '../theme';
 import { Appear, Presence } from '../ui/motion';
@@ -82,9 +83,10 @@ export default function KyteScreen() {
     }
   }, [secao, cliente, venda, t, setKyteOpen]);
 
+  // Multimídia: o Lucas abre dentro da ilha dinâmica; celular: a nuvem por cima da tela.
   const havena = useCallback(
-    () => setOverlay(<HavenaPanel onClose={() => setOverlay(null)} />),
-    [setOverlay],
+    () => (phone ? setOverlay(<HavenaPanel onClose={() => setOverlay(null)} />) : openLucas()),
+    [setOverlay, phone],
   );
 
   const nav = useMemo<KyteNav>(

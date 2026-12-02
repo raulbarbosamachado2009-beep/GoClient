@@ -115,7 +115,7 @@ export function Bottom({ children }: { children: ReactNode }) {
       style={{
         paddingHorizontal: s.phone ? 18 : s.pad,
         paddingTop: 10,
-        paddingBottom: s.phone ? tab + 12 : 20,
+        paddingBottom: tab + (s.phone ? 12 : 20),
         gap: 12,
         backgroundColor: KY.card,
       }}
@@ -324,7 +324,7 @@ export function SheetCard({ children, onClose }: { children: ReactNode; onClose:
           borderTopLeftRadius: R,
           borderTopRightRadius: R,
           padding: pad,
-          paddingBottom: (s.phone ? tab : 0) + pad,
+          paddingBottom: tab + pad,
           gap: 8,
           width: '100%',
           maxWidth: s.phone ? undefined : 900,

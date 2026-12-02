@@ -66,7 +66,7 @@ export function AccountTab({
         style={{
           paddingHorizontal: s.pad,
           paddingTop: 8,
-          paddingBottom: s.phone ? tabSpace + 10 : 18,
+          paddingBottom: tabSpace + (s.phone ? 10 : 18),
         }}
       >
         <StatusCard

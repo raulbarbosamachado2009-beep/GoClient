@@ -303,7 +303,7 @@ function ReceiptView({
         style={{
           flexDirection: 'row',
           backgroundColor: KY.navy,
-          paddingBottom: s.phone ? tab : 0,
+          paddingBottom: tab,
         }}
       >
         {actions.map((a) => (
@@ -339,7 +339,7 @@ function ReceiptView({
             position: 'absolute',
             left: 0,
             right: 0,
-            bottom: (s.phone ? 130 + tab : 140) + 20,
+            bottom: (s.phone ? 130 : 140) + tab + 20,
             alignItems: 'center',
           }}
         >
@@ -463,7 +463,7 @@ function PrinterSettings({
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: s.pad,
-          paddingBottom: (s.phone ? tab : 0) + 30,
+          paddingBottom: tab + 30,
           gap: 18,
           width: '100%',
           maxWidth: s.phone ? undefined : 1000,

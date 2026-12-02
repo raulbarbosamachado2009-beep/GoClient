@@ -408,7 +408,7 @@ export function FooterBar({ children }: { children: ReactNode }) {
         marginBottom: s.phone ? 0 : 18,
         paddingHorizontal: s.pad + 8,
         paddingTop: s.phone ? 22 : 18,
-        paddingBottom: s.phone ? tab + 10 : 18,
+        paddingBottom: tab + (s.phone ? 10 : 18),
         flexDirection: 'row',
         alignItems: 'center',
         gap: 20,
