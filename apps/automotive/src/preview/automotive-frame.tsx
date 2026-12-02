@@ -2,6 +2,7 @@ import { automotive } from '@goclient/design-tokens';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef } from 'react';
 import { Platform, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DeviceProvider, detectDevice } from '../layout/device';
 import { FormFactorProvider, PHONE_WIDTH, SystemInsetsProvider } from '../layout/form-factor';
 import { preventWebZoom } from './no-zoom';
 
@@ -62,12 +63,19 @@ export function AutomotiveFrame({
   scaleRef.current = scale;
   useEffect(() => (web ? preventWebZoom(() => scaleRef.current) : undefined), [web]);
   const height = availH / scale;
+  // Aparelho (ilha, entalhe ou comum): ver layout/device.tsx. No navegador é simulado.
+  const device = useMemo(() => {
+    const search = web ? (globalThis as { location?: { search: string } }).location?.search : '';
+    const param = search ? new URLSearchParams(search).get('aparelho') : null;
+    return detectDevice(Platform.OS, insets.top, param);
+  }, [web, insets.top]);
   const system = useMemo(
     () => ({
-      top: web ? 0 : insets.top / scale,
+      // Em pé, o navegador simula a área de status do aparelho (a ilha fica nela).
+      top: web ? (phone ? device.statusH / scale : 0) : insets.top / scale,
       bottom: web || navButtons ? 0 : insets.bottom / scale,
     }),
-    [web, navButtons, insets.top, insets.bottom, scale],
+    [web, phone, device.statusH, navButtons, insets.top, insets.bottom, scale],
   );
 
   return (
@@ -104,9 +112,11 @@ export function AutomotiveFrame({
         }
       >
         <FormFactorProvider value={phone ? 'phone' : 'car'}>
-          <SystemInsetsProvider value={system}>
-            <FrameScaleContext.Provider value={scale}>{children}</FrameScaleContext.Provider>
-          </SystemInsetsProvider>
+          <DeviceProvider value={device}>
+            <SystemInsetsProvider value={system}>
+              <FrameScaleContext.Provider value={scale}>{children}</FrameScaleContext.Provider>
+            </SystemInsetsProvider>
+          </DeviceProvider>
         </FormFactorProvider>
       </View>
     </View>

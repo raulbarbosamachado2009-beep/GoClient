@@ -41,6 +41,15 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 
 ## Mudanças
 
+### 2026-12-02 20:00 — Rodada 8 (ilha do celular em 3 estágios, menu do canto maior)
+
+Pedido do usuário (02/12, com print do iPhone). Só no Preview, mesma branch.
+
+- **Aparelho detectado** (`layout/device.tsx`, `preview/automotive-frame.tsx`): iPhone com área de status de 54 pt ou mais = ilha de verdade; 44–53 pt = entalhe; o resto = comum. No navegador (Preview) vale `?aparelho=ilha|entalhe|comum` (sem parâmetro simula iPhone com ilha, com hora e sinal de mentira dos dois lados).
+- **Ilha do celular** (`shell/dynamic-island.tsx`): estágio 0 pequena (nuvem do Lucas + destino, sem o "Falar com o Lucas"); 1º toque = média (duas linhas); 2º toque = aberta (painel). Com ilha de verdade ela se encaixa no recorte da câmera (126×37 pt, a 11 pt do topo) e cresce a partir dele; sem ela, cola no topo da tela como na multimídia, só que menor. Aviso do WhatsApp e ligação entram já no estágio médio; sem toque ela volta ao pequeno em 6 s. A largura pequena cabe entre a hora e o sinal.
+- **Sem sobreposição:** a ilha pequena fica dentro da faixa de status (as páginas já começam abaixo dela); só os estágios médio e aberto passam por cima da página, como no iPhone.
+- **Multimídia:** menu minimizado (Kyte e WhatsApp) maior: `CORNER_SCALE` 1 → 1,2 (rodapés ao lado acompanham a altura).
+
 ### 2026-12-02 19:45 — Multimídia, rodada 7 (lugar só com destino, menu do Kyte por cima, celular igual à multimídia)
 
 Pedido do usuário (02/12). Só no Preview, na mesma branch da rodada 6.

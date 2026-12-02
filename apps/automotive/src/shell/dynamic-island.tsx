@@ -14,7 +14,9 @@ import {
 import Svg, { Path } from 'react-native-svg';
 import { LucasCloud } from '../havena/cloud';
 import { LUCAS_W, LucasIsland } from '../havena/island-lucas';
-import { PHONE_WIDTH, usePhone, useSystemInsets } from '../layout/form-factor';
+import { useDevice } from '../layout/device';
+import { PHONE_WIDTH, usePhone } from '../layout/form-factor';
+import { useFrameScale } from '../preview/automotive-frame';
 import { FONT, layout, ThemeScope, useColors } from '../theme';
 import { appleEase, Stagger, useReducedMotion } from '../ui/motion';
 import { WhatsAppLogo } from '../whatsapp/brand';
@@ -81,6 +83,8 @@ interface Shown {
   detail?: string;
   title: string;
   icon: IslandIcon | 'call';
+  /** Texto curto da ilha pequena do celular (destino, remetente, tempo da ligação). */
+  mini?: string;
   /** Itens à direita da linha de baixo (ligação: microfone e foto). */
   trailing?: ReactNode;
   onPress?: () => void;
@@ -90,8 +94,19 @@ type Expanded = { kind: keyof typeof OPEN_W; node: ReactNode; close: () => void 
 
 export function DynamicIsland() {
   const phone = usePhone();
-  const insets = useSystemInsets();
   const win = useWindowDimensions();
+  const dev = useDevice();
+  // Celular: 1 pt do aparelho em unidades da tela de referência.
+  const frameScale = useFrameScale();
+  const pk = phone ? 1 / frameScale : 1;
+  // Celular com ilha de verdade: a ilha do app se encaixa no recorte e cresce para baixo.
+  const hw = phone && dev.kind === 'island';
+  // Sem ilha de verdade, a ilha pequena nunca passa da barra de status do aparelho.
+  const miniH = (hw ? dev.pillH : Math.min(dev.pillH, Math.max(26, dev.statusH))) * pk;
+  const pillW = hw ? dev.pillW * pk : 0;
+  const topPad = hw ? miniH : phone ? 0 : BAND;
+  // Estágios no celular: 0 pequena (nuvem + destino), 1 média (duas linhas), 2 aberta (painel).
+  const [stage, setStage] = useState<0 | 1>(0);
   const router = useRouter();
   const pathname = usePathname();
   const section = pathname.split('/')[1] ?? '';
@@ -132,6 +147,7 @@ export function DynamicIsland() {
         key: `call:${callShown.status}`,
         sub: callShown.name,
         title: callStatus,
+        mini: callStatus,
         icon: 'call',
         trailing: (
           <View style={styles.trailing}>
@@ -150,18 +166,26 @@ export function DynamicIsland() {
           key: `wa:${banner.key}`,
           sub: 'WhatsApp',
           detail: banner.name,
+          mini: banner.name,
           title: islandLine(banner.text),
           icon: 'whatsapp',
           onPress: () => setIslandOpen('whatsapp'),
         }
       : task
-        ? { key: `task:${task.id}`, sub: task.sub, title: task.title, icon: 'loader' }
+        ? {
+            key: `task:${task.id}`,
+            sub: task.sub,
+            title: task.title,
+            mini: task.title,
+            icon: 'loader',
+          }
         : page
           ? {
               key: `page:${page.icon}:${page.sub}:${page.detail}:${page.title}`,
               sub: page.sub,
               detail: page.detail,
               title: page.title,
+              mini: page.sub === 'Mapa' ? '' : page.title,
               icon: page.icon,
               onPress: page.panel ? () => setIslandOpen('page') : page.onPress,
             }
@@ -200,27 +224,59 @@ export function DynamicIsland() {
 
   // Medidas: largura natural das linhas (fechada) e altura do conteúdo (aberta).
   const [natural, setNatural] = useState(0);
+  const [miniTextW, setMiniTextW] = useState(0);
   const [contentH, setContentH] = useState(0);
-  // Celular (rodada 7): a mesma ilha, solta no alto (sem a faixa), abaixo da câmera, com a
-  // largura limitada à tela de 720 e a altura aberta até perto do menu.
+  // Celular: largura limitada à tela de 720 e a altura aberta até perto do menu.
   const maxW = phone ? PHONE_WIDTH - 32 : layout.width;
   const openMax = phone
-    ? Math.max(240, win.height * (PHONE_WIDTH / win.width) - insets.top - layout.dockHeight - 40)
+    ? Math.max(
+        240,
+        win.height * (PHONE_WIDTH / win.width) -
+          (hw ? dev.pillTop * pk : 0) -
+          layout.dockHeight -
+          40,
+      )
     : OPEN_MAX;
   const openW = expanded ? Math.min(OPEN_W[expanded.kind], maxW) : 0;
+  // Ilha pequena do celular (estágio 0): nuvem do Lucas + destino. Com ilha de verdade o texto
+  // fica à direita do recorte da câmera; sem ela, a ilha cola no topo e tudo fica em fila.
+  const mini = phone && !expanded && stage === 0;
+  const miniIcon = 20 * pk;
+  const miniPad = 8 * pk;
+  // No máximo ~196 pt: cabe entre a hora e o sinal da barra de status do aparelho.
+  const miniCap = 196 * pk;
+  const miniText = shown.mini ?? '';
+  const miniSide = hw
+    ? Math.min(
+        miniText ? Math.max(miniIcon, miniTextW) + miniPad * 2 : miniIcon + miniPad * 1.5,
+        (miniCap - pillW) / 2,
+      )
+    : 0;
+  const miniW = hw
+    ? pillW + miniSide * 2
+    : Math.min(
+        Math.max(miniIcon + miniPad * 2 + (miniText ? miniTextW + 8 * pk : 0), 100 * pk),
+        miniCap,
+      );
   const target = expanded
-    ? { w: openW, h: Math.min(BAND + ISLAND_PAD * 2 + Math.max(contentH, 120), openMax) }
-    : // Fechada: no máximo `layout.islandMaxW` (os lados da faixa são das páginas, rodada 4).
-      {
-        w: natural ? Math.min(natural + PAD_X * 2, layout.islandMaxW, maxW) : 0,
-        h: H,
-      };
+    ? { w: openW, h: Math.min(topPad + ISLAND_PAD * 2 + Math.max(contentH, 120), openMax) }
+    : mini
+      ? { w: miniW, h: miniH }
+      : // Fechada: no máximo `layout.islandMaxW` (os lados da faixa são das páginas, rodada 4).
+        {
+          w: natural
+            ? Math.min(Math.max(natural + PAD_X * 2, phone ? miniW : 0), layout.islandMaxW, maxW)
+            : 0,
+          h: phone ? topPad + (hw ? 96 : 104) : H,
+        };
   const w = useRef(new Animated.Value(target.w)).current;
   const h = useRef(new Animated.Value(target.h)).current;
   const radius = useRef(new Animated.Value(expanded ? ISLAND_R : R)).current;
   const panelO = useRef(new Animated.Value(expanded ? 1 : 0)).current;
   const first = useRef(true);
   const isOpen = !!expanded;
+  const radTarget = isOpen ? ISLAND_R : mini ? miniH / 2 : R;
+  const showLines = !isOpen && !mini;
   useEffect(() => {
     if (!target.w) return;
     if (first.current) {
@@ -234,20 +290,21 @@ export function DynamicIsland() {
       Animated.spring(w, { toValue: target.w, ...spring }),
       Animated.spring(h, { toValue: target.h, ...spring }),
       Animated.timing(radius, {
-        toValue: isOpen ? ISLAND_R : R,
+        toValue: radTarget,
         duration: 320,
         easing: appleEase,
         useNativeDriver: false,
       }),
     ]).start();
-  }, [target.w, target.h, isOpen, w, h, radius]);
+  }, [target.w, target.h, radTarget, w, h, radius]);
   // Morph da ilha (rodada 3): ao abrir, as linhas da ilha fechada encolhem e somem (com
   // desfoque) enquanto a ilha cresce, e o conteúdo aberto chega depois, crescendo de leve a
   // partir do alto; ao fechar, o caminho inverso: o conteúdo some primeiro e as linhas voltam
   // escalonadas quando a ilha já está quase no tamanho fechado. Com "reduzir movimento", só
   // fades rápidos.
   const still = useReducedMotion();
-  const compactO = useRef(new Animated.Value(expanded ? 0 : 1)).current;
+  const compactO = useRef(new Animated.Value(expanded || mini ? 0 : 1)).current;
+  const miniO = useRef(new Animated.Value(mini ? 1 : 0)).current;
   useEffect(() => {
     Animated.parallel([
       Animated.timing(panelO, {
@@ -258,14 +315,21 @@ export function DynamicIsland() {
         useNativeDriver: false,
       }),
       Animated.timing(compactO, {
-        toValue: isOpen ? 0 : 1,
-        duration: still ? 120 : isOpen ? 150 : 340,
-        delay: !isOpen && !still ? 170 : 0,
-        easing: isOpen ? Easing.in(Easing.quad) : appleEase,
+        toValue: showLines ? 1 : 0,
+        duration: still ? 120 : showLines ? 340 : 150,
+        delay: showLines && !still ? 170 : 0,
+        easing: showLines ? appleEase : Easing.in(Easing.quad),
+        useNativeDriver: false,
+      }),
+      Animated.timing(miniO, {
+        toValue: mini ? 1 : 0,
+        duration: still ? 120 : mini ? 260 : 120,
+        delay: mini && !still ? 160 : 0,
+        easing: mini ? appleEase : Easing.in(Easing.quad),
         useNativeDriver: false,
       }),
     ]).start();
-  }, [isOpen, panelO, compactO, still]);
+  }, [isOpen, mini, showLines, panelO, compactO, miniO, still]);
   const panelStyle = still
     ? { opacity: panelO }
     : {
@@ -300,6 +364,28 @@ export function DynamicIsland() {
   }, [isOpen]);
   const panel = expanded ?? last.current;
 
+  // Celular: aviso e ligação entram já no estágio médio; sem eles a ilha volta ao pequeno
+  // (também ao fechar o painel ou depois de alguns segundos).
+  const hasAlert = !!(callShown || banner);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reage à troca do assunto
+  useEffect(() => {
+    if (phone) setStage(hasAlert ? 1 : 0);
+  }, [phone, shown.key]);
+  useEffect(() => {
+    if (phone && !isOpen) setStage(0);
+  }, [phone, isOpen]);
+  useEffect(() => {
+    if (!phone || stage !== 1 || isOpen) return;
+    const t = setTimeout(() => setStage(0), 6000);
+    return () => clearTimeout(t);
+  }, [phone, stage, isOpen]);
+  // Primeiro toque: estágio médio. Segundo toque: abre (o que a ilha abre em cada caso).
+  const press = () => {
+    if (phone && stage === 0) return setStage(1);
+    if (shown.onPress) return shown.onPress();
+    if (phone) setStage(0);
+  };
+
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       {/* Ilha aberta: tocar fora fecha (a página atrás não recebe esse toque). */}
@@ -314,7 +400,11 @@ export function DynamicIsland() {
       {/* Hora numa cápsula preta, como a ilha: legível sobre qualquer página (rodada 4). No
           celular a hora é a do próprio sistema. */}
       {!phone && <HeaderStatus color="#FFFFFF" now={now} />}
-      <View pointerEvents="box-none" style={[styles.center, phone && { top: insets.top + 8 }]}>
+      {phone && Platform.OS === 'web' && <StatusMock height={dev.statusH * pk} pk={pk} />}
+      <View
+        pointerEvents="box-none"
+        style={[styles.center, phone && { top: hw ? dev.pillTop * pk : 0 }]}
+      >
         {/* Medida da largura natural do texto, fora da ilha (que pode estar estreita). */}
         <View
           pointerEvents="none"
@@ -323,34 +413,101 @@ export function DynamicIsland() {
         >
           <LinesContent shown={shown} still />
         </View>
+        {phone && (
+          <Text
+            numberOfLines={1}
+            pointerEvents="none"
+            style={[styles.miniText, { fontSize: 12 * pk, lineHeight: 15 * pk }, styles.measure]}
+            onLayout={(e) => setMiniTextW(Math.ceil(e.nativeEvent.layout.width))}
+          >
+            {miniText}
+          </Text>
+        )}
         <Animated.View style={{ width: w, height: h }}>
-          {!phone && <Ear side="left" />}
-          {!phone && <Ear side="right" />}
+          {(!phone || (!hw && !isOpen)) && <Ear side="left" flush={phone} />}
+          {(!phone || (!hw && !isOpen)) && <Ear side="right" flush={phone} />}
           <Animated.View
             style={[
               styles.body,
               { borderBottomLeftRadius: radius, borderBottomRightRadius: radius },
-              phone && { borderTopLeftRadius: radius, borderTopRightRadius: radius },
+              hw && { borderTopLeftRadius: radius, borderTopRightRadius: radius },
             ]}
           >
             <Animated.View
-              pointerEvents={isOpen ? 'none' : 'box-none'}
-              style={[styles.compact, compactStyle]}
+              pointerEvents={isOpen || mini ? 'none' : 'box-none'}
+              style={[
+                styles.compact,
+                compactStyle,
+                phone && { top: topPad, height: target.h - topPad },
+              ]}
             >
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`${shown.sub}. ${shown.title}`}
-                onPress={shown.onPress}
-                disabled={isOpen || !shown.onPress}
+                onPress={press}
+                disabled={isOpen || mini || (!shown.onPress && !phone)}
                 style={styles.compactPress}
               >
                 <Lines shown={shown} still={still} />
               </Pressable>
             </Animated.View>
+            {phone && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${shown.sub}. ${shown.title}`}
+                onPress={press}
+                disabled={isOpen}
+                style={[styles.miniPress, { height: miniH }]}
+              >
+                <Animated.View
+                  pointerEvents="none"
+                  style={[StyleSheet.absoluteFill, styles.miniRow, { opacity: miniO }]}
+                >
+                  <View
+                    style={[
+                      styles.miniInner,
+                      hw ? { width: miniW } : { gap: 8 * pk, paddingHorizontal: miniPad },
+                    ]}
+                  >
+                    <View style={hw ? { width: miniSide, alignItems: 'center' } : undefined}>
+                      <Lead icon={shown.icon} size={miniIcon} />
+                    </View>
+                    {hw && <View style={{ width: pillW }} />}
+                    {hw ? (
+                      <View style={{ width: miniSide, alignItems: 'center' }}>
+                        {miniText ? (
+                          <Text
+                            numberOfLines={1}
+                            style={[styles.miniText, { fontSize: 12 * pk, lineHeight: 15 * pk }]}
+                          >
+                            {miniText}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ) : miniText ? (
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.miniText,
+                          { fontSize: 12 * pk, lineHeight: 15 * pk, flexShrink: 1 },
+                        ]}
+                      >
+                        {miniText}
+                      </Text>
+                    ) : null}
+                  </View>
+                </Animated.View>
+              </Pressable>
+            )}
             {panel && (
               <Animated.View
                 pointerEvents={isOpen ? 'box-none' : 'none'}
-                style={[styles.panel, { width: OPEN_W[panel.kind] - ISLAND_PAD * 2 }, panelStyle]}
+                style={[
+                  styles.panel,
+                  { width: Math.min(OPEN_W[panel.kind], maxW) - ISLAND_PAD * 2 },
+                  phone && { top: topPad + ISLAND_PAD },
+                  panelStyle,
+                ]}
                 onLayout={(e) => setContentH(Math.ceil(e.nativeEvent.layout.height))}
               >
                 <ThemeScope mode="dark">{panel.node}</ThemeScope>
@@ -480,15 +637,15 @@ function LinesContent({
   );
 }
 
-function Lead({ icon }: { icon: Shown['icon'] }) {
-  if (icon === 'loader') return <PixelIcon color={IOS.blue} />;
-  if (icon === 'whatsapp') return <WhatsAppLogo size={ICON_BOX} />;
+function Lead({ icon, size = ICON_BOX }: { icon: Shown['icon']; size?: number }) {
+  if (icon === 'loader') return <PixelIcon color={IOS.blue} cell={Math.max(3, size / 6)} />;
+  if (icon === 'whatsapp') return <WhatsAppLogo size={size} />;
   if (icon === 'call') return <View style={styles.callDot} />;
-  return <LucasCloud size={ICON_BOX + 4} ambient />;
+  return <LucasCloud size={size + (size === ICON_BOX ? 4 : 0)} ambient />;
 }
 
 /** Canto côncavo: liga a lateral da ilha à faixa preta de cima, numa curva suave. */
-function Ear({ side }: { side: 'left' | 'right' }) {
+function Ear({ side, flush = false }: { side: 'left' | 'right'; flush?: boolean }) {
   const d =
     side === 'left'
       ? `M0 0 L${EAR} 0 L${EAR} ${EAR} A${EAR} ${EAR} 0 0 0 0 0 Z`
@@ -498,7 +655,11 @@ function Ear({ side }: { side: 'left' | 'right' }) {
       width={EAR}
       height={EAR}
       pointerEvents="none"
-      style={[styles.ear, side === 'left' ? { left: -EAR + 0.5 } : { right: -EAR + 0.5 }]}
+      style={[
+        styles.ear,
+        flush && { top: 0 },
+        side === 'left' ? { left: -EAR + 0.5 } : { right: -EAR + 0.5 },
+      ]}
     >
       <Path d={d} fill="#000" />
     </Svg>
@@ -652,6 +813,39 @@ function CallButton({
 
 /* ---------------- Cabeçalho ---------------- */
 
+/** Preview no navegador: hora e sinal do aparelho simulado, dos dois lados da ilha. */
+function StatusMock({ height, pk }: { height: number; pk: number }) {
+  const c = useColors();
+  const now = useMinute();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const row = { top: 0, height, flexDirection: 'row', alignItems: 'center' } as const;
+  return (
+    <>
+      <View
+        pointerEvents="none"
+        style={[styles.mockSide, row, { left: 0, width: '34%', justifyContent: 'center' }]}
+      >
+        <Text style={{ fontFamily: FONT.displaySemibold, fontSize: 16 * pk, color: c.text }}>
+          {hh}:{mm}
+        </Text>
+      </View>
+      <View
+        pointerEvents="none"
+        style={[
+          styles.mockSide,
+          row,
+          { right: 0, width: '34%', justifyContent: 'center', gap: 5 * pk },
+        ]}
+      >
+        <Ionicons name="cellular" size={16 * pk} color={c.text} />
+        <Ionicons name="wifi" size={16 * pk} color={c.text} />
+        <Ionicons name="battery-full" size={22 * pk} color={c.text} />
+      </View>
+    </>
+  );
+}
+
 /** Hora, sinal e bateria juntos no canto direito do cabeçalho (rodada 2). */
 function HeaderStatus({ color, now }: { color: string; now: Date }) {
   const hh = String(now.getHours()).padStart(2, '0');
@@ -794,4 +988,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#000',
   },
   clock: { fontFamily: FONT.displaySemibold, fontSize: 34, lineHeight: 40, marginRight: 6 },
+  // Ilha pequena do celular: nuvem + destino.
+  mockSide: { position: 'absolute' },
+  miniPress: { position: 'absolute', top: 0, left: 0, right: 0 },
+  miniRow: { alignItems: 'center', justifyContent: 'center' },
+  miniInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  miniText: { fontFamily: FONT.displayMedium, color: '#FFFFFF' },
 });
