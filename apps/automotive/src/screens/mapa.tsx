@@ -1,7 +1,7 @@
 import { can } from '@goclient/core';
 import { useRouter } from 'expo-router';
 import { type ComponentRef, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, ScrollView, StyleSheet, View } from 'react-native';
 import { openWhatsApp } from '../integrations/contact';
 import { MAPS_ENABLED } from '../integrations/env';
 import { usePhone, useSystemInsets } from '../layout/form-factor';
@@ -51,9 +51,6 @@ import {
   Text,
   Touchable,
 } from '../ui/primitives';
-import { WhatsAppLogo } from '../whatsapp/brand';
-import { recentMessages } from '../whatsapp/sim/data';
-import { requestOpenChat } from '../whatsapp/sim/outbox';
 
 /**
  * Tela inicial (Mapa): o mapa ocupa todo o fundo e os painéis flutuam por cima com
@@ -420,13 +417,21 @@ export default function MapScreen() {
             <CarSearch maxHeight={layout.height - layout.gutter * 4} />
           </Presence>
           <Presence show={mode !== 'explore'} distance={16} style={StyleSheet.absoluteFill}>
+            {/* Cartão da manobra (antes do "Ir", o destino), com a setinha que mostra
+                chegada, tempo e distância. */}
             {live ? (
-              <LiveGuidance to={client?.tradeName ?? ''} status={liveStatus} guidance={guidance} />
+              <LiveGuidance
+                to={client?.tradeName ?? ''}
+                status={liveStatus}
+                guidance={guidance}
+                trip={client ? trip : undefined}
+              />
             ) : (
-              // A manobra só aparece depois de tocar em "Ir" (navegação começada).
-              <Presence show={navigating} distance={-24} style={StyleSheet.absoluteFill}>
-                <Guidance />
-              </Presence>
+              <Guidance
+                to={client?.tradeName || client?.name}
+                navigating={navigating}
+                trip={client ? trip : undefined}
+              />
             )}
             <TripBar
               navigating={navigating}
@@ -437,11 +442,12 @@ export default function MapScreen() {
         </BlurTargetProvider>
       </View>
 
-      {/* Coluna da direita, flutuando sobre o mapa: WhatsApp em cima (tamanho de painel) e o
-          cartão do destino embaixo, do tamanho do conteúdo. Entre os dois aparece o mapa. */}
+      {/* Coluna da direita, flutuando sobre o mapa: o cartão do destino no canto de cima, do
+          tamanho do conteúdo (o cartão do WhatsApp saiu em 02/12/2026; as mensagens novas
+          chegam pelo aviso no topo da tela). */}
       <View style={styles.side} pointerEvents="box-none">
         <BlurTargetProvider value={mapArea}>
-          <FloatColumn top={<WhatsAppCard />} fit={fitH}>
+          <FloatColumn fit={fitH}>
             {/* Trocar de cartão (entrar ou sair de uma rota, ir para outra parada) desliza: o
               atual sai e o novo entra, sem corte seco. */}
             <Swap
@@ -453,7 +459,6 @@ export default function MapScreen() {
                 <ClientCard
                   key={client.id}
                   client={client}
-                  mode={mode}
                   stopLabel={stopLabel}
                   queue={mode === 'day' ? routeClients : []}
                   current={wrap(stop, routeClients.length)}
@@ -477,7 +482,6 @@ export default function MapScreen() {
                       ? () => setStop((s) => s - 1)
                       : undefined
                   }
-                  trip={trip}
                   onClose={() => mapNav()}
                   onFit={setFit}
                 />
@@ -494,7 +498,16 @@ export default function MapScreen() {
   );
 }
 
-function Guidance({ trip }: { trip?: TripInfo }) {
+function Guidance({
+  trip,
+  to,
+  navigating = true,
+}: {
+  trip?: TripInfo;
+  /** Destino (multimídia, antes do "Ir": o cartão mostra o destino em vez da manobra). */
+  to?: string;
+  navigating?: boolean;
+}) {
   const phone = usePhone();
   const system = useSystemInsets();
   const c = useColors();
@@ -504,24 +517,87 @@ function Guidance({ trip }: { trip?: TripInfo }) {
       fade={false}
       style={phone ? [PHONE.top, { top: layout.gutter + system.top }] : styles.topLeft}
     >
-      <Material style={phone && trip ? styles.guidanceStack : styles.guidance}>
-        <View style={styles.maneuver}>
-          <Icon name="return-up-forward" size={phone ? 48 : 64} color={c.text} />
-          <View style={{ flex: phone ? 1 : undefined }}>
-            <Text
-              variant="largeTitle"
-              style={phone ? { fontSize: 40, lineHeight: 46 } : { fontSize: 48, lineHeight: 54 }}
-            >
-              350 m
-            </Text>
-            <Text variant="headline" tone="secondary" numberOfLines={1}>
-              Av. das Palmeiras
-            </Text>
+      <GuidanceShell trip={trip}>
+        {navigating || !to ? (
+          <View style={styles.maneuver}>
+            <Icon name="return-up-forward" size={phone ? 48 : 64} color={c.text} />
+            <View style={{ flex: phone ? 1 : undefined }}>
+              <Text
+                variant="largeTitle"
+                style={phone ? { fontSize: 40, lineHeight: 46 } : { fontSize: 48, lineHeight: 54 }}
+              >
+                350 m
+              </Text>
+              <Text variant="headline" tone="secondary" numberOfLines={1}>
+                Av. das Palmeiras
+              </Text>
+            </View>
           </View>
-        </View>
-        {phone && trip && <TripStrip trip={trip} />}
-      </Material>
+        ) : (
+          <View style={styles.maneuver}>
+            <Icon name="navigate" size={56} color={c.accent} />
+            <View style={{ flexShrink: 1 }}>
+              <Text variant="title2" numberOfLines={1}>
+                {to}
+              </Text>
+              <Text variant="headline" tone="secondary" numberOfLines={1}>
+                Pronto para navegar, com voz
+              </Text>
+            </View>
+          </View>
+        )}
+      </GuidanceShell>
     </Appear>
+  );
+}
+
+/**
+ * Casca do cartão da manobra. Celular: chegada, tempo e distância sempre embaixo. Multimídia
+ * (02/12/2026): o cartão fica só com a manobra e ganha uma setinha; tocar nela abre o cartão
+ * e mostra chegada, tempo e distância (que saíram do cartão do cliente).
+ */
+function GuidanceShell({
+  trip,
+  maxWidth,
+  children,
+}: {
+  trip?: TripInfo;
+  maxWidth?: number;
+  children: ReactNode;
+}) {
+  const phone = usePhone();
+  const c = useColors();
+  const [open, setOpen] = useState(false);
+  if (phone)
+    return (
+      <Material style={trip ? styles.guidanceStack : styles.guidance}>
+        {children}
+        {trip && <TripStrip trip={trip} />}
+      </Material>
+    );
+  return (
+    <Material style={[styles.guidanceCar, maxWidth ? { maxWidth } : null]}>
+      <View style={styles.guidanceRow}>
+        <View style={{ flexShrink: 1 }}>{children}</View>
+        {trip && (
+          <Touchable
+            accessibilityRole="button"
+            accessibilityLabel={
+              open ? 'Esconder chegada, tempo e distância' : 'Ver chegada, tempo e distância'
+            }
+            onPress={() => setOpen((v) => !v)}
+            style={[styles.guidanceToggle, { backgroundColor: c.fill }]}
+          >
+            <Icon name={open ? 'chevron-up' : 'chevron-down'} size={36} color={c.text} />
+          </Touchable>
+        )}
+      </View>
+      {trip && (
+        <Presence show={open} distance={-8}>
+          {open ? <TripStrip trip={trip} car /> : null}
+        </Presence>
+      )}
+    </Material>
   );
 }
 
@@ -529,7 +605,7 @@ function Guidance({ trip }: { trip?: TripInfo }) {
  * Celular: chegada, tempo e distância dentro do cartão da manobra (no topo), em três colunas
  * iguais separadas por traços finos — cabem em qualquer largura sem quebrar.
  */
-function TripStrip({ trip }: { trip: TripInfo }) {
+function TripStrip({ trip, car = false }: { trip: TripInfo; car?: boolean }) {
   const c = useColors();
   const items = [
     { value: trip.arrival, label: 'chegada' },
@@ -543,6 +619,8 @@ function TripStrip({ trip }: { trip: TripInfo }) {
           key={it.label}
           style={[
             styles.stripItem,
+            // Multimídia: valor em cima e nome embaixo (cabe sem cortar "chegada").
+            car && styles.stripItemCar,
             i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: c.separator },
           ]}
         >
@@ -550,11 +628,16 @@ function TripStrip({ trip }: { trip: TripInfo }) {
             variant="title2"
             numberOfLines={1}
             adjustsFontSizeToFit
-            style={{ fontSize: 30, lineHeight: 36 }}
+            style={car ? { fontSize: 40, lineHeight: 48 } : { fontSize: 30, lineHeight: 36 }}
           >
             {it.value}
           </Text>
-          <Text variant="callout" tone="secondary" numberOfLines={1} style={{ fontSize: 21 }}>
+          <Text
+            variant="callout"
+            tone="secondary"
+            numberOfLines={1}
+            style={{ fontSize: car ? 26 : 21 }}
+          >
             {it.label}
           </Text>
         </View>
@@ -592,7 +675,7 @@ function LiveGuidance({
       fade={false}
       style={phone ? [PHONE.top, { top: layout.gutter + system.top }] : styles.topLeft}
     >
-      <Material style={phone && trip ? styles.guidanceStack : [styles.guidance, { maxWidth: 820 }]}>
+      <GuidanceShell trip={trip} maxWidth={phone ? undefined : 820}>
         <View style={styles.maneuver}>
           {next ? (
             <>
@@ -627,8 +710,7 @@ function LiveGuidance({
           {onNavigate && <Button label="Navegar" icon="navigate" size="md" onPress={onNavigate} />}
           {onStop && <Button label="Parar" variant="destructive" size="md" onPress={onStop} />}
         </View>
-        {phone && trip && <TripStrip trip={trip} />}
-      </Material>
+      </GuidanceShell>
     </Appear>
   );
 }
@@ -779,147 +861,20 @@ function StopButton({ onPress }: { onPress: () => void }) {
   );
 }
 
-/**
- * Cartão do WhatsApp (multimídia), no lugar do antigo mini player de música, no estilo dos
- * cartões do CarPlay: só a mensagem mais recente, com o logo do WhatsApp à esquerda, o nome do
- * cliente, a mensagem e o horário à direita. Tocar abre o WhatsApp.
- *
- * No Preview a mensagem vem do WhatsApp simulado (fictícia). No app instalado o WhatsApp Web
- * não expõe as conversas, então o cartão mostra só o atalho.
- */
-const WA_RECENT = Platform.OS === 'web' ? recentMessages(6) : [];
-const WA_LAST = WA_RECENT[0];
-
-function WhatsAppCard() {
-  const c = useColors();
-  const router = useRouter();
-  const [h, setH] = useState(0);
-  const m = WA_LAST ?? { id: 'app', name: 'WhatsApp', text: 'Conversas da equipe', time: '' };
-  // Cartão alto (destino de um cliente só deixa a coluna livre): mostra as últimas conversas
-  // em vez de deixar espaço vazio (pedido de 27/11/2026).
-  // Elementos grandes dentro do cartão (pedido de 29/11/2026): o cartão fica do mesmo
-  // tamanho, o texto e o logo crescem.
-  const ROW = 120;
-  const HEAD = 150;
-  const rows = h > WA_H + ROW ? Math.min(WA_RECENT.length, Math.floor((h - HEAD) / ROW)) : 0;
-  // Tocar numa conversa abre o WhatsApp direto nela (no Preview; no app o WhatsApp Web abre
-  // na lista, porque o cartão não lê as conversas de verdade).
-  const open = (chatId?: string) => {
-    if (chatId && WA_RECENT.some((r) => r.id === chatId)) requestOpenChat(chatId);
-    router.push('/whatsapp');
-  };
-  const shell = [
-    styles.wa,
-    { borderColor: c.material.border },
-    rows > 0 && { justifyContent: 'flex-start' as const, paddingTop: spacing[6] },
-  ];
-  const bg = (
-    <>
-      <Blur radius={44} tint={c.material.tint} />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: c.material.fallback }]} />
-    </>
-  );
-  if (rows > 0)
-    return (
-      <View style={shell} onLayout={(e) => setH(e.nativeEvent.layout.height)}>
-        {bg}
-        <View style={{ gap: spacing[3] }}>
-          <Touchable
-            accessibilityRole="button"
-            accessibilityLabel="Abrir o WhatsApp"
-            onPress={() => open()}
-            scaleTo={0.98}
-            style={styles.waRow}
-          >
-            <WhatsAppLogo size={84} />
-            <Text variant="title" style={{ fontSize: 40, lineHeight: 48, flex: 1 }}>
-              WhatsApp
-            </Text>
-            <Icon name="chevron-forward" size={38} color={c.textTertiary} />
-          </Touchable>
-          {WA_RECENT.slice(0, rows).map((r, i) => (
-            <Touchable
-              key={r.id}
-              accessibilityRole="button"
-              accessibilityLabel={`Abrir a conversa com ${r.name}`}
-              onPress={() => open(r.id)}
-              scaleTo={0.98}
-              style={[
-                styles.waItem,
-                i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.separator },
-              ]}
-            >
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text variant="headline" numberOfLines={1} style={{ fontSize: 34, lineHeight: 40 }}>
-                  {r.name}
-                </Text>
-                <Text
-                  variant="body"
-                  tone="secondary"
-                  numberOfLines={1}
-                  style={{ fontSize: 28, lineHeight: 34 }}
-                >
-                  {r.text}
-                </Text>
-              </View>
-              <Text variant="callout" tone="secondary" style={[styles.waTime, styles.waTimeBig]}>
-                {r.time}
-              </Text>
-            </Touchable>
-          ))}
-        </View>
-      </View>
-    );
-  return (
-    <Touchable
-      accessibilityRole="button"
-      accessibilityLabel={`Abrir a conversa com ${m.name}`}
-      onPress={() => open(m.id)}
-      scaleTo={0.98}
-      style={shell}
-      onLayout={(e) => setH(e.nativeEvent.layout.height)}
-    >
-      {bg}
-      <View style={styles.waRow}>
-        <WhatsAppLogo size={92} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text variant="headline" numberOfLines={1} style={{ fontSize: 36, lineHeight: 42 }}>
-            {m.name}
-          </Text>
-          <Text
-            variant="body"
-            tone="secondary"
-            numberOfLines={1}
-            style={{ fontSize: 28, lineHeight: 34 }}
-          >
-            {m.text}
-          </Text>
-        </View>
-        {!!m.time && (
-          <Text variant="callout" tone="secondary" style={[styles.waTime, styles.waTimeBig]}>
-            {m.time}
-          </Text>
-        )}
-      </View>
-    </Touchable>
-  );
-}
-
 /** Altura "toda a coluna" para cartões com listas (escolher cliente, rotas, Situação). */
 const FULL = 100_000;
 
 /**
  * Coluna da direita da multimídia (02/12/2026), flutuando sobre o mapa em tela cheia: o
- * cartão do WhatsApp em cima, no tamanho de painel, e o cartão do destino embaixo, do
- * tamanho do conteúdo (`fit`, medido pelo próprio cartão). Listas pedem `FULL` e o cartão
- * cresce até o WhatsApp. Entre os dois aparece o mapa. A troca de altura anima a casca; o
- * conteúdo é montado já no tamanho final e a casca recorta, para nada se espremer.
+ * cartão do destino fica no canto de cima, do tamanho do conteúdo (`fit`, medido pelo
+ * próprio cartão). Listas pedem `FULL` e o cartão cresce até embaixo. O resto é mapa. A
+ * troca de altura anima a casca; o conteúdo é montado já no tamanho final e a casca recorta,
+ * para nada se espremer.
  */
-function FloatColumn({ fit, top, children }: { fit: number; top: ReactNode; children: ReactNode }) {
+function FloatColumn({ fit, children }: { fit: number; children: ReactNode }) {
   const c = useColors();
   const [total, setTotal] = useState(0);
-  const gap = layout.gutter;
-  const max = Math.max(total - WA_H - gap, 0);
+  const max = total;
   // Antes da primeira medida o cartão fica escondido (sem pular de tamanho ao abrir).
   const target = fit > 0 ? Math.min(fit + 2, max) : 0;
   const h = useRef(new Animated.Value(target)).current;
@@ -951,12 +906,7 @@ function FloatColumn({ fit, top, children }: { fit: number; top: ReactNode; chil
       onLayout={(e) => setTotal(e.nativeEvent.layout.height)}
     >
       {total > 0 && (
-        <>
-          <Appear delay={160} distance={40} fade={false}>
-            <View style={[styles.waShell, styles.floatShadow, { height: WA_H }]}>{top}</View>
-          </Appear>
-          {/* O espaço entre os cartões é do mapa: toques passam para ele. */}
-          <View style={{ flex: 1 }} pointerEvents="none" />
+        <Appear delay={120} distance={40} fade={false}>
           <Animated.View
             style={[
               styles.morph,
@@ -976,21 +926,8 @@ function FloatColumn({ fit, top, children }: { fit: number; top: ReactNode; chil
               </Animated.View>
             ) : null}
           </Animated.View>
-        </>
+        </Appear>
       )}
-    </View>
-  );
-}
-
-function Stat({ value, label }: { value: string; label: string }) {
-  return (
-    <View style={{ alignItems: 'center' }}>
-      <Text variant="title" style={{ fontSize: 54, lineHeight: 62 }}>
-        {value}
-      </Text>
-      <Text variant="caption" tone="secondary" style={{ fontSize: 24, lineHeight: 30 }}>
-        {label}
-      </Text>
     </View>
   );
 }
@@ -1002,7 +939,6 @@ function Stat({ value, label }: { value: string; label: string }) {
  */
 function ClientCard({
   client,
-  mode,
   stopLabel,
   queue,
   current,
@@ -1010,12 +946,10 @@ function ClientCard({
   onReorder,
   onNext,
   onPrevious,
-  trip,
   onClose,
   onFit,
 }: {
   client: MockClient;
-  mode: MapMode;
   stopLabel?: string;
   /** Clientes da rota, na ordem (só na rota do dia com mais de uma parada). */
   queue: MockClient[];
@@ -1025,8 +959,6 @@ function ClientCard({
   onReorder?: (ids: string[]) => void;
   onNext?: () => void;
   onPrevious?: () => void;
-  /** Chegada, tempo e distância (o botão "Ir" fica no canto do mapa). */
-  trip: TripInfo;
   onClose: () => void;
   /** Destino único: avisa a altura do conteúdo para o cartão ficar só desse tamanho. */
   onFit?: (height: number) => void;
@@ -1119,11 +1051,7 @@ function ClientCard({
                   onPress={onClose}
                 />
               </View>
-              <View style={[styles.tripStats, { backgroundColor: tile }]}>
-                <Stat value={trip.arrival} label="chegada" />
-                <Stat value={trip.duration.value} label={trip.duration.unit} />
-                <Stat value={trip.km} label="km" />
-              </View>
+              {/* Chegada, tempo e distância ficam no cartão da manobra (02/12/2026). */}
               {/* Lugar da busca (rua, loja...): não tem situação nem WhatsApp. */}
               {!place && (
                 <View style={{ flexDirection: 'row', gap: spacing[3] }}>
@@ -1286,22 +1214,14 @@ function ClientCard({
               </View>
               <Icon name="chevron-forward" size={38} color={c.textTertiary} />
             </Touchable>
-            <View style={{ gap: spacing[4] }}>
-              <View style={{ flexDirection: 'row', gap: spacing[3] }}>
-                {client.phone
-                  ? square('logo-whatsapp', 'WhatsApp', () => openWhatsApp(client.phone))
-                  : null}
-                <View style={{ flex: 1 }} />
-                {onPrevious ? square('chevron-back', 'Cliente anterior', onPrevious) : null}
-                {onNext ? square('chevron-forward', 'Próximo cliente', onNext) : null}
-              </View>
-              {mode !== 'explore' && (
-                <View style={[styles.tripStats, { backgroundColor: tile }]}>
-                  <Stat value={trip.arrival} label="chegada" />
-                  <Stat value={trip.duration.value} label={trip.duration.unit} />
-                  <Stat value={trip.km} label="km" />
-                </View>
-              )}
+            {/* Chegada, tempo e distância ficam no cartão da manobra (02/12/2026). */}
+            <View style={{ flexDirection: 'row', gap: spacing[3] }}>
+              {client.phone
+                ? square('logo-whatsapp', 'WhatsApp', () => openWhatsApp(client.phone))
+                : null}
+              <View style={{ flex: 1 }} />
+              {onPrevious ? square('chevron-back', 'Cliente anterior', onPrevious) : null}
+              {onNext ? square('chevron-forward', 'Próximo cliente', onNext) : null}
             </View>
           </View>
         )}
@@ -1420,12 +1340,11 @@ const TRIP_R = layout.radius.xl;
 const COMPACT_INNER = concentric(COMPACT_R, spacing[6]);
 
 const LEFT = layout.sidebarWidth + layout.gutter;
+/** Folga da barra lateral até as bordas da tela (ver shell/sidebar.tsx). */
+const RAIL_INSET = 16;
 /** Coluna de cartões à direita do mapa. */
 const SIDE_W = 600;
-/** Cartão do WhatsApp no tamanho de painel (quando o cartão de baixo cresce). */
-const WA_H = 136;
 let savedFit = 0;
-const WA_R = 48;
 /**
  * Mapa em tela cheia (multimídia): quanto o foco anda para a direita para o ponto de
  * interesse ficar no meio da área livre, entre a barra lateral e a coluna de cartões.
@@ -1440,7 +1359,13 @@ const PHONE = StyleSheet.create({
 
 const styles = StyleSheet.create({
   placeIcon: { width: 132, height: 132, alignItems: 'center', justifyContent: 'center' },
-  topLeft: { position: 'absolute', top: layout.gutter, left: layout.gutter },
+  // Multimídia: o cartão da manobra encosta na barra lateral (mesma folga da barra até a
+  // borda da tela, 16) e alinha com o topo dela (pedido de 02/12/2026).
+  topLeft: {
+    position: 'absolute',
+    top: RAIL_INSET - layout.gutter,
+    left: layout.sidebarWidth - LEFT,
+  },
   bottomLeft: { position: 'absolute', bottom: layout.gutter, left: layout.gutter },
   mapOverlay: {
     position: 'absolute',
@@ -1478,6 +1403,27 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[3],
     minWidth: 0,
   },
+  guidanceCar: {
+    minWidth: 540,
+    paddingVertical: spacing[5],
+    paddingLeft: spacing[6],
+    paddingRight: spacing[5],
+    borderRadius: layout.radius.xl,
+  },
+  stripItemCar: { flexDirection: 'column', alignItems: 'center', gap: 0 },
+  guidanceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing[8],
+  },
+  guidanceToggle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   guidance: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1509,19 +1455,6 @@ const styles = StyleSheet.create({
   compact: { padding: spacing[6] },
   fitCard: { padding: spacing[6], gap: spacing[4] },
   morph: { borderRadius: COMPACT_R, overflow: 'hidden', borderWidth: 1 },
-  waShell: { borderRadius: WA_R, overflow: 'hidden' },
-  wa: {
-    flex: 1,
-    borderRadius: WA_R,
-    overflow: 'hidden',
-    borderWidth: 1,
-    paddingHorizontal: spacing[6],
-    justifyContent: 'center',
-  },
-  waRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[5] },
-  waTime: { alignSelf: 'flex-start', marginTop: spacing[1] },
-  waTimeBig: { fontSize: 26, lineHeight: 32 },
-  waItem: { flexDirection: 'row', alignItems: 'center', gap: spacing[4], height: 120 },
   wideAction: {
     flex: 1,
     height: 108,
@@ -1530,12 +1463,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing[3],
-  },
-  tripStats: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    borderRadius: COMPACT_INNER,
-    paddingVertical: spacing[3],
   },
   compactTop: {
     flexDirection: 'row',

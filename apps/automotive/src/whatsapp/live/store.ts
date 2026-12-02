@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
+import { noticesFromList, notifyWhatsApp } from '../notify';
 import type { SimChat, SimContact, SimMessage } from '../sim/data';
 import { DELETED_IN, DELETED_OUT } from '../sim/msg-ops';
 
@@ -62,6 +63,8 @@ export interface LiveState {
 }
 
 let rows: RawRow[] = [];
+/** Já chegou a primeira lista desde que a janela abriu (ela não gera avisos). */
+let listed = false;
 let chat: RawChat | null = null;
 let state: LiveState = { logged: null, qr: '', chats: [], contacts: [], open: null };
 const listeners = new Set<() => void>();
@@ -217,6 +220,9 @@ export function handleLiveMessage(m: { type: string }): boolean {
       emit();
       return true;
     case 'wa-list':
+      // Mensagem nova: aviso descendo do topo da tela (ver whatsapp/notify.ts).
+      for (const n of noticesFromList(listed ? rows : null, x.chats)) notifyWhatsApp(n);
+      listed = true;
       rows = x.chats;
       rebuild();
       emit();
@@ -241,6 +247,7 @@ export function handleLiveMessage(m: { type: string }): boolean {
 
 /** A janela foi recriada (ou fechou): volta ao "abrindo". */
 export function resetLive() {
+  listed = false;
   rows = [];
   chat = null;
   state = { logged: null, qr: '', chats: [], contacts: [], open: null };

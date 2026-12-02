@@ -40,6 +40,9 @@ export function bumpBadge(app: BadgeApp, n = 1) {
 
 export const badgeCount = (app: BadgeApp) => counts[app];
 
+/** App aberto agora (null fora do Kyte e do WhatsApp). */
+export const currentApp = () => current;
+
 export function useBadge(app: BadgeApp | null | undefined): number {
   const [, tick] = useState(0);
   useEffect(() => {

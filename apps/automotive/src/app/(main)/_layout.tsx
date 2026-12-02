@@ -19,13 +19,15 @@ import { isKept, KeptScreens, type KeptSection } from '../../shell/kept-screens'
 import { PageBackdrop } from '../../shell/page-backdrop';
 import { Sidebar } from '../../shell/sidebar';
 import { TabBar } from '../../shell/tab-bar';
+import { WhatsAppBanner } from '../../shell/wa-banner';
 import { layout, useColors } from '../../theme';
 import { BlurArea, BlurTargetProvider } from '../../ui/blur-target';
 import { ScreenTransition, usePageTransition } from '../../ui/motion';
 import { PortalHost } from '../../ui/portal';
+import { notifyWhatsApp } from '../../whatsapp/notify';
 import { useLiveCall } from '../../whatsapp/sim/call';
 import { CALL_BAR_H, CallBar, CallScreen } from '../../whatsapp/sim/call-layer';
-import { CHATS } from '../../whatsapp/sim/data';
+import { CHATS, CONTACTS } from '../../whatsapp/sim/data';
 
 /**
  * Estrutura das telas principais. Multimídia (ou celular deitado): barra lateral do CarPlay
@@ -94,6 +96,23 @@ export default function MainLayout() {
   // Preview: o WhatsApp simulado começa com conversas não lidas (bolinha no menu).
   useEffect(() => {
     if (Platform.OS === 'web') setBadge('whatsapp', CHATS.filter((x) => x.unread).length);
+  }, []);
+  // Preview: uma mensagem "chega" alguns segundos depois de abrir, para mostrar o aviso do
+  // WhatsApp descendo do topo (no app, os avisos vêm das conversas reais: live/store.ts).
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const t = setTimeout(() => {
+      const chat = CHATS.find((x) => x.unread && !x.messages[x.messages.length - 1]?.out);
+      const who = CONTACTS.find((k) => k.id === chat?.contact);
+      const last = chat?.messages[chat.messages.length - 1];
+      if (chat && who && last)
+        notifyWhatsApp({
+          name: who.name,
+          text: last.from ? `${last.from}: ${last.text}` : last.text,
+          chatId: chat.id,
+        });
+    }, 8000);
+    return () => clearTimeout(t);
   }, []);
   // Bolinhas do menu: abrir um app limpa a dele.
   useEffect(() => setCurrentApp(section), [section]);
@@ -164,6 +183,8 @@ export default function MainLayout() {
         <CallBar onWhatsApp={section === 'whatsapp'} />
         {/* Celular: a ligação abre em tela cheia, por cima da barra de abas. */}
         {phone && <CallScreen />}
+        {/* Mensagem nova do WhatsApp: aviso que desce do topo e sobe depois de 3 s. */}
+        <WhatsAppBanner />
         {/* Folhas ("Enviar para"...): por cima das barras, com a tela toda escurecida. */}
         <PortalHost />
         {/* Lucas e janelas: sempre por cima de tudo (botões, cartões, barra de abas e barra

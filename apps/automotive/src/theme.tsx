@@ -147,12 +147,17 @@ export const FONT = {
  * família (fontWeight fica neutro para não sintetizar negrito no Android).
  */
 export const type = {
-  largeTitle: { fontFamily: FONT.displayBold, fontSize: 54, lineHeight: 62, letterSpacing: -0.4 },
-  title: { fontFamily: FONT.displayBold, fontSize: 40, lineHeight: 48, letterSpacing: -0.2 },
-  title2: { fontFamily: FONT.displayBold, fontSize: 32, lineHeight: 38, letterSpacing: -0.1 },
-  headline: { fontFamily: FONT.displaySemibold, fontSize: 26, lineHeight: 32 },
+  largeTitle: {
+    fontFamily: FONT.displaySemibold,
+    fontSize: 54,
+    lineHeight: 62,
+    letterSpacing: -0.4,
+  },
+  title: { fontFamily: FONT.displaySemibold, fontSize: 40, lineHeight: 48, letterSpacing: -0.2 },
+  title2: { fontFamily: FONT.displaySemibold, fontSize: 32, lineHeight: 38, letterSpacing: -0.1 },
+  headline: { fontFamily: FONT.displayMedium, fontSize: 26, lineHeight: 32 },
   body: { fontFamily: FONT.displayRegular, fontSize: 24, lineHeight: 30 },
-  bodyStrong: { fontFamily: FONT.displaySemibold, fontSize: 24, lineHeight: 30 },
+  bodyStrong: { fontFamily: FONT.displayMedium, fontSize: 24, lineHeight: 30 },
   callout: { fontFamily: FONT.displayRegular, fontSize: 21, lineHeight: 27 },
   subhead: { fontFamily: FONT.displayMedium, fontSize: 20, lineHeight: 25 },
   caption: { fontFamily: FONT.textRegular, fontSize: 18, lineHeight: 23 },
