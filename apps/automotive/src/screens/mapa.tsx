@@ -4,6 +4,7 @@ import { type ComponentRef, type ReactNode, useCallback, useEffect, useRef, useS
 import { Animated, StyleSheet, View } from 'react-native';
 import { MAPS_ENABLED } from '../integrations/env';
 import { usePhone, useSystemInsets } from '../layout/form-factor';
+import { ClientSheet } from '../map/client-sheet';
 import { ClientIsland, DestinationIsland } from '../map/island-map';
 import { LiveMap, type MapPin } from '../map/live-map';
 import { rememberMap, useMapNav } from '../map/map-nav';
@@ -360,8 +361,19 @@ export default function MapScreen() {
           <Presence show={!client} distance={60} style={StyleSheet.absoluteFill}>
             <ExploreSheet />
           </Presence>
-          {/* Com destino ou rota, o cartão do cliente mora na ilha dinâmica (pedido de
-              03/12/2026): um toque nela mostra progresso, Situação, WhatsApp e Navegar. */}
+          {/* Com destino ou rota: o cartão do cliente é uma aba puxável presa embaixo (como a do
+              Google Maps, pedido de 03/12/2026). A ilha continua abrindo o cartão completo. */}
+          <Presence show={!!client} distance={60} style={StyleSheet.absoluteFill}>
+            {client && (
+              <ClientSheet
+                client={client}
+                onClose={() => {
+                  setIslandOpen(false);
+                  mapNav();
+                }}
+              />
+            )}
+          </Presence>
         </BlurTargetProvider>
         <RouteLoading show={stops.starting !== null} />
         {islandFeed}
