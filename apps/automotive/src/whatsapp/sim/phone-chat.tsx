@@ -10,7 +10,8 @@ import {
   View,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { useSystemInsets } from '../../layout/form-factor';
+import { miniBottom, useDevice } from '../../layout/device';
+import { useSystemInsets, useTabBarSpace } from '../../layout/form-factor';
 import { FONT } from '../../theme';
 import { Blur, Touchable } from '../../ui/primitives';
 import { AttachBody, AttachMenu, showsText } from './attach';
@@ -206,7 +207,11 @@ export function ChatScreen({
   const nameOf = (m: SimMessage) => (m.out ? 'Você' : (m.from ?? contact.name));
   const [attach, setAttach] = useState(false);
   const insets = useSystemInsets();
-  const composerBottom = Math.max(insets.bottom, u(20)) + u(6);
+  // A barra de mensagem fica acima do menu de baixo (antes ficava atrás dele).
+  const tabSpace = useTabBarSpace();
+  const composerBottom = Math.max(insets.bottom, u(20), tabSpace) + u(6);
+  // Cabeçalho logo abaixo da ilha pequena (não do espaço reservado para a ilha média).
+  const headTop = Math.min(insets.top, u(miniBottom(useDevice()) + 6));
   const [text, setText] = useState('');
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const count = chat.messages.length;
@@ -248,7 +253,7 @@ export function ChatScreen({
   };
   const bar = replying ?? editing;
   const typing = text.trim().length > 0;
-  const headH = insets.top + u(60);
+  const headH = headTop + u(60);
   const firstUnread = unreadFrom > 0 ? Math.max(0, count - unreadFrom) : -1;
 
   return (
@@ -348,7 +353,7 @@ export function ChatScreen({
       </ScrollView>
 
       {/* Cabeçalho de vidro (as mensagens passam por baixo). */}
-      <View style={[styles.head, { height: headH, paddingTop: insets.top }]}>
+      <View style={[styles.head, { height: headH, paddingTop: headTop }]}>
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <Blur radius={20} tint={P.dark ? 'dark' : 'light'} />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: C.head }]} />

@@ -70,3 +70,13 @@ export function mediumBottom(d: Device): number {
   if (d.kind === 'island') return d.pillTop + d.pillH + MEDIUM_ROW;
   return FLOAT_TOP + FLOAT_H + MEDIUM_ROW;
 }
+
+/**
+ * Onde termina a ilha pequena (pt). Cabeçalhos que querem ficar logo abaixo dela usam isto em
+ * vez do recuo do topo (que reserva espaço para o estágio médio, maior).
+ */
+export function miniBottom(d: Device): number {
+  if (d.kind === 'island') return Math.max(d.statusH, d.pillTop + d.pillH);
+  if (d.kind === 'notch') return d.statusH;
+  return FLOAT_TOP + FLOAT_H;
+}

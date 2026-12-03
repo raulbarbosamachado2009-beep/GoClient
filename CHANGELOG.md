@@ -41,6 +41,11 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 
 ## Mudanças
 
+### 2026-12-03 10:30 — Rodada 11b (conversa do WhatsApp no celular)
+
+- Barra de mensagem (e mensagens rápidas) acima do menu de baixo, sem ficar atrás dele.
+- Cabeçalho da conversa logo abaixo da ilha pequena (`miniBottom` em `layout/device.tsx`), em vez do espaço reservado para a ilha média.
+
 ### 2026-12-03 09:00 — Rodada 11 (cartão do cliente na ilha, mensagens rápidas)
 
 - **Celular:** saíram o cartão do cliente (antes de navegar) e o cartão da navegação. Com destino ou rota, um toque na ilha abre o cartão do cliente nela: progresso, Situação, WhatsApp e, antes de começar, **Navegar**. Em trajeto a ilha também abre esse cartão (o Lucas continua podendo abrir).
