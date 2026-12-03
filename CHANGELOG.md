@@ -41,6 +41,10 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 
 ## Mudanças
 
+### 2026-12-02 21:15 — Rodada 10b (ilha pequena menor, texto legível)
+
+- **Ilha pequena** de volta ao tamanho de antes (até ~250 pt) e com o texto em 14 pt, inteiro e centralizado. Com a câmera de verdade, a nuvem fica ao lado dela e o texto numa linha logo abaixo; sem câmera, nuvem e texto lado a lado.
+
 ### 2026-12-02 21:00 — Rodada 10 (ilha estática, onboarding e login refeitos)
 
 Pedido do usuário (02/12, com 5 imagens). Só no Preview, mesma branch.

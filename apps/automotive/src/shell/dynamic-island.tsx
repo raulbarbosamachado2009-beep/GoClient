@@ -253,21 +253,19 @@ export function DynamicIsland() {
   const mini = phone && !expanded && stage === 0;
   const miniIcon = 20 * pk;
   const miniPad = 8 * pk;
-  const miniFont = { fontSize: 12 * pk, lineHeight: 15 * pk };
-  // Ilha pequena: cresce até caber a nuvem e o texto inteiro, parado (sem rolar). No máximo
-  // ~320 pt; só passando disso o texto ganha reticências.
-  const miniCap = 320 * pk;
+  const miniFont = { fontSize: 14 * pk, lineHeight: 18 * pk };
+  // Ilha pequena: tamanho de antes. Com a câmera no meio, a nuvem fica ao lado dela e o texto
+  // inteiro (em tamanho de leitura) numa linha logo abaixo, centralizado; sem câmera, nuvem e
+  // texto lado a lado.
   // Sempre mostra o destino (ou o convite para escolher um): nunca fica só a nuvem.
   const miniText = shown.mini || 'Para onde vamos?';
   const miniGap = 8 * pk;
-  // Com a câmera no meio, nuvem à esquerda e texto à direita, lados iguais (a ilha cresce
-  // simétrica em volta do recorte).
-  const miniSide = hw
-    ? Math.min(Math.max(miniIcon, miniTextW) + miniPad * 2, (miniCap - pillW) / 2)
-    : 0;
+  const miniSide = hw ? miniIcon + miniPad * 2 : 0;
+  const miniRowH = hw ? MEDIUM_ROW * pk : 0;
+  const miniTotalH = miniH + miniRowH;
   const miniW = hw
-    ? pillW + miniSide * 2
-    : Math.min(miniIcon + miniGap + miniTextW + miniPad * 2, miniCap);
+    ? Math.max(pillW + miniSide * 2, Math.min(miniTextW + 32 * pk, 250 * pk))
+    : Math.min(miniIcon + miniGap + miniTextW + miniPad * 3, 250 * pk);
   // Estágio médio: faixa de cima (esquerda: ícone + assunto; direita: detalhe) e, embaixo, o
   // título inteiro. Altura = recorte + uma linha, para não cobrir o que está logo abaixo.
   const medH = miniH + MEDIUM_ROW * pk;
@@ -289,7 +287,7 @@ export function DynamicIsland() {
   const target = expanded
     ? { w: openW, h: Math.min(topPad + ISLAND_PAD * 2 + Math.max(contentH, 120), openCap) }
     : mini
-      ? { w: miniW, h: miniH }
+      ? { w: miniW, h: miniTotalH }
       : phone
         ? { w: medW, h: medH }
         : // Fechada: no máximo `layout.islandMaxW` (os lados da faixa são das páginas, rodada 4).
@@ -303,7 +301,7 @@ export function DynamicIsland() {
   const panelO = useRef(new Animated.Value(expanded ? 1 : 0)).current;
   const first = useRef(true);
   const isOpen = !!expanded;
-  const radTarget = isOpen ? ISLAND_R : mini ? miniH / 2 : R;
+  const radTarget = isOpen ? ISLAND_R : mini ? (hw ? miniH * 0.62 : miniH / 2) : R;
   const showLines = !isOpen && !mini;
   useEffect(() => {
     if (!target.w) return;
@@ -446,7 +444,7 @@ export function DynamicIsland() {
             <Text
               numberOfLines={1}
               pointerEvents="none"
-              style={[styles.miniText, { fontSize: 12 * pk, lineHeight: 15 * pk }, styles.measure]}
+              style={[styles.miniText, miniFont, styles.measure]}
               onLayout={(e) => setMiniTextW(Math.ceil(e.nativeEvent.layout.width))}
             >
               {miniText}
@@ -520,34 +518,41 @@ export function DynamicIsland() {
                 accessibilityLabel={`${shown.sub}. ${shown.title}`}
                 onPress={press}
                 disabled={isOpen}
-                style={[styles.miniPress, { height: miniH }]}
+                style={[styles.miniPress, { height: miniTotalH }]}
               >
                 <Animated.View
                   pointerEvents="none"
                   style={[StyleSheet.absoluteFill, styles.miniRow, { opacity: miniO }]}
                 >
-                  <View
-                    style={[
-                      styles.miniInner,
-                      hw ? { width: miniW } : { gap: miniGap, paddingHorizontal: miniPad },
-                    ]}
-                  >
-                    <View style={hw ? { width: miniSide, alignItems: 'center' } : undefined}>
-                      <Lead icon={shown.icon} size={miniIcon} />
+                  {hw ? (
+                    <View style={{ width: miniW, height: miniTotalH }}>
+                      <View style={[styles.miniInner, { height: miniH }]}>
+                        <View style={{ width: miniSide, alignItems: 'center' }}>
+                          <Lead icon={shown.icon} size={miniIcon} />
+                        </View>
+                        <View style={{ width: pillW }} />
+                        <View style={{ width: miniSide }} />
+                      </View>
+                      <View style={[styles.medTitle, { top: miniH, height: miniRowH }]}>
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.miniText, miniFont, { maxWidth: miniW - 16 * pk }]}
+                        >
+                          {miniText}
+                        </Text>
+                      </View>
                     </View>
-                    {hw && <View style={{ width: pillW }} />}
-                    <View
-                      style={
-                        hw
-                          ? { width: miniSide, paddingRight: miniPad, alignItems: 'center' }
-                          : { flexShrink: 1 }
-                      }
-                    >
-                      <Text numberOfLines={1} style={[styles.miniText, miniFont]}>
+                  ) : (
+                    <View style={[styles.miniInner, { gap: miniGap, paddingHorizontal: miniPad }]}>
+                      <Lead icon={shown.icon} size={miniIcon} />
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.miniText, miniFont, { flexShrink: 1 }]}
+                      >
                         {miniText}
                       </Text>
                     </View>
-                  </View>
+                  )}
                 </Animated.View>
               </Pressable>
             )}
