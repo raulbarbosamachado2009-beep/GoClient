@@ -37,11 +37,12 @@ export function deviceFor(kind: DeviceKind, insetTopPt: number): Device {
 /**
  * No aparelho: iOS com área de cima de 54 pt ou mais = ilha (59 pt no 14 Pro/15; 62 pt no
  * 16/17); 44 a 53 pt = entalhe. No navegador (Preview) vale `?aparelho=ilha|entalhe|comum`,
- * e sem o parâmetro o Preview simula um iPhone com ilha.
+ * e sem o parâmetro o Preview usa a ilha flutuante (o Preview roda dentro de outro app, longe
+ * da câmera: simular o recorte ali só deixava um vão vazio no meio da ilha).
  */
 export function detectDevice(os: string, insetTopPt: number, param?: string | null): Device {
   if (os === 'web') {
-    const kind: DeviceKind = param === 'comum' ? 'plain' : param === 'entalhe' ? 'notch' : 'island';
+    const kind: DeviceKind = param === 'ilha' ? 'island' : param === 'entalhe' ? 'notch' : 'plain';
     return deviceFor(kind, kind === 'island' ? 59 : kind === 'notch' ? 47 : 24);
   }
   if (os === 'ios') {
@@ -62,7 +63,10 @@ export const useDevice = () => useContext(DeviceContext);
  * diferença.
  */
 export const MEDIUM_ROW = 18;
+/** Sem ilha de verdade: a ilha do app é uma cápsula que flutua perto do topo. */
+export const FLOAT_TOP = 8;
+export const FLOAT_H = 36;
 export function mediumBottom(d: Device): number {
   if (d.kind === 'island') return d.pillTop + d.pillH + MEDIUM_ROW;
-  return Math.min(d.pillH, Math.max(26, d.statusH)) + MEDIUM_ROW;
+  return FLOAT_TOP + FLOAT_H + MEDIUM_ROW;
 }

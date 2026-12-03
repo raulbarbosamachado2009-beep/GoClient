@@ -75,7 +75,15 @@ export function LucasIsland({
   if (compact) {
     const u = compact;
     return (
-      <View style={{ alignItems: 'center', gap: 8 * u }}>
+      <View
+        style={{
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8 * u,
+          // Ouvindo/pensando: nuvem no meio do quadrado (150 × 129 pt, ver dynamic-island).
+          minHeight: wide ? 0 : 129 * u - pt(15) * 2,
+        }}
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Lucas (toque para falar)"

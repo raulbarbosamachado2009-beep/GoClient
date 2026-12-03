@@ -41,6 +41,13 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 
 ## Mudanças
 
+### 2026-12-03 07:50 — Rodada 10f (ilha flutuante no Preview, toque chama o Lucas, transição)
+
+- **Preview sem câmera simulada:** o Preview roda dentro de outro app, longe da câmera; agora usa por padrão a ilha em cápsula flutuante (`?aparelho=ilha` ainda simula o recorte). Sem ilha de verdade, a ilha do app é uma cápsula de 36 pt a 8 pt do topo (`FLOAT_TOP`/`FLOAT_H`).
+- **Ilha pequena:** nuvem + "Qual o destino?" juntos e centralizados, texto 16 pt.
+- **Toque:** sem rota ou aviso para mostrar, tocar na ilha chama o Lucas (antes não acontecia nada).
+- **Transição:** Lucas ouvindo/pensando com tamanho fixo (a ilha não pula duas vezes) e mola mais macia no celular.
+
 ### 2026-12-03 07:30 — Rodada 10e (ilhas menores no celular)
 
 - **Ilha pequena** mais estreita (~32 pt de cada lado da câmera, até ~56 pt para caber o texto) e com o convite "Destino?".

@@ -14,7 +14,7 @@ import {
 import Svg, { Path } from 'react-native-svg';
 import { LucasCloud } from '../havena/cloud';
 import { LUCAS_W, LucasIsland } from '../havena/island-lucas';
-import { MEDIUM_ROW, useDevice } from '../layout/device';
+import { FLOAT_H, FLOAT_TOP, MEDIUM_ROW, useDevice } from '../layout/device';
 import { PHONE_WIDTH, usePhone } from '../layout/form-factor';
 import { useFrameScale } from '../preview/automotive-frame';
 import { FONT, layout, ThemeScope, useColors } from '../theme';
@@ -103,7 +103,7 @@ export function DynamicIsland() {
   // Celular com ilha de verdade: a ilha do app se encaixa no recorte e cresce para baixo.
   const hw = phone && dev.kind === 'island';
   // Sem ilha de verdade, a ilha pequena nunca passa da barra de status do aparelho.
-  const miniH = (hw ? dev.pillH : Math.min(dev.pillH, Math.max(26, dev.statusH))) * pk;
+  const miniH = (hw ? dev.pillH : FLOAT_H) * pk;
   const pillW = hw ? dev.pillW * pk : 0;
   const topPad = hw ? miniH : phone ? 0 : BAND;
   // Estágios no celular: 0 pequena (nuvem + destino), 1 média (duas linhas), 2 aberta (painel).
@@ -271,15 +271,17 @@ export function DynamicIsland() {
   // Ilha pequena do celular (estágio 0): nuvem do Lucas + destino. Com ilha de verdade o texto
   // fica à direita do recorte da câmera; sem ela, a ilha cola no topo e tudo fica em fila.
   const mini = phone && !expanded && stage === 0;
-  const miniIcon = 20 * pk;
-  const miniPad = 8 * pk;
-  const miniFont = { fontSize: 12 * pk, lineHeight: 16 * pk };
+  const miniIcon = (hw ? 20 : 26) * pk;
+  const miniPad = (hw ? 8 : 14) * pk;
+  const miniFont = hw
+    ? { fontSize: 13 * pk, lineHeight: 16 * pk }
+    : { fontSize: 16 * pk, lineHeight: 20 * pk, fontWeight: '600' as const };
   // Ilha pequena: tamanho de antes. Com a câmera no meio, a nuvem fica ao lado dela e o texto
   // inteiro (em tamanho de leitura) numa linha logo abaixo, centralizado; sem câmera, nuvem e
   // texto lado a lado.
   // Sempre mostra o destino (ou o convite para escolher um): nunca fica só a nuvem.
   // Com a câmera no meio sobra pouco de cada lado: o convite é mais curto.
-  const miniText = shown.mini || (hw ? 'Destino?' : 'Para onde vamos?');
+  const miniText = shown.mini || (hw ? 'Destino?' : 'Qual o destino?');
   // "Mapa" não diz nada ao usuário: na ilha fica só a nuvem.
   const subShown = shown.sub === 'Mapa' ? '' : shown.sub;
   const miniGap = 8 * pk;
@@ -292,7 +294,7 @@ export function DynamicIsland() {
     : 0;
   const miniTotalH = miniH;
   const miniContentW = miniIcon + miniGap + miniTextW;
-  const miniW = hw ? pillW + miniSide * 2 : Math.min(miniContentW + miniPad * 4, 250 * pk);
+  const miniW = hw ? pillW + miniSide * 2 : Math.min(miniContentW + miniPad * 2, 250 * pk);
   // Estágio médio: faixa de cima (esquerda: ícone + assunto; direita: detalhe) e, embaixo, o
   // título inteiro. Altura = recorte + uma linha, para não cobrir o que está logo abaixo.
   const medH = miniH + MEDIUM_ROW * pk;
@@ -316,10 +318,13 @@ export function DynamicIsland() {
         medCap,
       );
   const target = expanded
-    ? {
-        w: openW,
-        h: Math.min(topPad + ISLAND_PAD * 2 + Math.max(contentH, lucasPhone ? 0 : 120), openCap),
-      }
+    ? lucasPhone && !lucasWide
+      ? // Lucas ouvindo/pensando: quadrado fixo (sem esperar a medida, que fazia a ilha pular).
+        { w: openW, h: topPad + openW * 0.86 }
+      : {
+          w: openW,
+          h: Math.min(topPad + ISLAND_PAD * 2 + Math.max(contentH, lucasPhone ? 0 : 120), openCap),
+        }
     : mini
       ? { w: miniW, h: miniTotalH }
       : phone
@@ -335,7 +340,13 @@ export function DynamicIsland() {
   const panelO = useRef(new Animated.Value(expanded ? 1 : 0)).current;
   const first = useRef(true);
   const isOpen = !!expanded;
-  const radTarget = isOpen ? ISLAND_R : mini ? (hw ? miniH * 0.62 : miniH / 2) : R;
+  const radTarget = isOpen
+    ? ISLAND_R
+    : mini
+      ? miniH / 2
+      : phone
+        ? Math.min(R, (miniH + MEDIUM_ROW * pk) / 2)
+        : R;
   const showLines = !isOpen && !mini;
   useEffect(() => {
     if (!target.w) return;
@@ -345,18 +356,22 @@ export function DynamicIsland() {
       h.setValue(target.h);
       return;
     }
-    const spring = { damping: 24, stiffness: 260, mass: 1, useNativeDriver: false };
+    // Celular: mola um pouco mais macia, para a troca de forma (cápsula → quadrado → cartão)
+    // ser vista inteira.
+    const spring = phone
+      ? { damping: 20, stiffness: 190, mass: 1, useNativeDriver: false }
+      : { damping: 24, stiffness: 260, mass: 1, useNativeDriver: false };
     Animated.parallel([
       Animated.spring(w, { toValue: target.w, ...spring }),
       Animated.spring(h, { toValue: target.h, ...spring }),
       Animated.timing(radius, {
         toValue: radTarget,
-        duration: 320,
+        duration: phone ? 420 : 320,
         easing: appleEase,
         useNativeDriver: false,
       }),
     ]).start();
-  }, [target.w, target.h, radTarget, w, h, radius]);
+  }, [target.w, target.h, radTarget, w, h, radius, phone]);
   // Morph da ilha (rodada 3): ao abrir, as linhas da ilha fechada encolhem e somem (com
   // desfoque) enquanto a ilha cresce, e o conteúdo aberto chega depois, crescendo de leve a
   // partir do alto; ao fechar, o caminho inverso: o conteúdo some primeiro e as linhas voltam
@@ -441,11 +456,14 @@ export function DynamicIsland() {
   }, [phone, stage, isOpen]);
   // Primeiro toque: estágio médio. Segundo toque: abre (o que a ilha abre em cada caso).
   const press = () => {
-    // Sem nada a mais para mostrar (ex.: Mapa sem destino), o médio seria igual ao pequeno.
-    if (phone && stage === 0 && (shown.detail || subShown || shown.onPress)) return setStage(1);
-    if (trip && !lucas) return setStage(0);
-    if (shown.onPress) return shown.onPress();
-    if (phone) setStage(0);
+    // Com algo a mais para mostrar (rota, aviso), o primeiro toque abre o médio.
+    if (phone && stage === 0 && (shown.detail || subShown)) return setStage(1);
+    if (shown.onPress && !trip) return shown.onPress();
+    // Sem outra coisa para abrir (ex.: Mapa sem destino), a ilha chama o Lucas.
+    if (phone) {
+      setStage(0);
+      openLucas();
+    }
   };
 
   return (
@@ -464,7 +482,7 @@ export function DynamicIsland() {
       {!phone && <HeaderStatus color="#FFFFFF" now={now} />}
       <View
         pointerEvents="box-none"
-        style={[styles.center, phone && { top: hw ? dev.pillTop * pk : 0 }]}
+        style={[styles.center, phone && { top: (hw ? dev.pillTop : FLOAT_TOP) * pk }]}
       >
         {/* Medida da largura natural do texto, fora da ilha (que pode estar estreita). */}
         <View
@@ -511,13 +529,13 @@ export function DynamicIsland() {
           </>
         )}
         <Animated.View style={{ width: w, height: h }}>
-          {(!phone || (!hw && !isOpen)) && <Ear side="left" flush={phone} />}
-          {(!phone || (!hw && !isOpen)) && <Ear side="right" flush={phone} />}
+          {!phone && <Ear side="left" />}
+          {!phone && <Ear side="right" />}
           <Animated.View
             style={[
               styles.body,
               { borderBottomLeftRadius: radius, borderBottomRightRadius: radius },
-              hw && { borderTopLeftRadius: radius, borderTopRightRadius: radius },
+              phone && { borderTopLeftRadius: radius, borderTopRightRadius: radius },
             ]}
           >
             <Animated.View
