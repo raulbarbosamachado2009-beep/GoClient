@@ -258,20 +258,21 @@ export function DynamicIsland() {
   // inteiro (em tamanho de leitura) numa linha logo abaixo, centralizado; sem câmera, nuvem e
   // texto lado a lado.
   // Sempre mostra o destino (ou o convite para escolher um): nunca fica só a nuvem.
-  const miniText = shown.mini || 'Para onde vamos?';
+  // Com a câmera no meio sobra pouco de cada lado: o convite é mais curto.
+  const miniText = shown.mini || (hw ? 'Para onde?' : 'Para onde vamos?');
+  // "Mapa" não diz nada ao usuário: na ilha fica só a nuvem.
+  const subShown = shown.sub === 'Mapa' ? '' : shown.sub;
   const miniGap = 8 * pk;
   // Uma única linha centralizada (nuvem + texto), como as linhas da ilha da multimídia. Com a
   // câmera, a linha fica logo abaixo dela; sem câmera, ocupa a própria ilha.
-  const miniRowH = hw ? MEDIUM_ROW * pk : 0;
-  const miniTotalH = miniH + miniRowH;
+  const miniSide = hw ? Math.min(Math.max(miniIcon, miniTextW) + miniPad * 2, 88 * pk) : 0;
+  const miniTotalH = miniH;
   const miniContentW = miniIcon + miniGap + miniTextW;
-  const miniW = hw
-    ? Math.min(Math.max(pillW + 24 * pk, miniContentW + 36 * pk), 250 * pk)
-    : Math.min(miniContentW + miniPad * 4, 250 * pk);
+  const miniW = hw ? pillW + miniSide * 2 : Math.min(miniContentW + miniPad * 4, 250 * pk);
   // Estágio médio: faixa de cima (esquerda: ícone + assunto; direita: detalhe) e, embaixo, o
   // título inteiro. Altura = recorte + uma linha, para não cobrir o que está logo abaixo.
   const medH = miniH + MEDIUM_ROW * pk;
-  const medLeftW = detailW ? miniIcon + miniGap + subW : miniIcon;
+  const medLeftW = detailW && subW ? miniIcon + miniGap + subW : miniIcon;
   const medRightW = detailW || subW;
   const medCap = 330 * pk;
   const medSide = hw
@@ -281,7 +282,10 @@ export function DynamicIsland() {
     ? Math.max(pillW + medSide * 2, Math.min(titleW + 28 * pk, medCap))
     : Math.min(
         Math.max(
-          miniIcon + miniGap + subW + (detailW ? detailW + miniGap * 2 : 0) + miniPad * 2,
+          miniIcon +
+            (subW ? miniGap + subW : 0) +
+            (detailW ? detailW + miniGap * 2 : 0) +
+            miniPad * 2,
           titleW + 28 * pk,
           190 * pk,
         ),
@@ -410,7 +414,8 @@ export function DynamicIsland() {
   }, [phone, stage, isOpen]);
   // Primeiro toque: estágio médio. Segundo toque: abre (o que a ilha abre em cada caso).
   const press = () => {
-    if (phone && stage === 0) return setStage(1);
+    // Sem nada a mais para mostrar (ex.: Mapa sem destino), o médio seria igual ao pequeno.
+    if (phone && stage === 0 && (shown.detail || subShown || shown.onPress)) return setStage(1);
     if (trip && !lucas) return setStage(0);
     if (shown.onPress) return shown.onPress();
     if (phone) setStage(0);
@@ -458,7 +463,7 @@ export function DynamicIsland() {
               style={[styles.miniText, { fontSize: 12 * pk, lineHeight: 15 * pk }, styles.measure]}
               onLayout={(e) => setSubW(Math.ceil(e.nativeEvent.layout.width))}
             >
-              {shown.sub}
+              {subShown}
             </Text>
             <Text
               numberOfLines={1}
@@ -502,6 +507,7 @@ export function DynamicIsland() {
                 {phone ? (
                   <MediumPhone
                     shown={shown}
+                    sub={subShown}
                     pk={pk}
                     w={medW}
                     bandH={miniH}
@@ -527,24 +533,32 @@ export function DynamicIsland() {
                   pointerEvents="none"
                   style={[StyleSheet.absoluteFill, styles.miniRow, { opacity: miniO }]}
                 >
-                  <View
-                    style={[
-                      styles.miniContent,
-                      { top: hw ? miniH - 4 * pk : 0, height: hw ? miniRowH : miniH, gap: miniGap },
-                    ]}
-                  >
-                    <Lead icon={shown.icon} size={miniIcon} />
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.miniText,
-                        miniFont,
-                        { maxWidth: miniW - miniIcon - miniGap - 24 * pk },
-                      ]}
-                    >
-                      {miniText}
-                    </Text>
-                  </View>
+                  {hw ? (
+                    <View style={[styles.miniInner, { width: miniW, height: miniH }]}>
+                      <View style={{ width: miniSide, alignItems: 'center' }}>
+                        <Lead icon={shown.icon} size={miniIcon} />
+                      </View>
+                      <View style={{ width: pillW }} />
+                      <View style={{ width: miniSide, alignItems: 'center' }}>
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.miniText, miniFont, { maxWidth: miniSide - miniPad }]}
+                        >
+                          {miniText}
+                        </Text>
+                      </View>
+                    </View>
+                  ) : (
+                    <View style={[styles.miniInner, { gap: miniGap, paddingHorizontal: miniPad }]}>
+                      <Lead icon={shown.icon} size={miniIcon} />
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.miniText, miniFont, { flexShrink: 1 }]}
+                      >
+                        {miniText}
+                      </Text>
+                    </View>
+                  )}
                 </Animated.View>
               </Pressable>
             )}
@@ -578,6 +592,7 @@ export function DynamicIsland() {
  */
 function MediumPhone({
   shown,
+  sub,
   pk,
   w,
   bandH,
@@ -587,6 +602,7 @@ function MediumPhone({
   side,
 }: {
   shown: Shown;
+  sub: string;
   pk: number;
   w: number;
   bandH: number;
@@ -598,11 +614,11 @@ function MediumPhone({
   const font = { fontSize: 12 * pk, lineHeight: 15 * pk };
   const hasDetail = !!shown.detail;
   const icon = <Lead icon={shown.icon} size={iconSize} />;
-  const subLabel = (
+  const subLabel = sub ? (
     <Text numberOfLines={1} style={[styles.miniText, font, { flexShrink: 1 }]}>
-      {shown.sub}
+      {sub}
     </Text>
-  );
+  ) : null;
   // Com detalhe: ícone + assunto à esquerda e detalhe à direita. Sem detalhe: o ícone de um
   // lado e o assunto do outro (ou os dois juntos no meio, sem câmera), para ficar equilibrado.
   const left = hasDetail ? (

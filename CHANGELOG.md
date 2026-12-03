@@ -41,6 +41,11 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 
 ## Mudanças
 
+### 2026-12-02 21:50 — Rodada 10d (ilha do celular no topo, sem "Mapa")
+
+- Com a câmera de verdade, nuvem e texto ficam na própria faixa de cima, um de cada lado dela (sem espaço vazio no alto); o convite fica curto ("Para onde?").
+- Saiu o rótulo "Mapa" da ilha. Sem nada a mais para mostrar (Mapa sem destino), o toque não abre um médio igual ao pequeno.
+
 ### 2026-12-02 21:30 — Rodada 10c (ilha do celular organizada como a da multimídia)
 
 - **Ilha pequena:** uma só linha centralizada (nuvem + texto); com a câmera de verdade, a linha fica logo abaixo dela.
