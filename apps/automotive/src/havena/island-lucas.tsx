@@ -68,7 +68,14 @@ export function LucasIsland({
         ]
       : demo.options;
 
-  const wide = !!compact && (!!options?.length || state === 'speak');
+  // Celular: a fala da pessoa continua visível (em cinza, acima) quando o Lucas responde.
+  const lastUser = useRef('');
+  if (userLine && text) lastUser.current = text;
+  else if (state === 'listen' && !userLine) lastUser.current = '';
+  const heardLine = !userLine ? lastUser.current : '';
+  const wide =
+    !!compact &&
+    (!!options?.length || state === 'speak' || !!userLine || (!!text && state !== 'listen'));
   useEffect(() => {
     if (compact) onWide?.(wide);
   }, [compact, wide, onWide]);
@@ -91,6 +98,20 @@ export function LucasIsland({
         >
           <LucasCloud size={(wide ? 52 : 76) * u} state={state} />
         </Pressable>
+        {wide && !!heardLine && (
+          <Text
+            numberOfLines={2}
+            style={{
+              width: 290 * u,
+              textAlign: 'center',
+              color: 'rgba(255,255,255,0.55)',
+              fontSize: 13 * u,
+              lineHeight: 17 * u,
+            }}
+          >
+            {heardLine}
+          </Text>
+        )}
         {wide && <HavenaCaption width={290 * u} text={text} instant={userLine} />}
         {wide && options && (
           <View style={[styles.options, { gap: 8 * u }]}>

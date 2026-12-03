@@ -41,6 +41,12 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 
 ## Mudanças
 
+### 2026-12-03 08:10 — Rodada 10g (cartão da manobra enxuto, falas do Lucas)
+
+- **Ilha média:** nome do cliente/destino maior (16 pt, semibold); linha do título com 24 pt (`MEDIUM_ROW`).
+- **Cartão da manobra (celular):** saíram chegada, tempo e km (já estão na ilha) e o cartão encostou na ilha (`GUIDE_GAP`).
+- **Lucas no celular:** a ilha alarga e mostra o texto assim que a pessoa fala; quando o Lucas responde, a fala da pessoa continua em cinza acima da resposta.
+
 ### 2026-12-03 07:50 — Rodada 10f (ilha flutuante no Preview, toque chama o Lucas, transição)
 
 - **Preview sem câmera simulada:** o Preview roda dentro de outro app, longe da câmera; agora usa por padrão a ilha em cápsula flutuante (`?aparelho=ilha` ainda simula o recorte). Sem ilha de verdade, a ilha do app é uma cápsula de 36 pt a 8 pt do topo (`FLOAT_TOP`/`FLOAT_H`).

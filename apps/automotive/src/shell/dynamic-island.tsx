@@ -17,7 +17,7 @@ import { LUCAS_W, LucasIsland } from '../havena/island-lucas';
 import { FLOAT_H, FLOAT_TOP, MEDIUM_ROW, useDevice } from '../layout/device';
 import { PHONE_WIDTH, usePhone } from '../layout/form-factor';
 import { useFrameScale } from '../preview/automotive-frame';
-import { FONT, layout, ThemeScope, useColors } from '../theme';
+import { FONT, layout, ThemeScope } from '../theme';
 import { appleEase, Stagger, useReducedMotion } from '../ui/motion';
 import { WhatsAppLogo } from '../whatsapp/brand';
 import { type Banner, dismissBanner, setOnWhatsApp, useBanner } from '../whatsapp/notify';
@@ -76,6 +76,12 @@ const OPEN_MAX = layout.height - layout.dockHeight - 24;
 const WA_HOLD_MS = 4500;
 
 /** Largura da ilha aberta para cada conteúdo. */
+/** Título do estágio médio (nome do cliente/destino): maior que as linhas de cima. */
+const MED_TITLE = (pk: number) => ({
+  fontSize: 16 * pk,
+  lineHeight: 20 * pk,
+  fontWeight: '600' as const,
+});
 const OPEN_W = { lucas: LUCAS_W, page: 760, whatsapp: 680, call: 780 } as const;
 
 interface Shown {
@@ -521,7 +527,7 @@ export function DynamicIsland() {
             <Text
               numberOfLines={1}
               pointerEvents="none"
-              style={[styles.miniText, { fontSize: 13 * pk, lineHeight: 16 * pk }, styles.measure]}
+              style={[styles.miniText, MED_TITLE(pk), styles.measure]}
               onLayout={(e) => setTitleW(Math.ceil(e.nativeEvent.layout.width))}
             >
               {shown.title}
@@ -726,13 +732,7 @@ function MediumPhone({
         )}
       </View>
       <View style={[styles.medTitle, { top: bandH, height: MEDIUM_ROW * pk }]}>
-        <Text
-          numberOfLines={1}
-          style={[
-            styles.miniText,
-            { fontSize: 13 * pk, lineHeight: 16 * pk, maxWidth: w - 20 * pk },
-          ]}
-        >
+        <Text numberOfLines={1} style={[styles.miniText, MED_TITLE(pk), { maxWidth: w - 20 * pk }]}>
           {shown.title}
         </Text>
       </View>

@@ -62,7 +62,7 @@ export const useDevice = () => useContext(DeviceContext);
  * cresce dentro da área de status (59 pt); nos outros aparelhos a área de cima ganha a
  * diferença.
  */
-export const MEDIUM_ROW = 18;
+export const MEDIUM_ROW = 24;
 /** Sem ilha de verdade: a ilha do app é uma cápsula que flutua perto do topo. */
 export const FLOAT_TOP = 8;
 export const FLOAT_H = 36;

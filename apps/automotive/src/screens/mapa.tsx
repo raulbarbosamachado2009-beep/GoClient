@@ -557,7 +557,7 @@ function MapIsland({
 }
 
 function Guidance({
-  trip,
+  trip: _trip,
   to,
   navigating = true,
 }: {
@@ -573,9 +573,9 @@ function Guidance({
     <Appear
       delay={60}
       fade={false}
-      style={phone ? [PHONE.top, { top: layout.gutter + system.top }] : styles.topLeft}
+      style={phone ? [PHONE.top, { top: GUIDE_GAP + system.top }] : styles.topLeft}
     >
-      <GuidanceShell trip={trip}>
+      <GuidanceShell>
         {navigating || !to ? (
           <View style={styles.maneuver}>
             <Icon name="return-up-forward" size={phone ? 48 : 64} color={c.text} />
@@ -610,75 +610,20 @@ function Guidance({
 }
 
 /**
- * Casca do cartão da manobra. Celular: chegada, tempo e distância sempre embaixo. Multimídia:
- * só a manobra (chegada, tempo e km ficam na ilha dinâmica desde 02/12/2026).
+ * Casca do cartão da manobra: só a manobra. Chegada, tempo e km ficam na ilha dinâmica
+ * (multimídia desde 02/12/2026; celular desde 03/12/2026).
  */
-function GuidanceShell({
-  trip,
-  maxWidth,
-  children,
-}: {
-  trip?: TripInfo;
-  maxWidth?: number;
-  children: ReactNode;
-}) {
+function GuidanceShell({ maxWidth, children }: { maxWidth?: number; children: ReactNode }) {
   const phone = usePhone();
   if (phone)
     return (
-      <Material style={trip ? styles.guidanceStack : styles.guidance}>
-        {children}
-        {trip && <TripStrip trip={trip} />}
-      </Material>
+      // Chegada, tempo e km ficam na ilha dinâmica também no celular (pedido de 03/12/2026).
+      <Material style={styles.guidance}>{children}</Material>
     );
   // Multimídia (rodada 2 da ilha, 02/12/2026): chegada, tempo e km ficam sempre na ilha
   // dinâmica; o cartão da manobra fica só com a manobra.
   return (
     <Material style={[styles.guidanceCar, maxWidth ? { maxWidth } : null]}>{children}</Material>
-  );
-}
-
-/**
- * Celular: chegada, tempo e distância dentro do cartão da manobra (no topo), em três colunas
- * iguais separadas por traços finos — cabem em qualquer largura sem quebrar.
- */
-function TripStrip({ trip, car = false }: { trip: TripInfo; car?: boolean }) {
-  const c = useColors();
-  const items = [
-    { value: trip.arrival, label: 'chegada' },
-    { value: trip.duration.value, label: trip.duration.unit },
-    { value: trip.km, label: 'km' },
-  ];
-  return (
-    <View style={[styles.strip, { borderTopColor: c.separator }]}>
-      {items.map((it, i) => (
-        <View
-          key={it.label}
-          style={[
-            styles.stripItem,
-            // Multimídia: valor em cima e nome embaixo (cabe sem cortar "chegada").
-            car && styles.stripItemCar,
-            i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: c.separator },
-          ]}
-        >
-          <Text
-            variant="title2"
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            style={car ? { fontSize: 40, lineHeight: 48 } : { fontSize: 30, lineHeight: 36 }}
-          >
-            {it.value}
-          </Text>
-          <Text
-            variant="callout"
-            tone="secondary"
-            numberOfLines={1}
-            style={{ fontSize: car ? 26 : 21 }}
-          >
-            {it.label}
-          </Text>
-        </View>
-      ))}
-    </View>
   );
 }
 
@@ -692,7 +637,7 @@ function LiveGuidance({
   guidance,
   onNavigate,
   onStop,
-  trip,
+  trip: _trip,
 }: {
   to: string;
   status: string;
@@ -709,9 +654,9 @@ function LiveGuidance({
     <Appear
       delay={60}
       fade={false}
-      style={phone ? [PHONE.top, { top: layout.gutter + system.top }] : styles.topLeft}
+      style={phone ? [PHONE.top, { top: GUIDE_GAP + system.top }] : styles.topLeft}
     >
-      <GuidanceShell trip={trip} maxWidth={phone ? undefined : 820}>
+      <GuidanceShell maxWidth={phone ? undefined : 820}>
         <View style={styles.maneuver}>
           {next ? (
             <>
@@ -916,6 +861,9 @@ const PHONE = StyleSheet.create({
   trip: { position: 'absolute', top: 150, left: layout.gutter, right: layout.gutter },
 });
 
+/** Celular: distância do cartão da manobra até a ilha dinâmica (logo abaixo dela). */
+const GUIDE_GAP = spacing[2];
+
 const styles = StyleSheet.create({
   placeIcon: { width: 132, height: 132, alignItems: 'center', justifyContent: 'center' },
   // Multimídia (rodada 2): o cartão da manobra no canto de cima à esquerda, no lugar onde
@@ -934,27 +882,6 @@ const styles = StyleSheet.create({
     right: layout.gutter,
   },
   maneuver: { flexDirection: 'row', alignItems: 'center', gap: spacing[6] },
-  // Celular: manobra em cima e a faixa de chegada/tempo/distância embaixo.
-  guidanceStack: {
-    paddingTop: spacing[4],
-    paddingHorizontal: spacing[5],
-    borderRadius: layout.radius.xl,
-  },
-  strip: {
-    flexDirection: 'row',
-    marginTop: spacing[3],
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  // Valor e rótulo na mesma linha ("11:58 chegada"): a faixa fica com uma linha só de altura.
-  stripItem: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'center',
-    gap: spacing[2],
-    paddingVertical: spacing[3],
-    minWidth: 0,
-  },
   guidanceCar: {
     minWidth: 540,
     paddingVertical: spacing[5],
@@ -962,7 +889,6 @@ const styles = StyleSheet.create({
     paddingRight: spacing[5],
     borderRadius: layout.radius.xl,
   },
-  stripItemCar: { flexDirection: 'column', alignItems: 'center', gap: 0 },
   guidanceRow: {
     flexDirection: 'row',
     alignItems: 'center',
