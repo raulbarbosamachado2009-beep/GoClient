@@ -260,25 +260,28 @@ export function DynamicIsland() {
   // Sempre mostra o destino (ou o convite para escolher um): nunca fica só a nuvem.
   const miniText = shown.mini || 'Para onde vamos?';
   const miniGap = 8 * pk;
-  const miniSide = hw ? miniIcon + miniPad * 2 : 0;
+  // Uma única linha centralizada (nuvem + texto), como as linhas da ilha da multimídia. Com a
+  // câmera, a linha fica logo abaixo dela; sem câmera, ocupa a própria ilha.
   const miniRowH = hw ? MEDIUM_ROW * pk : 0;
   const miniTotalH = miniH + miniRowH;
+  const miniContentW = miniIcon + miniGap + miniTextW;
   const miniW = hw
-    ? Math.max(pillW + miniSide * 2, Math.min(miniTextW + 32 * pk, 250 * pk))
-    : Math.min(miniIcon + miniGap + miniTextW + miniPad * 3, 250 * pk);
+    ? Math.min(Math.max(pillW + 24 * pk, miniContentW + 36 * pk), 250 * pk)
+    : Math.min(miniContentW + miniPad * 4, 250 * pk);
   // Estágio médio: faixa de cima (esquerda: ícone + assunto; direita: detalhe) e, embaixo, o
   // título inteiro. Altura = recorte + uma linha, para não cobrir o que está logo abaixo.
   const medH = miniH + MEDIUM_ROW * pk;
-  const medLeftW = miniIcon + miniGap + subW;
+  const medLeftW = detailW ? miniIcon + miniGap + subW : miniIcon;
+  const medRightW = detailW || subW;
   const medCap = 330 * pk;
   const medSide = hw
-    ? Math.min(Math.max(medLeftW, detailW) + miniPad * 2, (medCap - pillW) / 2)
+    ? Math.min(Math.max(medLeftW, medRightW) + miniPad * 2, (medCap - pillW) / 2)
     : 0;
   const medW = hw
     ? Math.max(pillW + medSide * 2, Math.min(titleW + 28 * pk, medCap))
     : Math.min(
         Math.max(
-          medLeftW + (detailW ? detailW + miniGap * 2 : 0) + miniPad * 2,
+          miniIcon + miniGap + subW + (detailW ? detailW + miniGap * 2 : 0) + miniPad * 2,
           titleW + 28 * pk,
           190 * pk,
         ),
@@ -524,35 +527,24 @@ export function DynamicIsland() {
                   pointerEvents="none"
                   style={[StyleSheet.absoluteFill, styles.miniRow, { opacity: miniO }]}
                 >
-                  {hw ? (
-                    <View style={{ width: miniW, height: miniTotalH }}>
-                      <View style={[styles.miniInner, { height: miniH }]}>
-                        <View style={{ width: miniSide, alignItems: 'center' }}>
-                          <Lead icon={shown.icon} size={miniIcon} />
-                        </View>
-                        <View style={{ width: pillW }} />
-                        <View style={{ width: miniSide }} />
-                      </View>
-                      <View style={[styles.medTitle, { top: miniH, height: miniRowH }]}>
-                        <Text
-                          numberOfLines={1}
-                          style={[styles.miniText, miniFont, { maxWidth: miniW - 16 * pk }]}
-                        >
-                          {miniText}
-                        </Text>
-                      </View>
-                    </View>
-                  ) : (
-                    <View style={[styles.miniInner, { gap: miniGap, paddingHorizontal: miniPad }]}>
-                      <Lead icon={shown.icon} size={miniIcon} />
-                      <Text
-                        numberOfLines={1}
-                        style={[styles.miniText, miniFont, { flexShrink: 1 }]}
-                      >
-                        {miniText}
-                      </Text>
-                    </View>
-                  )}
+                  <View
+                    style={[
+                      styles.miniContent,
+                      { top: hw ? miniH - 4 * pk : 0, height: hw ? miniRowH : miniH, gap: miniGap },
+                    ]}
+                  >
+                    <Lead icon={shown.icon} size={miniIcon} />
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.miniText,
+                        miniFont,
+                        { maxWidth: miniW - miniIcon - miniGap - 24 * pk },
+                      ]}
+                    >
+                      {miniText}
+                    </Text>
+                  </View>
                 </Animated.View>
               </Pressable>
             )}
@@ -604,37 +596,65 @@ function MediumPhone({
   side: number;
 }) {
   const font = { fontSize: 12 * pk, lineHeight: 15 * pk };
-  const left = (
-    <View style={styles.medLeft}>
-      <Lead icon={shown.icon} size={iconSize} />
-      <Text numberOfLines={1} style={[styles.miniText, font, { flexShrink: 1 }]}>
-        {shown.sub}
-      </Text>
-    </View>
+  const hasDetail = !!shown.detail;
+  const icon = <Lead icon={shown.icon} size={iconSize} />;
+  const subLabel = (
+    <Text numberOfLines={1} style={[styles.miniText, font, { flexShrink: 1 }]}>
+      {shown.sub}
+    </Text>
   );
-  const right = shown.detail ? (
+  // Com detalhe: ícone + assunto à esquerda e detalhe à direita. Sem detalhe: o ícone de um
+  // lado e o assunto do outro (ou os dois juntos no meio, sem câmera), para ficar equilibrado.
+  const left = hasDetail ? (
+    <View style={styles.medLeft}>
+      {icon}
+      {subLabel}
+    </View>
+  ) : (
+    icon
+  );
+  const right = hasDetail ? (
     <Text numberOfLines={1} style={[styles.miniText, font, styles.medDetail]}>
       {shown.detail}
     </Text>
-  ) : null;
+  ) : (
+    subLabel
+  );
   return (
     <View style={StyleSheet.absoluteFill}>
       <View style={[styles.medBand, { height: bandH }]}>
         {pillW ? (
           <View style={[styles.miniInner, { width: w }]}>
-            <View style={{ width: side, paddingHorizontal: pad, alignItems: 'flex-start' }}>
+            <View
+              style={{
+                width: side,
+                paddingHorizontal: pad,
+                alignItems: hasDetail ? 'flex-start' : 'flex-end',
+              }}
+            >
               {left}
             </View>
             <View style={{ width: pillW }} />
-            <View style={{ width: side, paddingHorizontal: pad, alignItems: 'flex-end' }}>
+            <View
+              style={{
+                width: side,
+                paddingHorizontal: pad,
+                alignItems: hasDetail ? 'flex-end' : 'flex-start',
+              }}
+            >
               {right}
             </View>
           </View>
-        ) : (
+        ) : hasDetail ? (
           <View style={[styles.miniInner, { width: w, paddingHorizontal: pad, gap: 8 * pk }]}>
             {left}
             <View style={{ flex: 1 }} />
             {right}
+          </View>
+        ) : (
+          <View style={[styles.miniInner, { gap: 8 * pk }]}>
+            {icon}
+            {subLabel}
           </View>
         )}
       </View>
@@ -1103,6 +1123,14 @@ const styles = StyleSheet.create({
     right: 0,
     alignItems: 'center',
     justifyContent: 'flex-start',
+  },
+  miniContent: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   medLeft: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   medDetail: { color: 'rgba(255,255,255,0.7)', flexShrink: 1 },
