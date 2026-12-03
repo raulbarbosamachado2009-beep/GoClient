@@ -90,8 +90,8 @@ export function ClientSheet({ client, onClose }: { client: MockClient; onClose: 
                 .join(' · ')}
             </Text>
             <View style={[styles.sep, { backgroundColor: c.separator }]} />
-            {lastSale.items.slice(0, 6).map((it, i) => (
-              <View key={`${it.name}-${i}`} style={styles.item}>
+            {lastSale.items.slice(0, 6).map((it) => (
+              <View key={`${it.name}-${it.qty}-${it.total}`} style={styles.item}>
                 <Text variant="body" style={styles.qty}>
                   {fmtQty(it.qty)}x
                 </Text>
