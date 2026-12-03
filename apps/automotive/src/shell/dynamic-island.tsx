@@ -95,6 +95,7 @@ interface Shown {
   /** Itens à direita da linha de baixo (ligação: microfone e foto). */
   trailing?: ReactNode;
   onPress?: () => void;
+  action?: { label: string; onPress: () => void };
 }
 
 type Expanded = { kind: keyof typeof OPEN_W; node: ReactNode; close: () => void } | null;
@@ -142,7 +143,7 @@ export function DynamicIsland() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: fecha só na troca de página
   useEffect(() => setIslandOpen(false), [section]);
 
-  const page = activity && activity.section === section ? activity : null;
+  const page = activity && (activity.section === section || activity.global) ? activity : null;
   // A ligação fica na ilha fora da tela do WhatsApp (lá a própria tela mostra a ligação).
   const callShown = call && section !== 'whatsapp' ? call : null;
   const openChat = (b: Banner) => {
@@ -197,6 +198,7 @@ export function DynamicIsland() {
               title: page.title,
               mini: page.sub === 'Mapa' ? '' : page.title,
               icon: page.icon,
+              action: page.action,
               onPress: page.panel ? () => setIslandOpen('page') : page.onPress,
             }
           : {
@@ -303,7 +305,12 @@ export function DynamicIsland() {
     : 0;
   const miniTotalH = miniH;
   const miniContentW = miniIcon + miniGap + miniTextW;
-  const miniW = hw ? pillW + miniSide * 2 : Math.min(miniContentW + miniPad * 2, 250 * pk);
+  // Botão da ilha pequena ("Iniciar"): largura pela quantidade de letras (texto de 14 pt).
+  const action = phone && !hw && !false ? shown.action : undefined;
+  const actionW = action ? (action.label.length * 8.4 + 28) * pk : 0;
+  const miniW = hw
+    ? pillW + miniSide * 2
+    : Math.min(miniContentW + miniPad * 2 + (action ? actionW + miniGap : 0), 330 * pk);
   // Estágio médio: faixa de cima (esquerda: ícone + assunto; direita: detalhe) e, embaixo, o
   // título inteiro. Altura = recorte + uma linha, para não cobrir o que está logo abaixo.
   const medH = miniH + MEDIUM_ROW * pk;
@@ -615,6 +622,34 @@ export function DynamicIsland() {
                       >
                         {miniText}
                       </Text>
+                      {action && (
+                        // Sem papel de botão: fica dentro do toque da ilha (botão dentro de
+                        // botão não vale no HTML); o toque nele não chega à ilha.
+                        <Pressable
+                          accessibilityLabel={action.label}
+                          onPress={action.onPress}
+                          style={({ pressed }) => [
+                            styles.miniAction,
+                            {
+                              width: actionW,
+                              height: miniH - 8 * pk,
+                              borderRadius: (miniH - 8 * pk) / 2,
+                              marginRight: -miniPad + 4 * pk,
+                              opacity: pressed ? 0.7 : 1,
+                            },
+                          ]}
+                        >
+                          <Text
+                            numberOfLines={1}
+                            style={[
+                              styles.miniText,
+                              { fontSize: 14 * pk, lineHeight: 18 * pk, fontWeight: '600' },
+                            ]}
+                          >
+                            {action.label}
+                          </Text>
+                        </Pressable>
+                      )}
                     </View>
                   )}
                 </Animated.View>
@@ -871,6 +906,7 @@ function Lead({ icon, size = ICON_BOX }: { icon: Shown['icon']; size?: number })
   if (icon === 'loader') return <PixelIcon color={IOS.blue} cell={Math.max(3, size / 6)} />;
   if (icon === 'whatsapp') return <WhatsAppLogo size={size} />;
   if (icon === 'call') return <View style={styles.callDot} />;
+  if (icon === 'turn') return <Ionicons name="return-up-forward" size={size} color="#FFFFFF" />;
   return <LucasCloud size={size + (size === ICON_BOX ? 4 : 0)} ambient />;
 }
 
@@ -1232,6 +1268,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-start',
   },
+  miniAction: { backgroundColor: IOS.blue, alignItems: 'center', justifyContent: 'center' },
   miniContent: {
     position: 'absolute',
     left: 0,

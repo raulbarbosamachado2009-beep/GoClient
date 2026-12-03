@@ -17,7 +17,18 @@ const CARD_INNER = concentric(SHEET_INNER, spacing[4]);
  * Recolhida: foto, nome e endereço. Puxando: a comanda da última venda (com "Ver no Kyte") e
  * quanto o cliente deve. Por último, lá embaixo: "Avisar cliente" no WhatsApp.
  */
-export function ClientSheet({ client, onClose }: { client: MockClient; onClose: () => void }) {
+export function ClientSheet({
+  client,
+  onClose,
+  onStart,
+  navigating = false,
+}: {
+  client: MockClient;
+  onClose: () => void;
+  /** "Iniciar" no rodapé do cartão (some durante a navegação). */
+  onStart?: () => void;
+  navigating?: boolean;
+}) {
   const c = useColors();
   const { situation, lastSale, loading, openInKyte } = useCustomerSituation(client);
   const owes = situation.owesCents > 0;
@@ -28,31 +39,47 @@ export function ClientSheet({ client, onClose }: { client: MockClient; onClose: 
     <DragSheet
       key={client.id}
       initial={0}
-      collapsed={150}
+      collapsed={onStart && !navigating ? 246 : 150}
       fit
       // Meio: comanda e quanto deve; o "Avisar cliente" aparece puxando até o fim.
       mid={0.5}
       header={
-        <View style={styles.head}>
-          <Avatar name={client.name} size={84} radius={SHEET_INNER} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text variant="title2" numberOfLines={1}>
-              {client.tradeName}
-            </Text>
-            <Marquee
-              text={address}
-              lineHeight={34}
-              style={{ fontSize: 27, lineHeight: 34, color: c.textSecondary }}
-            />
+        <View style={{ gap: spacing[4] }}>
+          <View style={styles.head}>
+            <Avatar name={client.name} size={84} radius={SHEET_INNER} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text variant="title2" numberOfLines={1}>
+                {client.tradeName}
+              </Text>
+              <Marquee
+                text={address}
+                lineHeight={34}
+                style={{ fontSize: 27, lineHeight: 34, color: c.textSecondary }}
+              />
+            </View>
+            <Touchable
+              accessibilityRole="button"
+              accessibilityLabel="Fechar cliente"
+              onPress={onClose}
+              style={[styles.close, { backgroundColor: c.fill }]}
+            >
+              <Icon name="close" size={30} color={c.textSecondary} />
+            </Touchable>
           </View>
-          <Touchable
-            accessibilityRole="button"
-            accessibilityLabel="Fechar cliente"
-            onPress={onClose}
-            style={[styles.close, { backgroundColor: c.fill }]}
-          >
-            <Icon name="close" size={30} color={c.textSecondary} />
-          </Touchable>
+          {onStart && !navigating && (
+            <Touchable
+              accessibilityRole="button"
+              accessibilityLabel={`Iniciar a navegação até ${client.tradeName}`}
+              onPress={onStart}
+              scaleTo={0.97}
+              style={[styles.start, { backgroundColor: c.accent }]}
+            >
+              <Icon name="navigate" size={36} color="#FFFFFF" />
+              <Text variant="headline" color="#FFFFFF">
+                Iniciar
+              </Text>
+            </Touchable>
+          )}
         </View>
       }
     >
@@ -199,6 +226,14 @@ const styles = StyleSheet.create({
   itemText: { fontSize: 27, lineHeight: 34 },
   owe: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   ok: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  start: {
+    height: 84,
+    borderRadius: SHEET_INNER,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing[3],
+  },
   wa: {
     height: 96,
     borderRadius: SHEET_INNER,

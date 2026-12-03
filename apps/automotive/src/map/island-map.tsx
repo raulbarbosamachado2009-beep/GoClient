@@ -800,9 +800,10 @@ function ClientCardView({
           </View>
           {inRoute && <StepButton dir="forward" onPress={onNext} label="Próximo cliente da rota" />}
         </View>
-        {(!place || inRoute) && (
+        {/* Celular (onNavigate): Situação e WhatsApp ficam na aba do cliente (03/12/2026). */}
+        {(!place || inRoute) && !(onNavigate && !inRoute) && (
           <View style={styles.buttons}>
-            {!place && (
+            {!place && !onNavigate && (
               <Capsule
                 label="Situação"
                 icon="wallet"
@@ -811,7 +812,7 @@ function ClientCardView({
                 accessibilityLabel="Situação: quanto deve e as parcelas"
               />
             )}
-            {!place && client.phone ? (
+            {!place && !onNavigate && client.phone ? (
               <Capsule
                 label="WhatsApp"
                 leading={<WhatsAppLogo size={pt(22)} />}
@@ -832,11 +833,11 @@ function ClientCardView({
         )}
         {onNavigate && !navigating && (
           <Capsule
-            label="Navegar"
+            label="Iniciar"
             icon="navigate"
             tint={IOS.blue}
             onPress={onNavigate}
-            accessibilityLabel={`Navegar até ${name}`}
+            accessibilityLabel={`Iniciar a navegação até ${name}`}
           />
         )}
       </Stagger>

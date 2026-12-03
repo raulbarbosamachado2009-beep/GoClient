@@ -1,6 +1,7 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { type Href, usePathname, useRouter } from 'expo-router';
 import { type ReactNode, useState } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { LucasCloud } from '../havena/cloud';
 import { usePhone, useTabBarLift } from '../layout/form-factor';
 import { mapHref } from '../map/map-nav';
@@ -102,6 +103,9 @@ export function Dock() {
       ]}
       onLayout={(e) => setBarW(e.nativeEvent.layout.width)}
     >
+      {phone && (
+        <FadeBlur opacity={hide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] })} />
+      )}
       <Animated.View
         style={[
           styles.panel,
@@ -197,6 +201,7 @@ function Slot({
 }
 
 const styles = StyleSheet.create({
+  fade: { position: 'absolute', left: 0, right: 0, bottom: 0, top: -48 },
   bar: {
     position: 'absolute',
     left: 0,
@@ -246,3 +251,31 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
 });
+
+/**
+ * Celular: desfoque atrás do menu, forte embaixo e sumindo para cima (pedido de 03/12/2026),
+ * para o conteúdo que passa por trás não brigar com os ícones.
+ */
+function FadeBlur({ opacity }: { opacity: Animated.AnimatedInterpolation<number> }) {
+  const c = useColors();
+  const bg = c.background;
+  const fade =
+    Platform.OS === 'web'
+      ? ({
+          backdropFilter: 'blur(14px)',
+          WebkitBackdropFilter: 'blur(14px)',
+          maskImage: 'linear-gradient(to top, #000 35%, transparent)',
+          WebkitMaskImage: 'linear-gradient(to top, #000 35%, transparent)',
+        } as object)
+      : null;
+  return (
+    <Animated.View pointerEvents="none" style={[styles.fade, { opacity }]}>
+      {fade && <View style={[StyleSheet.absoluteFill, fade]} />}
+      <LinearGradient
+        colors={[`${bg}00`, `${bg}99`, `${bg}E6`]}
+        locations={[0, 0.55, 1]}
+        style={StyleSheet.absoluteFill}
+      />
+    </Animated.View>
+  );
+}

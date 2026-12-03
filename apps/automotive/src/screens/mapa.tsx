@@ -7,7 +7,7 @@ import { usePhone, useSystemInsets } from '../layout/form-factor';
 import { ClientSheet } from '../map/client-sheet';
 import { ClientIsland, DestinationIsland } from '../map/island-map';
 import { LiveMap, type MapPin } from '../map/live-map';
-import { rememberMap, useMapNav } from '../map/map-nav';
+import { mapHref, rememberMap, useMapNav } from '../map/map-nav';
 import {
   secondsToFirstStop,
   type Guidance as TurnGuidance,
@@ -31,6 +31,7 @@ import { CLIENT_FOCUS, DAY_FOCUS, type MapMode, USER } from '../map/world';
 import { CLIENTS, type MockClient } from '../mocks/data';
 import {
   clearIslandActivity,
+  type IslandActivity,
   setIslandActivity,
   setIslandOpen,
   setIslandTrip,
@@ -312,6 +313,13 @@ export default function MapScreen() {
   ) : (
     <DestinationIsland onDone={() => setIslandOpen(false)} />
   );
+  // "Iniciar" (ilha pequena e rodapé da aba do cliente): começa a navegação até o destino.
+  const startTrip = () => {
+    setIslandOpen(false);
+    if (!client) return;
+    if (mode === 'explore') mapNav({ rota: 'cliente', id: client.id });
+    else navigate();
+  };
   const islandFeed = (
     <MapIsland
       client={client ?? null}
@@ -322,6 +330,13 @@ export default function MapScreen() {
       calculating={live && !!client && !shownRoute && !!position}
       // Celular sem cliente: sem painel (a aba puxável já faz a busca e as rotas).
       panel={phone && !client ? undefined : islandPanel}
+      phone
+      onStart={startTrip}
+      maneuver={
+        live && guidance?.next
+          ? `${formatStepDistance(guidance.toNext)} · ${guidance.next.name || guidance.next.instruction}`
+          : '350 m · Av. das Palmeiras'
+      }
     />
   );
 
@@ -346,18 +361,7 @@ export default function MapScreen() {
         <BlurTargetProvider value={mapArea}>
           {/* Entrar ou sair de uma rota: a orientação no topo e as abas trocam com fade e um
               pequeno deslocamento, sem corte seco. */}
-          <Presence show={mode !== 'explore'} distance={-24} style={StyleSheet.absoluteFill}>
-            {live ? (
-              <LiveGuidance
-                to={client?.tradeName ?? ''}
-                status={liveStatus}
-                guidance={guidance}
-                trip={client ? trip : undefined}
-              />
-            ) : (
-              <Guidance trip={client ? trip : undefined} />
-            )}
-          </Presence>
+          {/* Celular: sem cartão de direção; a manobra fica na ilha (pedido de 03/12/2026). */}
           <Presence show={!client} distance={60} style={StyleSheet.absoluteFill}>
             <ExploreSheet />
           </Presence>
@@ -367,6 +371,8 @@ export default function MapScreen() {
             {client && (
               <ClientSheet
                 client={client}
+                onStart={startTrip}
+                navigating={navigating}
                 onClose={() => {
                   setIslandOpen(false);
                   mapNav();
@@ -462,7 +468,15 @@ function MapIsland({
   starting,
   calculating,
   panel,
+  phone = false,
+  onStart,
+  maneuver = '',
 }: {
+  /** Celular navegando: a manobra, no lugar do nome do cliente. */
+  maneuver?: string;
+  /** Celular: manobra na ilha (sem cartão de direção) e botão "Iniciar". */
+  phone?: boolean;
+  onStart?: () => void;
   client: MockClient | null;
   /** Chegada, tempo e distância (null enquanto a rota real é calculada). */
   trip: TripInfo | null;
@@ -472,35 +486,64 @@ function MapIsland({
   calculating: boolean;
   panel: ReactNode;
 }) {
+  const router = useRouter();
   const name = client ? client.tradeName || client.name : '';
   const time = trip ? `${trip.duration.value} ${trip.duration.unit}` : '';
+  const act: IslandActivity = starting
+    ? { section: 'mapa', sub: 'Rota', title: 'Calculando a melhor rota', icon: 'loader' }
+    : arrivedAt
+      ? { section: 'mapa', sub: 'Você chegou', title: arrivedAt, icon: 'lucas', panel }
+      : !client
+        ? { section: 'mapa', sub: 'Mapa', title: 'Para onde vamos?', icon: 'lucas', panel }
+        : calculating || !trip
+          ? { section: 'mapa', sub: 'Calculando o caminho…', title: name, icon: 'loader', panel }
+          : phone && navigating
+            ? // Celular navegando: a manobra fica na ilha (o cartão de direção saiu, 03/12/2026).
+              {
+                section: 'mapa',
+                sub: `Chegada ${trip.arrival}`,
+                detail: `${time} · ${trip.km} km`,
+                title: maneuver,
+                icon: 'turn',
+                panel,
+              }
+            : {
+                section: 'mapa',
+                sub: `Chegada ${trip.arrival}`,
+                detail: `${time} · ${trip.km} km`,
+                title: name,
+                icon: 'lucas',
+                panel,
+                action:
+                  phone && !navigating && onStart
+                    ? { label: 'Iniciar', onPress: onStart }
+                    : undefined,
+              };
   useEffect(() => {
-    setIslandActivity(
-      starting
-        ? { section: 'mapa', sub: 'Rota', title: 'Calculando a melhor rota', icon: 'loader' }
-        : arrivedAt
-          ? { section: 'mapa', sub: 'Você chegou', title: arrivedAt, icon: 'lucas', panel }
-          : !client
-            ? { section: 'mapa', sub: 'Mapa', title: 'Para onde vamos?', icon: 'lucas', panel }
-            : calculating || !trip
-              ? {
-                  section: 'mapa',
-                  sub: 'Calculando o caminho…',
-                  title: name,
-                  icon: 'loader',
-                  panel,
-                }
-              : {
-                  section: 'mapa',
-                  sub: `Chegada ${trip.arrival}`,
-                  detail: `${time} · ${trip.km} km`,
-                  title: name,
-                  icon: 'lucas',
-                  panel,
-                },
-    );
+    // Celular com destino: a ilha mostra o destino em todas as páginas (o Mapa fica montado).
+    setIslandActivity(phone && client ? { ...act, global: true } : act);
   });
-  useEffect(() => () => clearIslandActivity('mapa'), []);
+  // Fora do Mapa a ilha continua mostrando o destino escolhido (antes voltava a "Qual o
+  // destino?"); tocar nela volta ao Mapa.
+  const last = useRef({ act, name, hasClient: !!client });
+  last.current = { act, name, hasClient: !!client };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: só ao sair do Mapa
+  useEffect(
+    () => () => {
+      const l = last.current;
+      if (!l.hasClient || !phone) return clearIslandActivity('mapa');
+      setIslandActivity({
+        ...l.act,
+        title: l.name,
+        icon: l.act.icon === 'turn' ? 'lucas' : l.act.icon,
+        panel: undefined,
+        action: undefined,
+        global: true,
+        onPress: () => router.replace(mapHref()),
+      });
+    },
+    [],
+  );
   // Passar de cliente pelas setas ou pela Lista mantém a ilha aberta (o cartão novo entra
   // com a transição); só chegar/sair de um destino, começar rota ou navegar fecha.
   const hasClient = !!client;

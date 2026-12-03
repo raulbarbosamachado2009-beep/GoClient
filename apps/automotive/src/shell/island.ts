@@ -15,7 +15,7 @@ import { type ReactNode, useSyncExternalStore } from 'react';
  * quadradinhos animados (`loader`) só durante um processo (calculando rota, Lucas pensando,
  * enviando mensagem); o logo do WhatsApp nas mensagens.
  */
-export type IslandIcon = 'lucas' | 'loader' | 'whatsapp';
+export type IslandIcon = 'lucas' | 'loader' | 'whatsapp' | 'turn';
 
 export interface IslandActivity {
   /** Página dona da atividade: só aparece com essa página aberta. */
@@ -31,6 +31,10 @@ export interface IslandActivity {
   panel?: ReactNode;
   /** Ação do toque quando não há `panel`. */
   onPress?: () => void;
+  /** Aparece em qualquer página (ex.: destino escolhido no Mapa), não só na dona. */
+  global?: boolean;
+  /** Botão na ilha pequena do celular (ex.: "Iniciar" a navegação). */
+  action?: { label: string; onPress: () => void };
 }
 
 /** O que está aberto (maximizado) na ilha: a página, a mensagem do WhatsApp ou a ligação. */

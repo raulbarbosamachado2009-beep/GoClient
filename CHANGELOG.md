@@ -41,6 +41,14 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 
 ## Mudanças
 
+### 2026-12-03 19:00 — Rodada 13b (manobra na ilha, "Iniciar", desfoque do rodapé)
+
+- **Celular navegando:** saiu o cartão de direção do topo; a manobra ("350 m · Av. das Palmeiras", seta) fica na ilha no lugar do nome do cliente.
+- **Ilha igual em todas as páginas:** com destino escolhido, a ilha mostra o destino/manobra também no WhatsApp, Kyte etc. (`global` na atividade), em vez de "Qual o destino?".
+- **Ilha aberta do cliente (celular):** sem Situação e WhatsApp (estão na aba); "Navegar" virou **Iniciar**.
+- **"Iniciar":** botão azul na ilha pequena (ao escolher cliente, lugar ou rota) e no rodapé do cabeçalho da aba do cliente (visível já recolhida).
+- **Rodapé:** desfoque atrás do menu, forte embaixo e sumindo para cima (celular).
+
 ### 2026-12-03 17:10 — Rodada 13 (aba puxável do cliente no Mapa do celular)
 
 - **Aba do cliente de volta** (`map/client-sheet.tsx`), com o movimento da aba do Google Maps (vídeo do usuário): presa à borda de baixo, largura fixa, três alturas. Recolhida: foto, nome e endereço. Meio (metade da tela): comanda da última venda, com "Ver no Kyte" + logo (abre a venda no Kyte), e quanto deve. Cheia: "Avisar cliente" no WhatsApp, por último.
