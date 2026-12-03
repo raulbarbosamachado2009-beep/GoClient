@@ -247,7 +247,10 @@ export function DynamicIsland() {
   // Trajeto iniciado (celular): a ilha não abre inteira, só o Lucas trabalha nela (pedindo
   // permissões etc.) num tamanho limitado; o resto fica no tamanho médio.
   const trip = phone && tripOn;
-  const expanded: Expanded = trip && expandedAll?.kind !== 'lucas' ? null : expandedAll;
+  // Em trajeto só o Lucas e o cartão do cliente (progresso, Situação, WhatsApp) abrem a ilha
+  // (pedido de 03/12/2026: o cartão do cliente do celular passou a morar na ilha).
+  const tripOpens = (k?: string) => k === 'lucas' || k === 'page';
+  const expanded: Expanded = trip && !tripOpens(expandedAll?.kind) ? null : expandedAll;
 
   // Medidas: largura natural das linhas (fechada) e altura do conteúdo (aberta).
   const [natural, setNatural] = useState(0);
@@ -267,12 +270,12 @@ export function DynamicIsland() {
           40,
       )
     : OPEN_MAX;
-  const openCap = trip ? Math.min(openMax, 230 * pk) : openMax;
+  const openCap = trip && expanded?.kind !== 'page' ? Math.min(openMax, 230 * pk) : openMax;
   const lucasPhone = phone && expanded?.kind === 'lucas';
   const openW = expanded
     ? lucasPhone
       ? Math.min(lucasWide ? 330 * pk : 150 * pk, maxW)
-      : Math.min(OPEN_W[expanded.kind], trip ? 330 * pk : maxW)
+      : Math.min(OPEN_W[expanded.kind], trip && expanded.kind !== 'page' ? 330 * pk : maxW)
     : 0;
   // Ilha pequena do celular (estágio 0): nuvem do Lucas + destino. Com ilha de verdade o texto
   // fica à direita do recorte da câmera; sem ela, a ilha cola no topo e tudo fica em fila.
@@ -462,9 +465,13 @@ export function DynamicIsland() {
   }, [phone, stage, isOpen]);
   // Primeiro toque: estágio médio. Segundo toque: abre (o que a ilha abre em cada caso).
   const press = () => {
-    // Com algo a mais para mostrar (rota, aviso), o primeiro toque abre o médio.
+    const isPage = shown.key.startsWith('page:');
+    // Celular: com destino ou rota, um toque já abre o cartão do cliente na ilha.
+    if (phone && isPage && shown.onPress) return shown.onPress();
+    // Aviso (WhatsApp, ligação): o primeiro toque abre o médio.
     if (phone && stage === 0 && (shown.detail || subShown)) return setStage(1);
-    if (shown.onPress && !trip) return shown.onPress();
+    if (shown.onPress && (!trip || isPage)) return shown.onPress();
+    if (trip) return setStage(0);
     // Sem outra coisa para abrir (ex.: Mapa sem destino), a ilha chama o Lucas.
     if (phone) {
       setStage(0);
@@ -622,7 +629,10 @@ export function DynamicIsland() {
                     width:
                       (phone && panel.kind === 'lucas'
                         ? Math.min(lucasWide ? 330 * pk : 150 * pk, maxW)
-                        : Math.min(OPEN_W[panel.kind], trip ? 330 * pk : maxW)) -
+                        : Math.min(
+                            OPEN_W[panel.kind],
+                            trip && panel.kind !== 'page' ? 330 * pk : maxW,
+                          )) -
                       ISLAND_PAD * 2,
                   },
                   phone && { top: topPad + ISLAND_PAD },

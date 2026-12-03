@@ -7,14 +7,13 @@ import { usePhone, useSystemInsets } from '../layout/form-factor';
 import { ClientIsland, DestinationIsland } from '../map/island-map';
 import { LiveMap, type MapPin } from '../map/live-map';
 import { rememberMap, useMapNav } from '../map/map-nav';
-import { NavCard } from '../map/nav-card';
 import {
   secondsToFirstStop,
   type Guidance as TurnGuidance,
   useTurnByTurn,
 } from '../map/navigation';
 import { PannableMap } from '../map/pannable-map';
-import { ExploreSheet, RouteSheet, type TripInfo } from '../map/phone-sheet';
+import { ExploreSheet, type TripInfo } from '../map/phone-sheet';
 import { RouteLoading } from '../map/route-loading';
 import {
   formatArrival,
@@ -299,6 +298,15 @@ export default function MapScreen() {
         setIslandOpen(false);
         mapNav();
       }}
+      onNavigate={
+        phone
+          ? () => {
+              setIslandOpen(false);
+              if (mode === 'explore') mapNav({ rota: 'cliente', id: client.id });
+              else navigate();
+            }
+          : undefined
+      }
     />
   ) : (
     <DestinationIsland onDone={() => setIslandOpen(false)} />
@@ -352,75 +360,8 @@ export default function MapScreen() {
           <Presence show={!client} distance={60} style={StyleSheet.absoluteFill}>
             <ExploreSheet />
           </Presence>
-          {/* Navegando: o cartão do cliente vira o cartão compacto da navegação (um botão só
-              para encerrar, recolhe sozinho e cresce ao toque). */}
-          <Presence show={!!client && navigating} distance={60} style={StyleSheet.absoluteFill}>
-            {client && navigating ? (
-              <NavCard
-                client={client}
-                stopLabel={stopLabel}
-                secondsToArrive={nextSeconds}
-                onStop={() => setNavigating(false)}
-                // Mesmas opções do cartão da multimídia (pedido de 01/12/2026).
-                queue={mode === 'day' ? routeClients : []}
-                onPick={(pickedId) =>
-                  setStop(
-                    Math.max(
-                      0,
-                      routeClients.findIndex((x) => x.id === pickedId),
-                    ),
-                  )
-                }
-                onReorder={
-                  mode === 'day' && canReorder
-                    ? (ids) => {
-                        stops.reorder(ids);
-                        setStop(Math.max(0, ids.indexOf(client.id)));
-                      }
-                    : undefined
-                }
-                onNext={goNext}
-                onPrevious={goPrevious}
-              />
-            ) : null}
-          </Presence>
-          <Presence show={!!client && !navigating} distance={60} style={StyleSheet.absoluteFill}>
-            {client && !navigating ? (
-              <RouteSheet
-                client={client}
-                stopLabel={stopLabel}
-                trip={trip}
-                // Um cliente só (fora da rota do dia): a lista não mostra outros clientes.
-                queue={mode === 'day' ? routeClients : []}
-                onReorder={(ids) => {
-                  stops.reorder(ids);
-                  if (mode === 'day') setStop(Math.max(0, ids.indexOf(client.id)));
-                }}
-                onPick={(pickedId) => {
-                  if (mode === 'day') {
-                    setStop(
-                      Math.max(
-                        0,
-                        routeClients.findIndex((x) => x.id === pickedId),
-                      ),
-                    );
-                    return;
-                  }
-                  // Fora da rota do dia: fixa a ordem mostrada e abre a rota naquela parada.
-                  stops.reorder(plannedDay.map((x) => x.id));
-                  mapNav({ rota: 'dia', id: pickedId });
-                }}
-                onNext={goNext}
-                onPrevious={goPrevious}
-                onNavigate={() =>
-                  mode === 'explore' ? mapNav({ rota: 'cliente', id: client.id }) : navigate()
-                }
-                navigating={navigating}
-                onStopNavigation={() => setNavigating(false)}
-                onEnd={() => mapNav()}
-              />
-            ) : null}
-          </Presence>
+          {/* Com destino ou rota, o cartão do cliente mora na ilha dinâmica (pedido de
+              03/12/2026): um toque nela mostra progresso, Situação, WhatsApp e Navegar. */}
         </BlurTargetProvider>
         <RouteLoading show={stops.starting !== null} />
         {islandFeed}

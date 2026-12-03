@@ -41,6 +41,11 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 
 ## Mudanças
 
+### 2026-12-03 09:00 — Rodada 11 (cartão do cliente na ilha, mensagens rápidas)
+
+- **Celular:** saíram o cartão do cliente (antes de navegar) e o cartão da navegação. Com destino ou rota, um toque na ilha abre o cartão do cliente nela: progresso, Situação, WhatsApp e, antes de começar, **Navegar**. Em trajeto a ilha também abre esse cartão (o Lucas continua podendo abrir).
+- **WhatsApp (celular e multimídia):** etiquetas de mensagens rápidas em cima do campo — Chave Pix, Estamos chegando, Agradecer e Oferecer visita (saudação pela hora). Tocar escreve a mensagem no campo; a pessoa confere e envia. A chave Pix é de exemplo (`whatsapp/sim/quick-replies.tsx`).
+
 ### 2026-12-03 08:10 — Rodada 10g (cartão da manobra enxuto, falas do Lucas)
 
 - **Ilha média:** nome do cliente/destino maior (16 pt, semibold); linha do título com 24 pt (`MEDIUM_ROW`).

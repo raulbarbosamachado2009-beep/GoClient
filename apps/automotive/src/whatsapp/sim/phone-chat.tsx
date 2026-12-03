@@ -33,6 +33,7 @@ import {
 } from './msg-actions';
 import type { AttachKind } from './outbox';
 import { Avatar, Icon, type IconName, type Palette, Text, u } from './phone-kit';
+import { QuickReplies } from './quick-replies';
 import { RecordingStrip, useVoiceRecorder, type VoiceClip } from './voice';
 import { Wallpaper } from './wallpaper';
 
@@ -511,6 +512,20 @@ function Composer({
   const cam = u(40);
   const wrap = (row: ReactNode) => (
     <View style={[styles.composerWrap, { paddingBottom: bottom, backgroundColor: C.bar }]}>
+      {!blocked && !voice.recording && !above && (
+        <View style={{ paddingTop: u(6), paddingBottom: u(2) }}>
+          <QuickReplies
+            onPick={onChange}
+            size={u(14)}
+            height={u(30)}
+            gap={u(6)}
+            pad={u(10)}
+            bg={C.field}
+            ink={P.ink}
+            border={P.dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}
+          />
+        </View>
+      )}
       {above}
       <View style={styles.composer}>{row}</View>
     </View>

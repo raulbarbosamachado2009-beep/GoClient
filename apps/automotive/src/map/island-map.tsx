@@ -725,6 +725,8 @@ export interface ClientIslandProps {
   onNext?: () => void;
   onPrevious?: () => void;
   onClose: () => void;
+  /** Celular: começar a navegação pela própria ilha (o cartão do cliente saiu da tela). */
+  onNavigate?: () => void;
 }
 
 export function ClientIsland(p: ClientIslandProps) {
@@ -762,6 +764,7 @@ function ClientCardView({
   onNext,
   onPrevious,
   onClose,
+  onNavigate,
   onSituation,
   onList,
 }: ClientIslandProps & { onSituation: () => void; onList: () => void }) {
@@ -826,6 +829,15 @@ function ClientCardView({
               />
             )}
           </View>
+        )}
+        {onNavigate && !navigating && (
+          <Capsule
+            label="Navegar"
+            icon="navigate"
+            tint={IOS.blue}
+            onPress={onNavigate}
+            accessibilityLabel={`Navegar até ${name}`}
+          />
         )}
       </Stagger>
     </View>
