@@ -5,16 +5,16 @@ import { FONT } from '../../theme';
  * Mensagens rápidas em cima do campo de mensagem (pedido de 03/12/2026): tocar numa etiqueta
  * escreve a mensagem no campo, para a pessoa conferir e enviar (nada sai sozinho).
  *
- * A chave Pix é de exemplo: no app instalado vem do cadastro da empresa.
+ * Chave Pix da empresa (celular), informada pelo usuário em 03/12/2026.
  */
-export const PIX_KEY_EXAMPLE = 'pix@suaempresa.com.br';
+export const PIX_KEY = '11 94751-6655';
 
 function greeting(now = new Date()): string {
   const h = now.getHours();
   return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
 }
 
-export function quickReplies(pixKey = PIX_KEY_EXAMPLE): { label: string; text: string }[] {
+export function quickReplies(pixKey = PIX_KEY): { label: string; text: string }[] {
   return [
     {
       label: 'Chave Pix',

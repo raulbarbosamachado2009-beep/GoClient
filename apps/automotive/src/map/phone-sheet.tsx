@@ -101,7 +101,9 @@ export function DragSheet({
   // Altura do conteúdo (alça + cabeçalho + lista), medida; 0 enquanto não mediu.
   const [headH, setHeadH] = useState(0);
   const [bodyH, setBodyH] = useState(0);
-  const need = fit && headH > 0 && bodyH > 0 ? Math.ceil(headH + bodyH) : 0;
+  // A lista termina com um respiro do tamanho da câmera (`safeTop`): com a aba cheia, o corpo
+  // passa esse tanto da borda de baixo; sem ele, o fim da lista ficava atrás do menu.
+  const need = fit && headH > 0 && bodyH > 0 ? Math.ceil(headH + bodyH - safeTop) : 0;
   const cap = (v: number) => (need > 0 ? Math.min(v, Math.max(need, collapsed + GAP + 1)) : v);
   const heights = [collapsed + GAP, cap(Math.round(screen * 0.6)), cap(screen - safeTop)];
   const heightsRef = useRef(heights);
@@ -500,7 +502,10 @@ export function DragSheet({
                   style={[{ flex: 1 }, WEB && OVERSCROLL]}
                   scrollEnabled={detent === 2 && !locked}
                   showsVerticalScrollIndicator={false}
-                  contentContainerStyle={styles.content}
+                  contentContainerStyle={[
+                    styles.content,
+                    { paddingBottom: TAB_BAR_HEIGHT + 48 + safeTop },
+                  ]}
                   scrollEventThrottle={16}
                   onContentSizeChange={fit ? (_w, hh) => setBodyH(hh) : undefined}
                   onScroll={(e) => {

@@ -41,6 +41,13 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 
 ## Mudanças
 
+### 2026-12-03 13:15 — Rodada 12 (histórico de vendas do cliente, WhatsApp, ajustes)
+
+- **Kyte — histórico de vendas do cliente** (vídeo do usuário): aba VENDAS da ficha do cliente com busca, filtro (período: todo, 30 dias, hoje, ontem, semana, mês, ano e anteriores; forma de pagamento; só canceladas), dias com a soma ("Terça-feira, 27 de Fev de 2024 · 1 venda, R$ 120,00") e o total do período no rodapé. Tocar abre a venda. Lógica em `kyte/model.ts` (`filterSales`, `groupSalesByDay`, `periodRange`) com testes; tela em `kyte/screens/customer-sales.tsx`. Preview com ~2 anos de vendas de exemplo por cliente.
+- **Kyte — Vender:** a barra de categorias ("TUDO") não é mais espremida pela lista.
+- **WhatsApp (celular):** mensagens param acima da barra (altura medida, com as mensagens rápidas); campo de várias linhas (até 5, depois rola); ao tocar para escrever o menu de baixo sai e volta ao sair do campo; lista de conversas com os botões na altura da ilha; chave Pix 11 94751-6655.
+- **Mapa:** fim da aba cheia ("Compartilhar localização") não fica mais atrás do menu.
+
 ### 2026-12-03 10:30 — Rodada 11b (conversa do WhatsApp no celular)
 
 - Barra de mensagem (e mensagens rápidas) acima do menu de baixo, sem ficar atrás dele.

@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { miniBottom, useDevice } from '../../layout/device';
 import { PHONE_SCROLL_END, useSystemInsets } from '../../layout/form-factor';
 import { usePrototype } from '../../prototype/state';
 import { FONT, nativeDriver } from '../../theme';
@@ -507,7 +508,7 @@ function ChatsScreen({
   onReadAll?: () => void;
   onOpen: (id: string) => void;
 }) {
-  const insets = useSystemInsets();
+  const listTop = useListTop();
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [menu, setMenu] = useState(false);
@@ -541,7 +542,7 @@ function ChatsScreen({
       <ScrollView
         showsHorizontalScrollIndicator={false}
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingTop: insets.top + u(4), paddingBottom: PHONE_SCROLL_END }}
+        contentContainerStyle={{ paddingTop: listTop, paddingBottom: PHONE_SCROLL_END }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -672,7 +673,7 @@ function ChatsScreen({
             style={[
               styles.pop,
               {
-                top: insets.top + u(4) + u(52),
+                top: listTop + u(52),
                 left: u(16),
                 backgroundColor: P.dark ? '#232424' : '#FFFFFF',
               },
@@ -780,6 +781,7 @@ function NewScreen({
   onPick: (id: string) => void;
 }) {
   const insets = useSystemInsets();
+  const listTop = useListTop();
   const [q, setQ] = useState('');
   const list = contacts
     .filter((c) => !q || norm(c.name).includes(norm(q)))
@@ -788,7 +790,7 @@ function NewScreen({
     <ScrollView
       showsHorizontalScrollIndicator={false}
       style={{ flex: 1 }}
-      contentContainerStyle={{ paddingTop: insets.top + u(8), paddingBottom: PHONE_SCROLL_END }}
+      contentContainerStyle={{ paddingTop: listTop + u(4), paddingBottom: PHONE_SCROLL_END }}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
     >
@@ -889,12 +891,13 @@ function CallsScreen({
   onInfo: (id: string) => void;
 }) {
   const insets = useSystemInsets();
+  const listTop = useListTop();
   const favorites = useMemo(() => contacts.filter((c) => c.favorite), [contacts]);
   return (
     <ScrollView
       showsHorizontalScrollIndicator={false}
       style={{ flex: 1 }}
-      contentContainerStyle={{ paddingTop: insets.top + u(8), paddingBottom: PHONE_SCROLL_END }}
+      contentContainerStyle={{ paddingTop: listTop + u(4), paddingBottom: PHONE_SCROLL_END }}
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.head}>
@@ -1101,3 +1104,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 });
+
+/**
+ * Topo das listas do WhatsApp no celular: a linha de botões fica na altura da ilha pequena
+ * (lado a lado com ela, como no WhatsApp de verdade), sem o vão reservado para a ilha média.
+ */
+function useListTop(): number {
+  const insets = useSystemInsets();
+  return Math.min(insets.top + u(4), u(Math.max(0, miniBottom(useDevice()) - 12)));
+}

@@ -748,6 +748,8 @@ function SellPage({
           showsHorizontalScrollIndicator={false}
           style={{
             flexGrow: 0,
+            // Sem encolher: a lista de produtos (flex: 1) espremia a barra e cortava o "TUDO".
+            flexShrink: 0,
             height: s.phone ? 72 : 88,
             borderBottomWidth: 1,
             borderBottomColor: KY.line,
