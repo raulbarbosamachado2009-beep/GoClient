@@ -41,6 +41,12 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 
 ## Mudanças
 
+### 2026-12-03 07:30 — Rodada 10e (ilhas menores no celular)
+
+- **Ilha pequena** mais estreita (~32 pt de cada lado da câmera, até ~56 pt para caber o texto) e com o convite "Destino?".
+- **Aviso do WhatsApp aberto:** o cabeçalho (logo + WHATSAPP e "agora") sobe para a faixa de cima, um de cada lado da câmera.
+- **Lucas no celular:** ilha quadradinha só com a nuvem (ouvindo/pensando); alarga quando ele fala ou pede uma escolha (`LucasIsland` com `compact`/`onWide`).
+
 ### 2026-12-02 21:50 — Rodada 10d (ilha do celular no topo, sem "Mapa")
 
 - Com a câmera de verdade, nuvem e texto ficam na própria faixa de cima, um de cada lado dela (sem espaço vazio no alto); o convite fica curto ("Para onde?").

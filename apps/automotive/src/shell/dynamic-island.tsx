@@ -108,6 +108,8 @@ export function DynamicIsland() {
   const topPad = hw ? miniH : phone ? 0 : BAND;
   // Estágios no celular: 0 pequena (nuvem + destino), 1 média (duas linhas), 2 aberta (painel).
   const [stage, setStage] = useState<0 | 1>(0);
+  // Lucas no celular: quadradinho só com a nuvem; alarga quando ele fala ou pede uma escolha.
+  const [lucasWide, setLucasWide] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
   const section = pathname.split('/')[1] ?? '';
@@ -202,7 +204,14 @@ export function DynamicIsland() {
   const expandedAll: Expanded = lucas
     ? {
         kind: 'lucas',
-        node: <LucasIsland key={lucas.key} wakeStart={lucas.wakeStart} />,
+        node: (
+          <LucasIsland
+            key={lucas.key}
+            wakeStart={lucas.wakeStart}
+            compact={phone ? pk : undefined}
+            onWide={setLucasWide}
+          />
+        ),
         close: closeLucas,
       }
     : open === 'call' && callShown
@@ -214,7 +223,13 @@ export function DynamicIsland() {
       : open === 'whatsapp' && banner
         ? {
             kind: 'whatsapp',
-            node: <MessagePanel banner={banner} onOpen={() => openChat(banner)} />,
+            node: (
+              <MessagePanel
+                banner={banner}
+                onOpen={() => openChat(banner)}
+                band={hw ? { top: topPad + ISLAND_PAD, rowH: miniH, pillW } : undefined}
+              />
+            ),
             close: () => {
               setIslandOpen(false);
               dismissBanner(banner.key);
@@ -247,25 +262,34 @@ export function DynamicIsland() {
       )
     : OPEN_MAX;
   const openCap = trip ? Math.min(openMax, 230 * pk) : openMax;
-  const openW = expanded ? Math.min(OPEN_W[expanded.kind], trip ? 330 * pk : maxW) : 0;
+  const lucasPhone = phone && expanded?.kind === 'lucas';
+  const openW = expanded
+    ? lucasPhone
+      ? Math.min(lucasWide ? 330 * pk : 150 * pk, maxW)
+      : Math.min(OPEN_W[expanded.kind], trip ? 330 * pk : maxW)
+    : 0;
   // Ilha pequena do celular (estágio 0): nuvem do Lucas + destino. Com ilha de verdade o texto
   // fica à direita do recorte da câmera; sem ela, a ilha cola no topo e tudo fica em fila.
   const mini = phone && !expanded && stage === 0;
   const miniIcon = 20 * pk;
   const miniPad = 8 * pk;
-  const miniFont = { fontSize: 14 * pk, lineHeight: 18 * pk };
+  const miniFont = { fontSize: 12 * pk, lineHeight: 16 * pk };
   // Ilha pequena: tamanho de antes. Com a câmera no meio, a nuvem fica ao lado dela e o texto
   // inteiro (em tamanho de leitura) numa linha logo abaixo, centralizado; sem câmera, nuvem e
   // texto lado a lado.
   // Sempre mostra o destino (ou o convite para escolher um): nunca fica só a nuvem.
   // Com a câmera no meio sobra pouco de cada lado: o convite é mais curto.
-  const miniText = shown.mini || (hw ? 'Para onde?' : 'Para onde vamos?');
+  const miniText = shown.mini || (hw ? 'Destino?' : 'Para onde vamos?');
   // "Mapa" não diz nada ao usuário: na ilha fica só a nuvem.
   const subShown = shown.sub === 'Mapa' ? '' : shown.sub;
   const miniGap = 8 * pk;
   // Uma única linha centralizada (nuvem + texto), como as linhas da ilha da multimídia. Com a
   // câmera, a linha fica logo abaixo dela; sem câmera, ocupa a própria ilha.
-  const miniSide = hw ? Math.min(Math.max(miniIcon, miniTextW) + miniPad * 2, 88 * pk) : 0;
+  // Estreita, no formato da ilha de uma atividade do iPhone: ~32 pt de cada lado da câmera,
+  // crescendo só até caber o texto (no máximo ~56 pt de cada lado).
+  const miniSide = hw
+    ? Math.min(Math.max(miniIcon + miniPad * 2, miniTextW + miniPad * 2), 56 * pk)
+    : 0;
   const miniTotalH = miniH;
   const miniContentW = miniIcon + miniGap + miniTextW;
   const miniW = hw ? pillW + miniSide * 2 : Math.min(miniContentW + miniPad * 4, 250 * pk);
@@ -292,7 +316,10 @@ export function DynamicIsland() {
         medCap,
       );
   const target = expanded
-    ? { w: openW, h: Math.min(topPad + ISLAND_PAD * 2 + Math.max(contentH, 120), openCap) }
+    ? {
+        w: openW,
+        h: Math.min(topPad + ISLAND_PAD * 2 + Math.max(contentH, lucasPhone ? 0 : 120), openCap),
+      }
     : mini
       ? { w: miniW, h: miniTotalH }
       : phone
@@ -567,7 +594,13 @@ export function DynamicIsland() {
                 pointerEvents={isOpen ? 'box-none' : 'none'}
                 style={[
                   styles.panel,
-                  { width: Math.min(OPEN_W[panel.kind], trip ? 330 * pk : maxW) - ISLAND_PAD * 2 },
+                  {
+                    width:
+                      (phone && panel.kind === 'lucas'
+                        ? Math.min(lucasWide ? 330 * pk : 150 * pk, maxW)
+                        : Math.min(OPEN_W[panel.kind], trip ? 330 * pk : maxW)) -
+                      ISLAND_PAD * 2,
+                  },
                   phone && { top: topPad + ISLAND_PAD },
                   panelStyle,
                 ]}
@@ -838,15 +871,46 @@ function Ear({ side, flush = false }: { side: 'left' | 'right'; flush?: boolean 
 /* ---------------- Ilha aberta ---------------- */
 
 /** Mensagem do WhatsApp inteira antes de abrir a conversa. */
-function MessagePanel({ banner, onOpen }: { banner: Banner; onOpen: () => void }) {
+function MessagePanel({
+  banner,
+  onOpen,
+  band,
+}: {
+  banner: Banner;
+  onOpen: () => void;
+  /** Com a câmera no meio: o cabeçalho sobe para a faixa de cima, um de cada lado dela. */
+  band?: { top: number; rowH: number; pillW: number };
+}) {
+  const header = band ? (
+    <View
+      style={{
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        top: -band.top + (band.rowH - pt(20)) / 2,
+        flexDirection: 'row',
+        alignItems: 'center',
+      }}
+    >
+      <View style={[styles.appRow, { flex: 1 }]}>
+        <WhatsAppLogo size={pt(20)} />
+        <Text style={T.footnoteStrong}>WHATSAPP</Text>
+      </View>
+      <View style={{ width: band.pillW }} />
+      <Text style={[T.footnote, { flex: 1, textAlign: 'right' }]}>agora</Text>
+    </View>
+  ) : null;
   return (
     <View style={{ gap: pt(12) }}>
+      {header}
       <Stagger>
-        <View style={styles.appRow}>
-          <WhatsAppLogo size={pt(20)} />
-          <Text style={[T.footnoteStrong, { flex: 1 }]}>WHATSAPP</Text>
-          <Text style={T.footnote}>agora</Text>
-        </View>
+        {!band && (
+          <View style={styles.appRow}>
+            <WhatsAppLogo size={pt(20)} />
+            <Text style={[T.footnoteStrong, { flex: 1 }]}>WHATSAPP</Text>
+            <Text style={T.footnote}>agora</Text>
+          </View>
+        )}
         <View style={styles.msg}>
           <Face name={banner.name} photo={banner.photo} size={pt(46)} />
           <View style={{ flex: 1, minWidth: 0, gap: pt(2) }}>

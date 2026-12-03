@@ -21,7 +21,17 @@ const CAPTION_W = LUCAS_W - pt(15) * 2;
  * No app instalado é a sessão de verdade (`useHavenaSession`). No Preview, uma conversa de
  * exemplo mostra os momentos: ouvindo, pensando, falando e pedindo confirmação.
  */
-export function LucasIsland({ wakeStart }: { wakeStart?: WakeStart }) {
+export function LucasIsland({
+  wakeStart,
+  compact,
+  onWide,
+}: {
+  wakeStart?: WakeStart;
+  /** Celular: unidades de tela por pt do aparelho; liga o formato pequeno (só a nuvem). */
+  compact?: number;
+  /** Celular: avisa quando a ilha precisa alargar (Lucas falando ou pedindo uma escolha). */
+  onWide?: (wide: boolean) => void;
+}) {
   const live = Platform.OS !== 'web';
   const session = useHavenaSession(live, wakeStart);
   const demo = useDemo(!live);
@@ -58,6 +68,39 @@ export function LucasIsland({ wakeStart }: { wakeStart?: WakeStart }) {
         ]
       : demo.options;
 
+  const wide = !!compact && (!!options?.length || state === 'speak');
+  useEffect(() => {
+    if (compact) onWide?.(wide);
+  }, [compact, wide, onWide]);
+  if (compact) {
+    const u = compact;
+    return (
+      <View style={{ alignItems: 'center', gap: 8 * u }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Lucas (toque para falar)"
+          onPress={live ? session.talk : demo.restart}
+        >
+          <LucasCloud size={(wide ? 52 : 76) * u} state={state} />
+        </Pressable>
+        {wide && <HavenaCaption width={290 * u} text={text} instant={userLine} />}
+        {wide && options && (
+          <View style={[styles.options, { gap: 8 * u }]}>
+            {options.map((o) => (
+              <Capsule
+                key={o.label}
+                label={o.label}
+                tint={o.primary ? IOS.blue : IOS.fill}
+                onPress={o.onPress}
+                style={{ flex: 1 }}
+                height={40 * u}
+              />
+            ))}
+          </View>
+        )}
+      </View>
+    );
+  }
   return (
     <View style={styles.wrap}>
       <View style={styles.top}>
