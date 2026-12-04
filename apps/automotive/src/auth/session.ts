@@ -48,11 +48,14 @@ async function load(): Promise<void> {
   try {
     saved = raw ? JSON.parse(raw) : {};
   } catch {}
+  // Compilação de teste do emulador (EXPO_PUBLIC_SMOKE, só em ramos debug/** que não são
+  // publicados): já entra, para o teste automático chegar às telas do app.
+  const smoke = process.env.EXPO_PUBLIC_SMOKE === '1';
   set(
     {
       ready: true,
-      onboarded: !!saved.onboarded,
-      email: typeof saved.email === 'string' ? saved.email : '',
+      onboarded: smoke || !!saved.onboarded,
+      email: smoke ? 'teste@goclient' : typeof saved.email === 'string' ? saved.email : '',
     },
     false,
   );

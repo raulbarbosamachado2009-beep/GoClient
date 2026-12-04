@@ -54,6 +54,14 @@ shot 5-lucas
 sleep 14
 shot 6-lucas-depois
 probe 6-lucas
+# Deitado (multimídia, quando a tela fica larga): confere o menu do canto e a ilha.
+adb shell input keyevent KEYCODE_BACK
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+sleep 8
+shot 7-deitado
+probe 7-deitado
+adb shell settings put system user_rotation 0
 adb logcat -d > $O/logcat.txt
 echo "=== registros do Lucas"
 grep -E "gc-lucas|ExpoSpeechService|TextToSpeech" $O/logcat.txt | tail -60
