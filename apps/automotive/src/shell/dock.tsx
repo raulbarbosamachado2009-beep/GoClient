@@ -96,7 +96,9 @@ export function Dock() {
   };
 
   return (
+    // Android: elevação e collapsable para ficar por cima da página (ver a ilha dinâmica).
     <View
+      collapsable={false}
       pointerEvents={covered ? 'none' : 'box-none'}
       style={[
         styles.bar,
@@ -213,6 +215,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     paddingBottom: BOTTOM,
+    zIndex: 60,
+    elevation: 60,
   },
   panel: {
     width: PANEL_W,

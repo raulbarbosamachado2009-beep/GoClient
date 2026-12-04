@@ -487,7 +487,14 @@ export function DynamicIsland() {
   };
 
   return (
-    <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+    // Android: a ordem de desenho vem da elevação, e Views só de layout são achatadas (os
+    // filhos viram irmãos dos cartões da página). Sem isto a ilha ficava atrás do mapa e dos
+    // cartões no APK (04/12/2026). Mesma regra da camada do Lucas em (main)/_layout.
+    <View
+      pointerEvents="box-none"
+      collapsable={false}
+      style={[StyleSheet.absoluteFill, styles.layer]}
+    >
       {/* Ilha aberta: tocar fora fecha (a página atrás não recebe esse toque). */}
       {expanded && (
         <Pressable
@@ -1155,6 +1162,7 @@ const styles = StyleSheet.create({
     height: BAND,
     backgroundColor: '#000',
   },
+  layer: { zIndex: 80, elevation: 80 },
   center: { position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center' },
   ear: { position: 'absolute', top: BAND - 0.5 },
   body: {
