@@ -1,0 +1,14 @@
+200%cpu  31%user 108%nice  50%sys   4%idle   4%iow   0%irq   4%sirq   0%host
+  TID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ THREAD          PROCESS
+ 4650 u0_a192      20   0  34G 158M 136M S  0.0   6.4   0:00.02 binder:3656_10  com.goclient.automotive
+ 4543 u0_a192      20   0  34G 158M 136M S  0.0   6.4   0:00.02 binder:3656_F   com.goclient.automotive
+ 4346 u0_a192      20   0  34G 158M 136M S  0.0   6.4   0:00.01 binder:3656_E   com.goclient.automotive
+ 4331 u0_a192      20   0  34G 158M 136M S  0.0   6.4   0:00.01 binder:3656_D   com.goclient.automotive
+ 4297 u0_a192      20   0  34G 158M 136M S  0.0   6.4   0:00.02 binder:3656_C   com.goclient.automotive
+ 4292 u0_a192      20   0  34G 158M 136M S  0.0   6.4   0:00.03 binder:3656_B   com.goclient.automotive
+ 4288 u0_a192      20   0  34G 158M 136M S  0.0   6.4   0:00.02 binder:3656_A   com.goclient.automotive
+ 4273 u0_a192      20   0  34G 158M 136M S  0.0   6.4   0:00.02 binder:3656_9   com.goclient.automotive
+ 4257 u0_a192      20   0  34G 158M 136M S  0.0   6.4   0:00.02 binder:3656_8   com.goclient.automotive
+ 4243 u0_a192      20   0  34G 158M 136M S  0.0   6.4   0:00.02 binder:3656_7   com.goclient.automotive
+ 4226 u0_a192      20   0  34G 158M 136M S  0.0   6.4   0:00.02 binder:3656_6   com.goclient.automotive
+ 4205 u0_a192      30  10  34G 158M 136M S  0.0   6.4   0:00.00 FrescoDecodeExe com.goclient.automotive
