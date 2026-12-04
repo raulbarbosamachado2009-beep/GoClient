@@ -1,0 +1,14 @@
+200%cpu  46%user  46%nice  71%sys  25%idle   4%iow   0%irq   7%sirq   0%host
+  TID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ THREAD          PROCESS
+ 4466 u0_a192      20   0  34G 197M 132M S  0.0   7.9   0:00.02 binder:3120_10  com.goclient.automotive
+ 4422 u0_a192      20   0  34G 197M 132M S  0.0   7.9   0:00.04 binder:3120_F   com.goclient.automotive
+ 4384 u0_a192      20   0  34G 197M 132M S  0.0   7.9   0:00.00 binder:3120_E   com.goclient.automotive
+ 4303 u0_a192      20   0  34G 197M 132M S  0.0   7.9   0:00.01 binder:3120_D   com.goclient.automotive
+ 4089 u0_a192      20   0  34G 197M 132M S  0.0   7.9   0:00.02 binder:3120_C   com.goclient.automotive
+ 4016 u0_a192      20   0  34G 197M 132M S  0.0   7.9   0:00.03 binder:3120_B   com.goclient.automotive
+ 4015 u0_a192      20   0  34G 197M 132M S  0.0   7.9   0:00.00 binder:3120_A   com.goclient.automotive
+ 3974 u0_a192      20   0  34G 197M 132M S  0.0   7.9   0:00.00 binder:3120_9   com.goclient.automotive
+ 3943 u0_a192      20   0  34G 197M 132M S  0.0   7.9   0:00.02 binder:3120_8   com.goclient.automotive
+ 3933 u0_a192      20   0  34G 197M 132M S  0.0   7.9   0:00.03 binder:3120_7   com.goclient.automotive
+ 3923 u0_a192      20   0  34G 197M 132M S  0.0   7.9   0:00.01 binder:3120_6   com.goclient.automotive
+ 3916 u0_a192      20   0  34G 197M 132M S  0.0   7.9   0:00.03 binder:3120_5   com.goclient.automotive
