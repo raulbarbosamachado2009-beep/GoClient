@@ -190,7 +190,7 @@ export const layout = {
    * cabeçalho. `headerHeight` é a faixa de cima (ilha, hora e sinal); `dockHeight` a de baixo.
    * As páginas ficam entre as duas.
    */
-  headerHeight: 106,
+  headerHeight: 132,
   /**
    * Páginas em tela cheia (02/12/2026, rodada 4): o cabeçalho das páginas sobe para a faixa de
    * cima, ao lado da ilha. `headerRight` é o espaço da hora, do sinal e da bateria à direita
@@ -198,7 +198,7 @@ export const layout = {
    * fechada no meio (o que fica de cada lado é das páginas).
    */
   headerRight: 250,
-  islandMaxW: 520,
+  islandMaxW: 620,
   dockHeight: 132,
   /** Raio da moldura das páginas na multimídia (o mesmo do painel do Mapa). */
   pageRadius: 48,

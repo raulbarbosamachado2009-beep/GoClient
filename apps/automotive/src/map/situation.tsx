@@ -9,6 +9,7 @@ import {
   itemsLine,
   type KyteSale,
   type OpenSale,
+  salesForCustomer,
 } from '../kyte/model';
 import { useAccountPayments, useKyteList } from '../kyte/store';
 import type { MockClient } from '../mocks/data';
@@ -304,6 +305,11 @@ export function useCustomerSituation(client: MockClient) {
     [sales.list, payments, who, kyteCustomer],
   );
   const loading = (sales.loading && !sales.list) || (customers.loading && !customers.list);
+  /** Última venda para o cliente (comanda da aba do Mapa no celular). */
+  const lastSale = useMemo(
+    () => salesForCustomer(sales.list ?? [], who, 1)[0] ?? null,
+    [sales.list, who],
+  );
   const openInKyte = (s: KyteSale) =>
     router.replace({
       pathname: '/kyte',
@@ -314,5 +320,5 @@ export function useCustomerSituation(client: MockClient) {
         t: String(Date.now()),
       },
     });
-  return { situation, loading, error: sales.error ?? null, openInKyte };
+  return { situation, lastSale, loading, error: sales.error ?? null, openInKyte };
 }

@@ -37,6 +37,9 @@ jobs:
     env:
       EXPO_PUBLIC_ORS_API_KEY: ${{ secrets.ORS_API_KEY }}
       EXPO_PUBLIC_NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      # Só nas compilações de teste (debug/**, nunca publicadas): o app abre já com a conta
+      # aberta, para o teste no emulador chegar ao Mapa sem digitar e-mail e senha.
+      EXPO_PUBLIC_SMOKE: ${{ (startsWith(github.ref, 'refs/heads/debug/') || inputs.smoke) && '1' || '' }}
       # Ajustes → Sobre: número da compilação e o commit do APK.
       EXPO_PUBLIC_BUILD_NUMBER: ${{ github.run_number }}
       EXPO_PUBLIC_BUILD_COMMIT: ${{ github.sha }}
@@ -101,15 +104,15 @@ jobs:
           path: out/GoClient-Automotive.apk
 
       # Abre o APK num emulador e confere que o app não fecha sozinho (ex.: algo que o R8
-      # tirou por engano). Só quando pedido no workflow_dispatch (smoke = true).
+      # tirou por engano). No workflow_dispatch (smoke = true) e em todo ramo debug/**.
       - name: Liberar KVM para o emulador
-        if: inputs.smoke
+        if: inputs.smoke || startsWith(github.ref, 'refs/heads/debug/')
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
 
       - name: Abrir o app no emulador
-        if: inputs.smoke
+        if: inputs.smoke || startsWith(github.ref, 'refs/heads/debug/')
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -121,7 +124,7 @@ jobs:
 
       # Prints e registros do emulador num ramo `smoke/<número>` (dá para ver sem baixar o zip).
       - name: Publicar prints do teste num ramo
-        if: always() && inputs.smoke
+        if: always() && (inputs.smoke || startsWith(github.ref, 'refs/heads/debug/'))
         run: |
           mkdir -p /tmp/smoke && cp out/*.png out/*.txt out/*.xml /tmp/smoke/ 2>/dev/null || true
           cd /tmp/smoke && git init -q && git checkout -q -b r
@@ -130,7 +133,7 @@ jobs:
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" r:refs/heads/smoke/${{ github.run_number }}
 
       - uses: actions/upload-artifact@v4
-        if: always() && inputs.smoke
+        if: always() && (inputs.smoke || startsWith(github.ref, 'refs/heads/debug/'))
         with:
           name: smoke-${{ github.run_number }}
           path: |

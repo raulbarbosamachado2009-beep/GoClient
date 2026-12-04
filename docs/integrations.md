@@ -217,3 +217,17 @@ Kyte Web numa janela interna; a Havena vai operar essa janela com confirmação 
   19/11/2026), mas navegadores podem bloquear os cookies de terceiros dentro do iframe; o teste de
   login de verdade é na multimídia.
 - Fragilidade aceita: mudanças no Kyte Web podem exigir ajustes no GoClient.
+
+## Conta do app, entrar na multimídia pelo celular e tempo (03/12/2026)
+
+- **Conta única do GoClient:** sem servidor de contas no ar ainda (`apps/api` sem deploy), o
+  login é conferido no aparelho contra uma impressão PBKDF2-SHA256 (60 mil rodadas, sal próprio)
+  de "e-mail + senha" (`apps/automotive/src/auth/account.ts`). E-mail e senha não ficam no código
+  (o repositório e o APK são públicos). Quando a API tiver deploy, o login passa a ser feito nela.
+- **Entrar na multimídia pelo celular:** a multimídia mostra um código QR real (canal aleatório +
+  chave); o celular logado lê em Ajustes → Conectar a multimídia e manda a conta **cifrada**
+  (XChaCha20-Poly1305) pelo **ntfy.sh** (https://ntfy.sh, mensagens por HTTPS, gratuito, sem
+  conta). O ntfy só vê texto cifrado. Código: `src/auth/pairing.ts`, testado de ponta a ponta
+  (QR lido da tela → mensagem → multimídia logada).
+- **Tempo para o Lucas:** Open-Meteo (https://open-meteo.com), gratuito e sem chave: previsão pela
+  posição do carro ou por cidade (geocodificador deles). Ferramenta `clima` em `src/havena/tools.ts`.

@@ -97,7 +97,7 @@ function DestinationHome({ onClients, onRoutes }: { onClients: () => void; onRou
   };
   return (
     <View
-      style={{ gap: pt(14), height: searching && homeH ? homeH : undefined }}
+      style={{ gap: pt(14), maxHeight: searching && homeH ? homeH + pt(70) : undefined }}
       onLayout={(e) => {
         if (!searching) setHomeH(e.nativeEvent.layout.height);
       }}
@@ -131,18 +131,8 @@ function DestinationHome({ onClients, onRoutes }: { onClients: () => void; onRou
               placeholderTextColor={IOS.secondary}
               autoCorrect={false}
               returnKeyType="search"
-              style={[styles.input, { fontSize: pt(18) }]}
+              style={[T.body, styles.input]}
             />
-            {query ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Apagar a busca"
-                hitSlop={12}
-                onPress={() => setQuery('')}
-              >
-                <Ionicons name="close-circle" size={pt(19)} color={IOS.secondary} />
-              </Pressable>
-            ) : null}
           </Pressable>
           {searching && (
             <Pressable
@@ -247,7 +237,7 @@ function PlaceSearchView({ query, onClear }: { query: string; onClear: () => voi
     <ScrollView
       showsVerticalScrollIndicator={false}
       showsHorizontalScrollIndicator={false}
-      style={{ flex: 1, minHeight: 0 }}
+      style={{ flexGrow: 0, flexShrink: 1, flexBasis: 'auto', minHeight: 0 }}
       contentContainerStyle={{ gap: pt(12), paddingBottom: pt(4) }}
       keyboardShouldPersistTaps="handled"
     >
@@ -735,6 +725,8 @@ export interface ClientIslandProps {
   onNext?: () => void;
   onPrevious?: () => void;
   onClose: () => void;
+  /** Celular: começar a navegação pela própria ilha (o cartão do cliente saiu da tela). */
+  onNavigate?: () => void;
 }
 
 export function ClientIsland(p: ClientIslandProps) {
@@ -772,13 +764,14 @@ function ClientCardView({
   onNext,
   onPrevious,
   onClose,
+  onNavigate,
   onSituation,
   onList,
 }: ClientIslandProps & { onSituation: () => void; onList: () => void }) {
   const place = isPlace(client.id);
   const name = client.tradeName || client.name;
   const address = [client.address, client.district.split(' · ')[0]].filter(Boolean).join(' · ');
-  const inRoute = queue.length > 1;
+  const inRoute = queue.length > 1 && !place;
   return (
     <View style={{ gap: pt(16) }}>
       <Stagger>
@@ -807,9 +800,10 @@ function ClientCardView({
           </View>
           {inRoute && <StepButton dir="forward" onPress={onNext} label="Próximo cliente da rota" />}
         </View>
-        {(!place || inRoute) && (
+        {/* Celular (onNavigate): Situação e WhatsApp ficam na aba do cliente (03/12/2026). */}
+        {(!place || inRoute) && !(onNavigate && !inRoute) && (
           <View style={styles.buttons}>
-            {!place && (
+            {!place && !onNavigate && (
               <Capsule
                 label="Situação"
                 icon="wallet"
@@ -818,7 +812,7 @@ function ClientCardView({
                 accessibilityLabel="Situação: quanto deve e as parcelas"
               />
             )}
-            {!place && client.phone ? (
+            {!place && !onNavigate && client.phone ? (
               <Capsule
                 label="WhatsApp"
                 leading={<WhatsAppLogo size={pt(22)} />}
@@ -836,6 +830,15 @@ function ClientCardView({
               />
             )}
           </View>
+        )}
+        {onNavigate && !navigating && (
+          <Capsule
+            label="Iniciar"
+            icon="navigate"
+            tint={IOS.blue}
+            onPress={onNavigate}
+            accessibilityLabel={`Iniciar a navegação até ${name}`}
+          />
         )}
       </Stagger>
     </View>
@@ -1126,6 +1129,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     padding: 0,
     color: IOS.label,
     fontSize: pt(17),

@@ -37,6 +37,16 @@ module.exports = ({ config }) => {
           ],
         },
       ],
+      // Ajustes do celular → "Conectar a multimídia": ler o código QR da tela do carro.
+      [
+        'expo-camera',
+        {
+          cameraPermission:
+            'O GoClient usa a câmera para ler o código QR e entrar na multimídia do carro.',
+          microphonePermission: false,
+          recordAudioAndroid: false,
+        },
+      ],
       [
         'expo-location',
         {

@@ -9,6 +9,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import { signOut, useSession } from '../../auth/session';
 import { useOfflineModel } from '../../havena/offline-model';
 import { describeModel, modelFraction } from '../../havena/offline-model-rules';
 import { useOfflineVoice } from '../../havena/offline-voice';
@@ -146,6 +147,7 @@ function SettingsList({ open, toEnd }: { open: (p: SettingsPage) => void; toEnd:
   const [waBanner, setWaBanner] = usePref(waBannerPref);
   const [confirmExit, setConfirmExit] = useState(false);
   const account = useAccountName();
+  const session = useSession();
   const kyte = useKyteConnected();
   const logoutKyte = useKyteLogout();
   const phone = usePhone();
@@ -284,6 +286,23 @@ function SettingsList({ open, toEnd }: { open: (p: SettingsPage) => void; toEnd:
       </Group>
     </View>,
 
+    ...(phone
+      ? [
+          <View key="carro">
+            <SectionHeader title="Carro" />
+            <Group inset={inset}>
+              <Row
+                leading={<AppIcon icon="qr-code" color="#5E5CE6" size={ic} />}
+                title="Conectar a multimídia"
+                subtitle="Ler o código QR da tela do carro"
+                chevron
+                onPress={() => open('multimidia')}
+              />
+            </Group>
+          </View>,
+        ]
+      : []),
+
     <View key="navegacao">
       <SectionHeader title="Navegação" />
       <Group inset={inset}>
@@ -328,7 +347,7 @@ function SettingsList({ open, toEnd }: { open: (p: SettingsPage) => void; toEnd:
       {confirmExit ? (
         <Row
           title="Sair da conta?"
-          subtitle={kyte ? 'Sai do Kyte e volta para o início' : 'Volta para o início'}
+          subtitle={`${session.email}${kyte ? ' · sai também do Kyte' : ''}`}
         />
       ) : (
         <Row
@@ -347,7 +366,8 @@ function SettingsList({ open, toEnd }: { open: (p: SettingsPage) => void; toEnd:
           onPress={() => {
             setConfirmExit(false);
             if (kyte) void logoutKyte();
-            router.replace('/onboarding');
+            signOut();
+            router.replace('/');
           }}
         />
       )}

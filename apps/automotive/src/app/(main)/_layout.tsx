@@ -1,6 +1,7 @@
-import { Slot, usePathname } from 'expo-router';
+import { Redirect, Slot, usePathname } from 'expo-router';
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Animated, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
+import { useSession } from '../../auth/session';
 import { warmVoice } from '../../havena/voice';
 import { WakeListener } from '../../havena/wake';
 import { KyteAgentHost } from '../../kyte/agent';
@@ -18,16 +19,12 @@ import { setBadge, setCurrentApp } from '../../shell/badges';
 import { Dock } from '../../shell/dock';
 import { DynamicIsland } from '../../shell/dynamic-island';
 import { isKept, KeptScreens, type KeptSection } from '../../shell/kept-screens';
-import { MessageBanner } from '../../shell/message-banner';
-
-import { TabBar } from '../../shell/tab-bar';
 import { layout, useColors } from '../../theme';
 import { BlurArea, BlurTargetProvider } from '../../ui/blur-target';
 import { ScreenTransition, usePageTransition } from '../../ui/motion';
 import { PortalHost } from '../../ui/portal';
 import { simulateIncoming } from '../../whatsapp/notify';
-import { useLiveCall } from '../../whatsapp/sim/call';
-import { CALL_BAR_H, CallBar, CallScreen } from '../../whatsapp/sim/call-layer';
+import { CallScreen } from '../../whatsapp/sim/call-layer';
 import { CHATS } from '../../whatsapp/sim/data';
 
 /**
@@ -39,6 +36,13 @@ import { CHATS } from '../../whatsapp/sim/data';
 const TOP_HEADER = new Set(['kyte', 'configuracoes', 'whatsapp']);
 
 export default function MainLayout() {
+  // Sem conta aberta, nada do app abre (link direto incluso): volta para o login.
+  const session = useSession();
+  if (session.ready && !session.email) return <Redirect href="/" />;
+  return <SignedIn />;
+}
+
+function SignedIn() {
   const c = useColors();
   const { overlay } = usePrototype();
   const pathname = usePathname();
@@ -48,17 +52,9 @@ export default function MainLayout() {
   // conteúdo; janelas e o Lucas desfocam o conteúdo + a barra lateral.
   const content = useRef<ComponentRef<typeof View>>(null);
   const screen = useRef<ComponentRef<typeof View>>(null);
-  const screenNode = useCallback(() => screen.current, []);
   const phone = usePhone();
   const outer = useSystemInsets();
-  // Celular com ligação minimizada: a faixa da ligação fica no alto e todas as páginas
-  // descem para ela caber (como no WhatsApp do iPhone).
-  const call = useLiveCall();
-  const callBar = phone && !!call?.minimized;
-  const system = useMemo(
-    () => (callBar ? { ...outer, top: outer.top + CALL_BAR_H } : outer),
-    [callBar, outer],
-  );
+  const system = outer;
   const tabSpace = useTabBarSpace();
   // Fundo do WhatsApp (o mesmo do painel dele), para o alto da tela emendar com a página.
   const waPanel = c.mode === 'dark' ? '#111B21' : '#FFFFFF';
@@ -159,19 +155,20 @@ export default function MainLayout() {
                 />
               </BlurTargetProvider>
             </BlurArea>
-            <BlurTargetProvider value={content}>{phone ? <TabBar /> : <Dock />}</BlurTargetProvider>
+            <BlurTargetProvider value={content}>
+              <Dock />
+            </BlurTargetProvider>
           </BlurArea>
         </SystemInsetsProvider>
         {/* Ligação do WhatsApp minimizada: faixa no alto (celular). Na multimídia a ligação
             fica na ilha dinâmica. */}
-        {phone && <CallBar onWhatsApp={section === 'whatsapp'} />}
         {/* Celular: a ligação abre em tela cheia, por cima da barra de abas. */}
         {phone && <CallScreen />}
         {/* Folhas ("Enviar para"...): por cima das barras, com a tela toda escurecida. */}
         <PortalHost />
         {/* Mensagem nova do WhatsApp: no celular, aviso que desce do alto (desfoca a tela
             atrás); na multimídia, a ilha dinâmica do cabeçalho mostra o aviso. */}
-        {phone ? <MessageBanner behind={screenNode} /> : <DynamicIsland />}
+        <DynamicIsland />
         {/* Lucas e janelas: sempre por cima de tudo (botões, cartões, barra de abas e barra
             lateral). No Android, a ordem de desenho vem da elevação: a barra de abas tem 50 e
             os cartões têm sombra, então esta camada precisa de elevação maior. collapsable

@@ -100,7 +100,7 @@ export function HomeScreen() {
             marginRight: s.pad,
             marginBottom: corner.bottom,
           }}
-          height={104}
+          height={corner.height}
         />
       )}
     </View>

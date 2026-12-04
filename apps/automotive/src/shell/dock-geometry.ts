@@ -17,8 +17,8 @@ export const DOCK_PANEL_H = DOCK_ICON + DOCK_PAD * 2;
 
 /** Seções em que o menu vai para o canto (multimídia). */
 export const CORNER_SECTIONS = new Set(['kyte', 'whatsapp']);
-/** Escala do menu no canto (ícones de 80 → 60). */
-export const CORNER_SCALE = 0.75;
+/** Escala do menu no canto: 1,2 = maior que o do meio (rodada 8; ícones de 96, fáceis de tocar dirigindo). */
+export const CORNER_SCALE = 1.2;
 /** Afastamento do menu no canto até a borda esquerda. */
 export const CORNER_LEFT = 18;
 export const CORNER_W = Math.round(DOCK_PANEL_W * CORNER_SCALE);

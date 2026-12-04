@@ -233,12 +233,85 @@ const clientSales: KyteSale[] = CLIENTS.flatMap((cl) =>
   }),
 );
 
+/**
+ * Compras antigas de exemplo (fictícias) de cada cliente do Mapa, para a aba VENDAS da ficha
+ * mostrar um histórico de anos, como no Kyte: uma a cada ~5 semanas, desde ~2 anos atrás.
+ */
+const PAYS = ['Dinheiro', 'Pix', 'Cartão de crédito', 'Cartão de débito', 'Venda Fiado'];
+const olderSales: KyteSale[] = CLIENTS.flatMap((cl, ci) => {
+  const lines = cl.order.map((o) => {
+    const m = /^(\d+)x\s+(.+)$/.exec(o);
+    return { qty: Number(m?.[1] ?? 1), name: m?.[2] ?? o };
+  });
+  return Array.from({ length: 16 }, (_, i): KyteSale => {
+    const day = 45 + i * 36 + ((ci * 7 + i * 3) % 9);
+    const d = new Date();
+    d.setDate(d.getDate() - day);
+    d.setHours(9 + ((i + ci) % 9), (i * 17 + ci * 11) % 60, 0, 0);
+    // Às vezes só parte do pedido de costume, com quantidades um pouco diferentes.
+    const pick = lines.filter((_, k) => (k + i) % 3 !== 2 || lines.length === 1);
+    const items = pick.map((l, k) => {
+      const qty = Math.max(1, l.qty + ((i + k) % 3) - 1);
+      const unit = 12 + ((ci * 5 + k * 7) % 9) * 2.5;
+      return { name: l.name, qty, unitPrice: unit, total: Math.round(unit * qty * 100) / 100 };
+    });
+    seq += 1;
+    return {
+      id: `h${cl.id}-${i}`,
+      number: String(seq),
+      date: d.getTime(),
+      total: Math.round(items.reduce((a, it) => a + (it.total ?? 0), 0) * 100) / 100,
+      payment: PAYS[(i + ci) % PAYS.length] ?? 'Dinheiro',
+      seller: 'Raul',
+      canceled: i === 6,
+      customer: {
+        name: cl.tradeName,
+        phone: cl.phone,
+        district: cl.district.split(' · ')[0] ?? '',
+      },
+      items,
+    };
+  });
+});
+
+/** Histórico antigo (fictício) dos clientes da carteira do Kyte, com os produtos de exemplo. */
+const kyteOlder: KyteSale[] = customers.slice(0, 8).flatMap((cu, ci) =>
+  Array.from({ length: 14 }, (_, i): KyteSale => {
+    const d = new Date();
+    d.setDate(d.getDate() - (12 + i * 41 + ((ci * 5 + i * 7) % 11)));
+    d.setHours(9 + ((i * 2 + ci) % 10), (i * 13 + ci * 7) % 60, 0, 0);
+    const n = 1 + ((i + ci) % 3);
+    const items = Array.from({ length: n }, (_, k) => {
+      const pr = products[(ci * 3 + i * 2 + k * 5) % products.length] ?? products[0];
+      const qty = 1 + ((i + k * 2 + ci) % 5);
+      const unit = pr?.price || 15;
+      return { name: pr?.name ?? 'Item', qty, unitPrice: unit, total: unit * qty };
+    });
+    seq += 1;
+    return {
+      id: `k${cu.id}-${i}`,
+      number: String(seq),
+      date: d.getTime(),
+      total: items.reduce((a2, it) => a2 + it.total, 0),
+      payment: PAYS[(i * 2 + ci) % PAYS.length] ?? 'Dinheiro',
+      seller: 'Raul',
+      canceled: i === 9,
+      customer: { name: cu.name, phone: cu.phone, district: cu.district ?? '' },
+      items,
+    };
+  }),
+);
+
 /** Recebimento de exemplo (fictício) na CONTA do Claudio: devia 150, pagou 50, comprou 50. */
 export const SAMPLE_PAYMENTS: AccountPayment[] = [
   { customer: 'Claudio Barbeiro', cents: 5000, method: 'Dinheiro', at: at(4, 9, 30) },
 ];
 
-export const SAMPLE = { product: products, customer: customers, sale: [...sales, ...clientSales] };
+export const SAMPLE = {
+  product: products,
+  customer: customers,
+  sale: [...sales, ...clientSales, ...olderSales, ...kyteOlder],
+};
 
 export const SAMPLE_STORE = {
   name: 'Brasil Cosméticos',

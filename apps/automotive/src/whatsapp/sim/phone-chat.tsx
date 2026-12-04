@@ -10,7 +10,9 @@ import {
   View,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { useSystemInsets } from '../../layout/form-factor';
+import { miniBottom, useDevice } from '../../layout/device';
+import { useSystemInsets, useTabBarSpace } from '../../layout/form-factor';
+import { usePrototype } from '../../prototype/state';
 import { FONT } from '../../theme';
 import { Blur, Touchable } from '../../ui/primitives';
 import { AttachBody, AttachMenu, showsText } from './attach';
@@ -33,6 +35,7 @@ import {
 } from './msg-actions';
 import type { AttachKind } from './outbox';
 import { Avatar, Icon, type IconName, type Palette, Text, u } from './phone-kit';
+import { QuickReplies } from './quick-replies';
 import { RecordingStrip, useVoiceRecorder, type VoiceClip } from './voice';
 import { Wallpaper } from './wallpaper';
 
@@ -205,7 +208,21 @@ export function ChatScreen({
   const nameOf = (m: SimMessage) => (m.out ? 'Você' : (m.from ?? contact.name));
   const [attach, setAttach] = useState(false);
   const insets = useSystemInsets();
-  const composerBottom = Math.max(insets.bottom, u(20)) + u(6);
+  // A barra de mensagem fica acima do menu de baixo (antes ficava atrás dele).
+  const tabSpace = useTabBarSpace();
+  // Escrevendo: o menu de baixo sai (volta ao sair do campo) e a barra desce até o teclado.
+  const [focused, setFocused] = useState(false);
+  const { setCovered } = usePrototype();
+  useEffect(() => {
+    setCovered(focused);
+    return () => setCovered(false);
+  }, [focused, setCovered]);
+  const composerBottom = Math.max(insets.bottom, u(20), focused ? 0 : tabSpace) + u(6);
+  // Altura real da barra (mensagens rápidas + campo de várias linhas): as mensagens param acima dela.
+  const [composerH, setComposerH] = useState(0);
+  const listBottom = Math.max(composerH, composerBottom + u(100)) + u(10);
+  // Cabeçalho logo abaixo da ilha pequena (não do espaço reservado para a ilha média).
+  const headTop = Math.min(insets.top, u(miniBottom(useDevice()) + 6));
   const [text, setText] = useState('');
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const count = chat.messages.length;
@@ -247,7 +264,7 @@ export function ChatScreen({
   };
   const bar = replying ?? editing;
   const typing = text.trim().length > 0;
-  const headH = insets.top + u(60);
+  const headH = headTop + u(60);
   const firstUnread = unreadFrom > 0 ? Math.max(0, count - unreadFrom) : -1;
 
   return (
@@ -259,7 +276,7 @@ export function ChatScreen({
         style={{ flex: 1 }}
         contentContainerStyle={{
           paddingTop: headH + u(6),
-          paddingBottom: composerBottom + u(64) + (bar ? u(58) : 0),
+          paddingBottom: listBottom,
           paddingHorizontal: u(10),
         }}
         showsVerticalScrollIndicator={false}
@@ -347,7 +364,7 @@ export function ChatScreen({
       </ScrollView>
 
       {/* Cabeçalho de vidro (as mensagens passam por baixo). */}
-      <View style={[styles.head, { height: headH, paddingTop: insets.top }]}>
+      <View style={[styles.head, { height: headH, paddingTop: headTop }]}>
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <Blur radius={20} tint={P.dark ? 'dark' : 'light'} />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: C.head }]} />
@@ -391,6 +408,8 @@ export function ChatScreen({
         onAttach={() => !blocked && setAttach(true)}
         onCamera={() => !blocked && onAttach('photo')}
         onVoice={onVoice}
+        onFocusChange={setFocused}
+        onHeight={setComposerH}
         above={
           bar ? (
             <ReplyBar
@@ -427,7 +446,7 @@ export function ChatScreen({
           msg={menuFor}
           anchor={anchor}
           bubbleMax={0.9}
-          safe={{ top: headH, bottom: composerBottom + u(60) + (bar ? u(58) : 0) }}
+          safe={{ top: headH, bottom: listBottom }}
           preview={
             <Bubble
               P={P}
@@ -479,6 +498,8 @@ function Composer({
   onAttach,
   onCamera,
   onVoice,
+  onFocusChange,
+  onHeight,
   above,
 }: {
   P: Palette;
@@ -492,12 +513,15 @@ function Composer({
   /** Câmera ao lado do campo: manda uma foto (no Preview, a de exemplo). */
   onCamera: () => void;
   onVoice: (clip: VoiceClip) => void;
+  onFocusChange: (focused: boolean) => void;
+  onHeight: (h: number) => void;
   /** Faixa em cima do campo ("respondendo" ou "editando"). */
   above?: ReactNode;
 }) {
   const C = chatColors(P);
   // Mensagem de voz: tocar no microfone grava; lixeira descarta, a seta manda a bolha de áudio.
   const voice = useVoiceRecorder();
+  const [inputH, setInputH] = useState(u(36));
   // 0 = parado (câmera + microfone); 1 = digitando (sem câmera, botão de enviar).
   const v = useRef(new Animated.Value(typing ? 1 : 0)).current;
   useEffect(() => {
@@ -510,7 +534,24 @@ function Composer({
   }, [typing, v]);
   const cam = u(40);
   const wrap = (row: ReactNode) => (
-    <View style={[styles.composerWrap, { paddingBottom: bottom, backgroundColor: C.bar }]}>
+    <View
+      onLayout={(e) => onHeight(e.nativeEvent.layout.height)}
+      style={[styles.composerWrap, { paddingBottom: bottom, backgroundColor: C.bar }]}
+    >
+      {!blocked && !voice.recording && !above && (
+        <View style={{ paddingTop: u(6), paddingBottom: u(2) }}>
+          <QuickReplies
+            onPick={onChange}
+            size={u(14)}
+            height={u(30)}
+            gap={u(6)}
+            pad={u(10)}
+            bg={C.field}
+            ink={P.ink}
+            border={P.dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}
+          />
+        </View>
+      )}
       {above}
       <View style={styles.composer}>{row}</View>
     </View>
@@ -563,14 +604,23 @@ function Composer({
         <TextInput
           value={text}
           onChangeText={onChange}
-          onSubmitEditing={onSend}
           editable={!blocked}
-          blurOnSubmit={false}
+          // Várias linhas (até ~5, depois rola por dentro), como no WhatsApp: dá para ver e
+          // editar a mensagem inteira. Enviar é pelo botão.
+          multiline
+          numberOfLines={1}
+          onContentSizeChange={(e) =>
+            setInputH(Math.min(Math.max(e.nativeEvent.contentSize.height, u(36)), u(22 * 5 + 14)))
+          }
+          onFocus={() => onFocusChange(true)}
+          onBlur={() => onFocusChange(false)}
           selectionColor={P.green}
           accessibilityLabel="Mensagem"
-          style={[styles.input, { color: P.ink }]}
+          style={[styles.input, { color: P.ink, height: text ? inputH : u(36) }]}
         />
-        <Sticker color={P.ink} />
+        <View style={{ height: u(36), justifyContent: 'center' }}>
+          <Sticker color={P.ink} />
+        </View>
       </View>
       {/* A câmera recolhe ao digitar (a largura anda junto, o campo cresce). */}
       <Animated.View
@@ -869,19 +919,20 @@ const styles = StyleSheet.create({
   },
   composer: {
     flexDirection: 'row',
-    alignItems: 'center',
+    // Campo de várias linhas cresce para cima; os botões ficam na linha de baixo.
+    alignItems: 'flex-end',
     gap: u(10),
     paddingHorizontal: u(12),
     paddingTop: u(7),
   },
-  side: { width: u(32), alignItems: 'center' },
+  side: { width: u(32), height: u(36), alignItems: 'center', justifyContent: 'center' },
   field: {
     flex: 1,
     minWidth: 0,
     minHeight: u(36),
     borderRadius: u(18),
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     paddingLeft: u(14),
     paddingRight: u(10),
     gap: u(8),
@@ -892,7 +943,9 @@ const styles = StyleSheet.create({
     width: '100%',
     fontFamily: FONT.displayRegular,
     fontSize: u(17),
-    paddingVertical: u(6),
+    lineHeight: u(22),
+    paddingVertical: u(7),
+    maxHeight: u(22 * 5 + 14),
     // Web: sem o contorno azul do navegador.
     outlineStyle: 'none',
   } as object,

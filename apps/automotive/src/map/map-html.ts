@@ -22,6 +22,8 @@ export interface MapState {
    * Não há botões + e −: o zoom é na pinça (pedido do usuário de 01/12/2026).
    */
   controls: { top: number; right: number };
+  /** Mapa inclinado (3D), como o botão do Google Maps (pedido de 03/12/2026). */
+  tilt: boolean;
 }
 
 /** Cores do mapa (controles, fundo) para o tema claro ou escuro. */
@@ -247,7 +249,7 @@ export function mapHtml(dark: boolean, offline?: OfflineMapConfig | null): strin
 <script>${MAPLIBRE_JS}</script>
 <script>${offline ? offlineProtocol(offline) : ''}</script>
 <script>
-  var state = null, map = null, me = null, markers = {}, lastRoute = '', centered = false, wasFollow = false;
+  var state = null, map = null, me = null, markers = {}, lastRoute = '', centered = false, wasFollow = false, lastTilt = false;
   // Navegando: zoom escolhido pela pessoa (pinça) e pausa quando ela arrasta o mapa.
   var followZoom = 17, paused = false;
   var styled = false;
@@ -303,7 +305,7 @@ ${NIGHT_STYLE}
   function create(st) {
     map = new maplibregl.Map({
       container: 'map', style: st, center: saved ? saved.c : [-46.6333, -23.5505], zoom: saved ? saved.z : 11,
-      attributionControl: { compact: true }, pitchWithRotate: false, dragRotate: false,
+      attributionControl: { compact: true }, pitchWithRotate: false, dragRotate: false, maxPitch: 65,
       // Sem esmaecer os blocos ao chegar (aparecem na hora) e sem checar colisão de rótulos
       // entre fontes diferentes (menos trabalho no primeiro desenho).
       fadeDuration: 0, crossSourceCollisions: false, refreshExpiredTiles: false,
@@ -388,14 +390,21 @@ ${NIGHT_STYLE}
     // inteira; sem rota, centra no carro uma vez.
     var key = s.path.length ? s.path.length + ':' + s.path[0] + ':' + s.path[s.path.length - 1] : '';
     if (!s.follow) paused = false;
+    // Mapa inclinado: liga/desliga deitando a câmera e chegando mais perto (prédios em 3D).
+    var tiltChanged = s.tilt !== lastTilt;
+    lastTilt = s.tilt;
+    var pitch = s.tilt ? 60 : 0;
     if (s.follow && s.user) {
-      if (!paused) map.easeTo({ center: [s.user.lng, s.user.lat], zoom: followZoom, pitch: 50,
+      if (!paused) map.easeTo({ center: [s.user.lng, s.user.lat], zoom: followZoom, pitch: s.tilt ? 62 : 50,
         bearing: s.heading != null ? s.heading : map.getBearing(), padding: s.padding, duration: 900 });
     } else if (key && (key !== lastRoute || wasFollow)) {
       var b = s.path.reduce(function (acc, p) { return acc.extend(p); }, new maplibregl.LngLatBounds(s.path[0], s.path[0]));
-      map.fitBounds(b, { padding: s.padding, pitch: 0, bearing: 0, duration: 700, maxZoom: 16 });
+      map.fitBounds(b, { padding: s.padding, pitch: pitch, bearing: 0, duration: 700, maxZoom: 16 });
     } else if (s.user && !centered && !key) {
-      map.jumpTo({ center: [s.user.lng, s.user.lat], zoom: 16, padding: s.padding });
+      map.jumpTo({ center: [s.user.lng, s.user.lat], zoom: 16, padding: s.padding, pitch: pitch });
+    } else if (tiltChanged) {
+      map.easeTo({ pitch: pitch, zoom: s.tilt ? Math.max(map.getZoom(), 16.5) : map.getZoom(),
+        padding: s.padding, duration: 700 });
     }
     if (s.user) centered = true;
     lastRoute = key;

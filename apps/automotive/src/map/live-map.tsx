@@ -5,6 +5,7 @@ import { MAPS_ENABLED } from '../integrations/env';
 import { usePhone, useSystemInsets, useTabBarSpace } from '../layout/form-factor';
 import { perfFirst } from '../perf';
 import { useFrameScale } from '../preview/automotive-frame';
+import { mapTiltPref, usePref } from '../settings/prefs';
 import { layout } from '../theme';
 import { type MapState, mapHtml, warmupHtml } from './map-html';
 import { packDir, useOfflinePack } from './offline/pack';
@@ -49,6 +50,9 @@ export function LiveMap({
   const ref = useRef<ComponentRef<typeof WebView>>(null);
   const ready = useRef(false);
   const phone = usePhone();
+  // Mapa inclinado só no celular (o botão fica ao lado da busca, na aba do Mapa).
+  const [tiltPref] = usePref(mapTiltPref);
+  const tilt = phone && tiltPref;
   const system = useSystemInsets();
   const tabSpace = useTabBarSpace();
   const scale = useFrameScale();
@@ -108,6 +112,7 @@ export function LiveMap({
       stop: p.kind === 'stop',
     })),
     follow,
+    tilt,
     controls: ctl,
     padding: {
       top: pad.top * scale,

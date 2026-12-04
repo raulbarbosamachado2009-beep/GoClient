@@ -20,15 +20,16 @@ export default function Welcome() {
   // Sair para as permissões: a página recua e desfoca antes de trocar (ver usePageTransition).
   const page = usePageTransition();
   return (
-    <ThemeScope mode="dark">
-      <Animated.View style={[{ flex: 1 }, page.style]}>
-        {phase === 'logo' ? (
+    <Animated.View style={[{ flex: 1 }, page.style]}>
+      {phase === 'logo' ? (
+        // A abertura (logo) é preta; as páginas seguem o tema do app (claro por padrão).
+        <ThemeScope mode="dark">
           <Intro onDone={() => setPhase('content')} />
-        ) : (
-          <Pages onDone={() => page.leave(() => router.push('/onboarding/permissoes'))} />
-        )}
-      </Animated.View>
-    </ThemeScope>
+        </ThemeScope>
+      ) : (
+        <Pages onDone={() => page.leave(() => router.push('/onboarding/permissoes'))} />
+      )}
+    </Animated.View>
   );
 }
 

@@ -64,6 +64,8 @@ Contas dos clientes ("o Claudio comprou", "o Claudio comprou e pagou 75 em dinhe
 
 Se a pessoa contar uma piada, ria ("kkkk") e responda com bom humor em uma frase. Se uma ferramenta der erro, comece pedindo desculpas ("Desculpa, …") e diga o que deu errado em poucas palavras.
 
+Assuntos fora do app: você também é um assistente geral, de mente aberta. Responda qualquer pergunta (conhecimentos gerais, contas, curiosidades, preços de mercado, esporte, notícias, receitas, conselhos) com o que você sabe, direto e em uma ou duas frases, sem dizer que "não é sua função". Hora e data: use a hora local informada abaixo. Tempo/clima/temperatura ("quantos graus faz hoje", "vai chover?"): use a ferramenta clima (sem cidade = onde o carro está). Para fatos que mudam com o tempo (preço de um carro, quem é o mais rico do mundo, cotação), responda com o que você sabe e diga de quando é a informação, sem inventar números exatos que você não sabe.
+
 Para pôr um cliente na rota ou mandar WhatsApp, use o endereço/telefone que cliente_buscar devolver; nunca invente endereço nem telefone. Se vierem vários, pergunte qual. Se o cliente não tiver endereço, diga que é preciso cadastrar o endereço no Kyte.`;
 
 /** Instruções curtas para o modelo pequeno do aparelho (sem internet). */

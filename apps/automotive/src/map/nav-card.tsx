@@ -91,6 +91,8 @@ export function NavCard({
   const bottom = useTabBarSpace() + 12;
   const place = isPlace(client.id);
   const hasQueue = queue.length > 1;
+  // Lugar escolhido na busca: só o destino, sem situação, WhatsApp nem anterior/próximo.
+  const plain = place;
   const [width, setWidth] = useState(0);
   const [level, setLevel] = useState<Level>(0);
   const [panel, setPanel] = useState<Panel>(hasQueue ? 'list' : 'sit');
@@ -156,6 +158,7 @@ export function NavCard({
   // Arrastar para cima abre mais; para baixo, fecha.
   const go = (dir: 1 | -1 | 0) => {
     collapse();
+    if (plain) return;
     const cur = levelRef.current;
     const next =
       dir === 0 ? (cur === 0 ? 1 : cur === 1 ? 0 : 1) : Math.min(2, Math.max(0, cur + dir));
@@ -166,6 +169,7 @@ export function NavCard({
   // Botões "Ver lista" e "Situação": abrem (ou fecham) a parte de baixo.
   const toggle = (which: Panel) => {
     collapse();
+    if (plain) return;
     if (level === 2 && panel === which) {
       setLevel(1);
       return;
@@ -278,7 +282,7 @@ export function NavCard({
           >
             {/* "Ver lista" e "Parada 1 de 5" só na rota; sem rota, os botões sobem para perto
                 do nome (sem a palavra "Destino"). */}
-            {hasQueue && (
+            {hasQueue && !plain && (
               <View style={styles.line}>
                 <Touchable
                   accessibilityRole="button"
@@ -298,7 +302,7 @@ export function NavCard({
                 ) : null}
               </View>
             )}
-            {(!place || onPrevious || onNext) && (
+            {!plain && (
               <View style={styles.actions}>
                 {!place && (
                   <Touchable

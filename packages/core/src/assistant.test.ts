@@ -43,7 +43,7 @@ describe('Lucas: palavras de ativação', () => {
   });
 
   it.each([
-    'Lucas',
+    // "Lucas" sozinho passou a chamar (pedido de 03/12/2026).
     'o cliente Lucas comprou',
     'boa tarde',
     'que horas são',
@@ -158,5 +158,19 @@ describe('Lucas: voz masculina', () => {
   it('avisa quando só há voz feminina', () => {
     expect(pickAssistantVoice([v('pt-br-x-afs-local')]).male).toBe(false);
     expect(pickAssistantVoice([]).voice).toBeUndefined();
+  });
+});
+
+describe('chamar o Lucas só pelo nome (03/12/2026)', () => {
+  it('nome sozinho ou seguido de pergunta/pedido', () => {
+    expect(matchWakePhrase('Lucas')?.rest).toBe('');
+    expect(matchWakePhrase('Lucas, quantos graus faz hoje?')?.rest).toBe('quantos graus faz hoje');
+    expect(matchWakePhrase('lucas que horas sao')?.rest).toBe('que horas sao');
+    expect(matchWakePhrase('E aí Lucas')).not.toBeNull();
+    expect(matchWakePhrase('Olá Lucas')).not.toBeNull();
+  });
+  it('falar do Lucas não chama', () => {
+    expect(matchWakePhrase('Lucas comprou duas caixas')).toBeNull();
+    expect(matchWakePhrase('o Lucas foi embora')).toBeNull();
   });
 });

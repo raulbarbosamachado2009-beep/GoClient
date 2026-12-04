@@ -79,6 +79,7 @@ import {
 import { type AttachKind, attachMessage, simNow, useOpenRequest, useOutbox } from './outbox';
 import { PhoneWhatsApp } from './phone';
 import { QUOTE_INK } from './phone-chat';
+import { QuickReplies } from './quick-replies';
 import { RecordingStrip, useVoiceRecorder, type VoiceClip, voiceMessage } from './voice';
 import { Wallpaper } from './wallpaper';
 
@@ -175,7 +176,7 @@ function useSizes() {
     phone,
     k,
     // Lista um pouco mais estreita, para a conversa ganhar espaço.
-    list: phone ? 0 : 600,
+    list: phone ? 0 : 648,
     // Multimídia: a página vai até o pé da tela. O menu fica pequeno no canto de baixo à
     // esquerda, por cima da lista de conversas (rodada 5, 02/12/2026): o fim das listas deixa
     // espaço para ele e a barra de escrever volta para o rodapé da conversa.
@@ -1978,6 +1979,20 @@ function Composer({
         paddingTop: 4,
       }}
     >
+      {!voice.recording && (
+        <View style={{ paddingBottom: px(8), marginHorizontal: -px(12) }}>
+          <QuickReplies
+            onPick={onChange}
+            size={S.sub}
+            height={px(40)}
+            gap={px(8)}
+            pad={px(12)}
+            bg={P.dark ? P.in : '#FFFFFF'}
+            ink={P.ink}
+            border={P.dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}
+          />
+        </View>
+      )}
       <View
         style={{
           minHeight: h,

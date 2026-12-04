@@ -47,6 +47,8 @@ export const voiceRepliesPref = createPref('lucas.voiceReplies', true);
 export const navVoicePref = createPref('map.navVoice', true);
 /** Modo offline: o Lucas e o mapa usam só o que está no aparelho, mesmo com internet. */
 export const forceOfflinePref = createPref('app.forceOffline', false);
+/** Mapa inclinado (3D), botão ao lado da busca do Mapa no celular. */
+export const mapTiltPref = createPref('map.tilt', false);
 
 /**
  * Com a voz do Lucas desligada, quanto tempo a legenda fica antes de ele voltar a ouvir:

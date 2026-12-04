@@ -1,13 +1,10 @@
 import { matchWakePhrase } from '@goclient/core';
 import { useEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
-import { usePhone } from '../layout/form-factor';
-import { usePrototype } from '../prototype/state';
 import { isLucasOpen, openLucas } from '../shell/island';
 import { useContinuousListener } from './listener';
 import { watchLocalLlm } from './local-llm';
 import { mic } from './mic';
-import { HavenaPanel } from './panel';
 import { useWakeEnabled } from './settings';
 
 /**
@@ -21,30 +18,15 @@ import { useWakeEnabled } from './settings';
  */
 export function WakeListener() {
   const [enabled] = useWakeEnabled();
-  const { setOverlay } = usePrototype();
-  const phone = usePhone();
-  const opening = useRef(false);
   // IA offline: carrega sozinha quando a internet cai e solta a memória quando ela volta.
   useEffect(() => watchLocalLlm(), []);
   const listener = useContinuousListener('wake', {
     onUtterance: (text) => {
       const m = matchWakePhrase(text);
-      if (!m || opening.current) return;
-      // Multimídia: o Lucas abre dentro da ilha dinâmica (ela é quem tem o microfone agora).
-      if (!phone) {
-        if (!isLucasOpen()) openLucas(m);
-        return;
-      }
-      opening.current = true;
-      setOverlay(
-        <HavenaPanel
-          wakeStart={m}
-          onClose={() => {
-            opening.current = false;
-            setOverlay(null);
-          }}
-        />,
-      );
+      if (!m) return;
+      // O Lucas abre dentro da ilha dinâmica (multimídia e, desde 03/12/2026, também no
+      // celular, igual ao toque no botão dele).
+      if (!isLucasOpen()) openLucas(m);
     },
   });
   const ref = useRef(listener);
@@ -59,7 +41,6 @@ export function WakeListener() {
       const active = AppState.currentState === 'active';
       // O Lucas aberto (por toque ou voz) tem o microfone; quando ele fecha, volta a ouvir.
       if (active && mic.owner() === null) {
-        opening.current = false;
         ref.current.start();
       } else if (!active) ref.current.release();
     };

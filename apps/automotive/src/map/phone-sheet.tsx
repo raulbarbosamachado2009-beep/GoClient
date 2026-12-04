@@ -17,6 +17,7 @@ import { customerAddress, findCustomer, useKyteList } from '../kyte/store';
 import { TAB_BAR_HEIGHT, useSystemInsets, useTabBarSpace } from '../layout/form-factor';
 import { CLIENTS, type MockClient, REGIONS } from '../mocks/data';
 import { useFrameScale } from '../preview/automotive-frame';
+import { mapTiltPref, usePref } from '../settings/prefs';
 import { concentric, spacing, useColors } from '../theme';
 import { Marquee } from '../ui/marquee';
 import { useSwap } from '../ui/motion';
@@ -72,6 +73,7 @@ export function DragSheet({
   controller,
   onDetent,
   fit = false,
+  mid = 0.6,
 }: {
   header: ReactNode;
   children: ReactNode;
@@ -87,6 +89,8 @@ export function DragSheet({
    * para onde o conteúdo acaba em vez de subir até o topo da tela.
    */
   fit?: boolean;
+  /** Altura do meio, em fração da tela (Google Maps: cerca de metade). */
+  mid?: number;
 }) {
   const c = useColors();
   // Altura da tela do Mapa (a aba se adapta a qualquer celular).
@@ -101,9 +105,11 @@ export function DragSheet({
   // Altura do conteúdo (alça + cabeçalho + lista), medida; 0 enquanto não mediu.
   const [headH, setHeadH] = useState(0);
   const [bodyH, setBodyH] = useState(0);
-  const need = fit && headH > 0 && bodyH > 0 ? Math.ceil(headH + bodyH) : 0;
+  // A lista termina com um respiro do tamanho da câmera (`safeTop`): com a aba cheia, o corpo
+  // passa esse tanto da borda de baixo; sem ele, o fim da lista ficava atrás do menu.
+  const need = fit && headH > 0 && bodyH > 0 ? Math.ceil(headH + bodyH - safeTop) : 0;
   const cap = (v: number) => (need > 0 ? Math.min(v, Math.max(need, collapsed + GAP + 1)) : v);
-  const heights = [collapsed + GAP, cap(Math.round(screen * 0.6)), cap(screen - safeTop)];
+  const heights = [collapsed + GAP, cap(Math.round(screen * mid)), cap(screen - safeTop)];
   const heightsRef = useRef(heights);
   heightsRef.current = heights;
   const scale = useFrameScale();
@@ -141,15 +147,12 @@ export function DragSheet({
 
   const paint = (v: number) => {
     web.value = v;
-    const { H0: a, H1: m, H2: z, GAP: gapMax, screen: sc, width: w } = geo.current;
-    const ww = Math.max(w, 1);
-    const k1 = Math.min(Math.max((v - a) / (m - a), 0), 1);
-    const k2 = Math.min(Math.max((v - m) / (z - m), 0), 1);
-    const sx = v <= m ? (ww - 56 + 24 * k1) / ww : (ww - 32 + 32 * k2) / ww;
-    // Recolhida, a aba flutua acima da barra de abas; da altura média para cima ela desce até
-    // a borda de baixo e passa por trás da barra (sem o corte no meio da lista, 02/12/2026).
-    const gap = v <= m ? gapMax * (1 - k1) : 0;
-    const top = sc - v + gap;
+    // Como a aba do Google Maps (pedido de 03/12/2026): largura fixa, presa à borda de baixo;
+    // só sobe e desce (nada de encolher para os lados nem flutuar).
+    const sc = geo.current.screen;
+    const sx = 1;
+    const gap = 0;
+    const top = sc - v;
     const clip = clipRef.current as unknown as HTMLElement | null;
     const bg = bgRef.current as unknown as HTMLElement | null;
     const body = bodyRef.current as unknown as HTMLElement | null;
@@ -412,17 +415,9 @@ export function DragSheet({
   const anim = useMemo(() => {
     if (WEB) return null;
     const range = [H0, H1, H2];
-    const w = Math.max(width, 1);
-    const s = h.interpolate({
-      inputRange: range,
-      outputRange: [(w - 56) / w, (w - 32) / w, 1],
-      extrapolate: 'clamp',
-    });
-    const gap = h.interpolate({
-      inputRange: range,
-      outputRange: [GAP, 0, 0],
-      extrapolate: 'clamp',
-    });
+    // Largura fixa e presa à borda de baixo (ver `paint`).
+    const s = h.interpolate({ inputRange: range, outputRange: [1, 1, 1] });
+    const gap = h.interpolate({ inputRange: range, outputRange: [0, 0, 0] });
     // Topo da aba (a partir do topo do recorte, que já subiu `gap`).
     const top = Animated.add(Animated.subtract(screen, h), gap);
     return {
@@ -430,7 +425,7 @@ export function DragSheet({
       bg: { transform: [{ translateY: top }] },
       body: { transform: [{ translateY: top }, { scaleX: Animated.divide(1, s) }] },
     };
-  }, [h, H0, H1, H2, GAP, screen, width]);
+  }, [h, H0, H1, H2, screen]);
 
   return (
     <DraggedContext.Provider value={dragged}>
@@ -500,7 +495,10 @@ export function DragSheet({
                   style={[{ flex: 1 }, WEB && OVERSCROLL]}
                   scrollEnabled={detent === 2 && !locked}
                   showsVerticalScrollIndicator={false}
-                  contentContainerStyle={styles.content}
+                  contentContainerStyle={[
+                    styles.content,
+                    { paddingBottom: TAB_BAR_HEIGHT + 48 + safeTop },
+                  ]}
                   scrollEventThrottle={16}
                   onContentSizeChange={fit ? (_w, hh) => setBodyH(hh) : undefined}
                   onScroll={(e) => {
@@ -759,13 +757,7 @@ export function ExploreSheet() {
               <Icon name="close" size={36} color={c.text} />
             </Tap>
           ) : (
-            <Tap
-              accessibilityRole="button"
-              accessibilityLabel="Ajustes da conta"
-              onPress={() => router.replace('/configuracoes')}
-            >
-              <Avatar name="Raul Barbosa" size={84} colors={['#8E9BD6', '#6A76B8']} />
-            </Tap>
+            <TiltButton />
           )}
         </View>
       }
@@ -1336,7 +1328,7 @@ export function RouteSheet({
           </View>
 
           <View style={styles.actions}>
-            {!navigating && onPrevious && (
+            {!navigating && !place && onPrevious && (
               <SquareButton icon="chevron-back" label="Cliente anterior" onPress={onPrevious} />
             )}
             {navigating ? (
@@ -1368,7 +1360,7 @@ export function RouteSheet({
                 </Text>
               </Tap>
             )}
-            {!navigating && onNext && (
+            {!navigating && !place && onNext && (
               <SquareButton icon="chevron-forward" label="Próximo cliente" onPress={onNext} />
             )}
           </View>
@@ -1623,14 +1615,12 @@ const styles = StyleSheet.create({
     bottom: 0,
     overflow: 'hidden',
   },
-  // Recorte da aba: cantos de baixo arredondados (os de cima vêm do fundo).
+  // Recorte da aba (presa à borda de baixo: só os cantos de cima, do fundo, são redondos).
   clip: {
     position: 'absolute',
     left: 0,
     right: 0,
     top: 0,
-    borderBottomLeftRadius: SHEET_RADIUS,
-    borderBottomRightRadius: SHEET_RADIUS,
     overflow: 'hidden',
   },
   sheetBg: {
@@ -1798,3 +1788,37 @@ const styles = StyleSheet.create({
   },
   detail: { paddingVertical: spacing[4], paddingHorizontal: spacing[6], gap: 2 },
 });
+
+/**
+ * Mapa inclinado (3D), no lugar da foto ao lado da busca (pedido de 03/12/2026, com o botão
+ * do Google Maps como referência): deita a câmera e chega mais perto, para ler melhor a rota.
+ */
+function TiltButton() {
+  const c = useColors();
+  const [tilt, setTilt] = usePref(mapTiltPref);
+  return (
+    <Tap
+      accessibilityRole="switch"
+      accessibilityState={{ checked: tilt }}
+      accessibilityLabel={tilt ? 'Mapa inclinado: ligado' : 'Mapa inclinado: desligado'}
+      onPress={() => setTilt(!tilt)}
+    >
+      <View
+        style={{
+          width: 84,
+          height: 84,
+          borderRadius: 26,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: tilt ? c.accent : c.fill,
+        }}
+      >
+        <Icon
+          name={tilt ? 'compass' : 'compass-outline'}
+          size={44}
+          color={tilt ? '#FFFFFF' : c.text}
+        />
+      </View>
+    </Tap>
+  );
+}

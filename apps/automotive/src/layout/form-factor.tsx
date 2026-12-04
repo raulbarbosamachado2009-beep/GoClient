@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import { CORNER_FOOTER_LEFT, CORNER_SPACE, DOCK_BOTTOM } from '../shell/dock-geometry';
+import { CORNER_FOOTER_LEFT, CORNER_H, CORNER_SPACE, DOCK_BOTTOM } from '../shell/dock-geometry';
 
 /**
  * Formato da interface:
@@ -61,8 +61,10 @@ export function useDockCorner() {
   return !phone && corner;
 }
 /** Rodapé de página ao lado do menu no canto: margem esquerda e de baixo (null fora dele). */
-export function useCornerFooter(): { left: number; bottom: number } | null {
-  return useDockCorner() ? { left: CORNER_FOOTER_LEFT, bottom: DOCK_BOTTOM } : null;
+export function useCornerFooter(): { left: number; bottom: number; height: number } | null {
+  return useDockCorner()
+    ? { left: CORNER_FOOTER_LEFT, bottom: DOCK_BOTTOM, height: CORNER_H }
+    : null;
 }
 /** Multimídia: altura do menu do rodapé (`layout.dockHeight` em theme.tsx). */
 const DOCK_SPACE = 132;

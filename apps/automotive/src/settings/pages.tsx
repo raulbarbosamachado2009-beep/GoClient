@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, Platform, View } from 'react-native';
+import { ScanPairing } from '../auth/scan-pairing';
 import { BUILD_COMMIT, BUILD_NUMBER, MAPS_ENABLED } from '../integrations/env';
 import {
   kyteAgent,
@@ -29,12 +30,13 @@ import {
 } from './permissions';
 
 /** Subpáginas de Ajustes (abrem por cima da lista, com "‹ Ajustes" para voltar). */
-export type SettingsPage = 'conta' | 'permissoes' | 'sobre';
+export type SettingsPage = 'conta' | 'permissoes' | 'sobre' | 'multimidia';
 
 export const PAGE_TITLE: Record<SettingsPage, string> = {
   conta: 'Conta',
   permissoes: 'Permissões',
   sobre: 'Sobre',
+  multimidia: 'Conectar a multimídia',
 };
 
 const REPO = 'https://github.com/raulbarbosamachado2009-beep/GoClient';
@@ -82,6 +84,7 @@ export function useAccountName(): { name: string; connected: boolean } {
 export function SettingsPageView({ page }: { page: SettingsPage }) {
   if (page === 'conta') return <AccountPage />;
   if (page === 'permissoes') return <PermissionsPage />;
+  if (page === 'multimidia') return <ScanPairing />;
   return <AboutPage />;
 }
 

@@ -413,6 +413,8 @@ export function FooterBar({ children }: { children: ReactNode }) {
         marginLeft: corner ? corner.left : undefined,
         marginBottom: corner ? corner.bottom : s.phone ? 0 : 18,
         marginTop: corner ? 10 : 0,
+        // Multimídia: mesma altura do menu ao lado (rodada 6, 02/12/2026).
+        minHeight: corner ? corner.height : undefined,
         paddingHorizontal: s.pad + 8,
         paddingTop: s.phone ? 22 : 18,
         paddingBottom: corner ? 18 : tab + (s.phone ? 10 : 18),

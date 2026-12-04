@@ -41,6 +41,126 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 
 ## Mudanças
 
+### 2026-12-03 22:00 — Rodada 14 (login, onboarding uma vez, mapa inclinado, Lucas geral, QR)
+
+- **Rodapé:** o desfoque atrás do menu ficou só desfoque, sem cor (web e iOS). No Android o desfoque ao vivo continua desligado no app todo (travava o mapa), então lá o rodapé fica sem o efeito.
+- **Onboarding uma vez:** a tela inicial decide pela sessão salva no aparelho — conta aberta vai direto ao Mapa; apresentação já vista vai ao login; só a primeira vez mostra a apresentação (`auth/session.ts`).
+- **Login do app:** conta única conferida no aparelho (`auth/account.ts`, impressão PBKDF2, sem e-mail/senha no código); erro "E-mail ou senha incorretos"; sem conta, nenhuma tela do app abre. "Sair da conta" em Ajustes volta para o login.
+- **Mapa inclinado:** botão (bússola) no lugar da foto ao lado da busca; liga a câmera deitada e mais perto (MapLibre `pitch` 60°, prédios em 3D onde o mapa tem), lembrado no aparelho.
+- **Lucas:** atende a "Lucas" sozinho ou "Lucas, <pergunta/pedido>" (além de "olá/e aí/oi Lucas"); a chamada por voz abre o Lucas na ilha também no celular. Responde assuntos gerais (prompt de assistente geral), hora/data do aparelho e tempo (ferramenta `clima`, Open-Meteo).
+- **Entrar na multimídia pelo celular:** código QR real na multimídia; Ajustes do celular → Carro → Conectar a multimídia lê o código (expo-camera) e a multimídia entra sozinha (`auth/pairing.ts`, ntfy.sh, cifrado).
+
+### 2026-12-03 19:00 — Rodada 13b (manobra na ilha, "Iniciar", desfoque do rodapé)
+
+- **Celular navegando:** saiu o cartão de direção do topo; a manobra ("350 m · Av. das Palmeiras", seta) fica na ilha no lugar do nome do cliente.
+- **Ilha igual em todas as páginas:** com destino escolhido, a ilha mostra o destino/manobra também no WhatsApp, Kyte etc. (`global` na atividade), em vez de "Qual o destino?".
+- **Ilha aberta do cliente (celular):** sem Situação e WhatsApp (estão na aba); "Navegar" virou **Iniciar**.
+- **"Iniciar":** botão azul na ilha pequena (ao escolher cliente, lugar ou rota) e no rodapé do cabeçalho da aba do cliente (visível já recolhida).
+- **Rodapé:** desfoque atrás do menu, forte embaixo e sumindo para cima (celular).
+
+### 2026-12-03 17:10 — Rodada 13 (aba puxável do cliente no Mapa do celular)
+
+- **Aba do cliente de volta** (`map/client-sheet.tsx`), com o movimento da aba do Google Maps (vídeo do usuário): presa à borda de baixo, largura fixa, três alturas. Recolhida: foto, nome e endereço. Meio (metade da tela): comanda da última venda, com "Ver no Kyte" + logo (abre a venda no Kyte), e quanto deve. Cheia: "Avisar cliente" no WhatsApp, por último.
+- **Todas as abas do celular** (`DragSheet`) deixaram de flutuar e de mudar de largura: só sobem e descem, presas embaixo. Nova opção `mid` (altura do meio).
+- A ilha continua abrindo o cartão completo do cliente com um toque.
+
+### 2026-12-03 13:15 — Rodada 12 (histórico de vendas do cliente, WhatsApp, ajustes)
+
+- **Kyte — histórico de vendas do cliente** (vídeo do usuário): aba VENDAS da ficha do cliente com busca, filtro (período: todo, 30 dias, hoje, ontem, semana, mês, ano e anteriores; forma de pagamento; só canceladas), dias com a soma ("Terça-feira, 27 de Fev de 2024 · 1 venda, R$ 120,00") e o total do período no rodapé. Tocar abre a venda. Lógica em `kyte/model.ts` (`filterSales`, `groupSalesByDay`, `periodRange`) com testes; tela em `kyte/screens/customer-sales.tsx`. Preview com ~2 anos de vendas de exemplo por cliente.
+- **Kyte — Vender:** a barra de categorias ("TUDO") não é mais espremida pela lista.
+- **WhatsApp (celular):** mensagens param acima da barra (altura medida, com as mensagens rápidas); campo de várias linhas (até 5, depois rola); ao tocar para escrever o menu de baixo sai e volta ao sair do campo; lista de conversas com os botões na altura da ilha; chave Pix 11 94751-6655.
+- **Mapa:** fim da aba cheia ("Compartilhar localização") não fica mais atrás do menu.
+
+### 2026-12-03 10:30 — Rodada 11b (conversa do WhatsApp no celular)
+
+- Barra de mensagem (e mensagens rápidas) acima do menu de baixo, sem ficar atrás dele.
+- Cabeçalho da conversa logo abaixo da ilha pequena (`miniBottom` em `layout/device.tsx`), em vez do espaço reservado para a ilha média.
+
+### 2026-12-03 09:00 — Rodada 11 (cartão do cliente na ilha, mensagens rápidas)
+
+- **Celular:** saíram o cartão do cliente (antes de navegar) e o cartão da navegação. Com destino ou rota, um toque na ilha abre o cartão do cliente nela: progresso, Situação, WhatsApp e, antes de começar, **Navegar**. Em trajeto a ilha também abre esse cartão (o Lucas continua podendo abrir).
+- **WhatsApp (celular e multimídia):** etiquetas de mensagens rápidas em cima do campo — Chave Pix, Estamos chegando, Agradecer e Oferecer visita (saudação pela hora). Tocar escreve a mensagem no campo; a pessoa confere e envia. A chave Pix é de exemplo (`whatsapp/sim/quick-replies.tsx`).
+
+### 2026-12-03 08:10 — Rodada 10g (cartão da manobra enxuto, falas do Lucas)
+
+- **Ilha média:** nome do cliente/destino maior (16 pt, semibold); linha do título com 24 pt (`MEDIUM_ROW`).
+- **Cartão da manobra (celular):** saíram chegada, tempo e km (já estão na ilha) e o cartão encostou na ilha (`GUIDE_GAP`).
+- **Lucas no celular:** a ilha alarga e mostra o texto assim que a pessoa fala; quando o Lucas responde, a fala da pessoa continua em cinza acima da resposta.
+
+### 2026-12-03 07:50 — Rodada 10f (ilha flutuante no Preview, toque chama o Lucas, transição)
+
+- **Preview sem câmera simulada:** o Preview roda dentro de outro app, longe da câmera; agora usa por padrão a ilha em cápsula flutuante (`?aparelho=ilha` ainda simula o recorte). Sem ilha de verdade, a ilha do app é uma cápsula de 36 pt a 8 pt do topo (`FLOAT_TOP`/`FLOAT_H`).
+- **Ilha pequena:** nuvem + "Qual o destino?" juntos e centralizados, texto 16 pt.
+- **Toque:** sem rota ou aviso para mostrar, tocar na ilha chama o Lucas (antes não acontecia nada).
+- **Transição:** Lucas ouvindo/pensando com tamanho fixo (a ilha não pula duas vezes) e mola mais macia no celular.
+
+### 2026-12-03 07:30 — Rodada 10e (ilhas menores no celular)
+
+- **Ilha pequena** mais estreita (~32 pt de cada lado da câmera, até ~56 pt para caber o texto) e com o convite "Destino?".
+- **Aviso do WhatsApp aberto:** o cabeçalho (logo + WHATSAPP e "agora") sobe para a faixa de cima, um de cada lado da câmera.
+- **Lucas no celular:** ilha quadradinha só com a nuvem (ouvindo/pensando); alarga quando ele fala ou pede uma escolha (`LucasIsland` com `compact`/`onWide`).
+
+### 2026-12-02 21:50 — Rodada 10d (ilha do celular no topo, sem "Mapa")
+
+- Com a câmera de verdade, nuvem e texto ficam na própria faixa de cima, um de cada lado dela (sem espaço vazio no alto); o convite fica curto ("Para onde?").
+- Saiu o rótulo "Mapa" da ilha. Sem nada a mais para mostrar (Mapa sem destino), o toque não abre um médio igual ao pequeno.
+
+### 2026-12-02 21:30 — Rodada 10c (ilha do celular organizada como a da multimídia)
+
+- **Ilha pequena:** uma só linha centralizada (nuvem + texto); com a câmera de verdade, a linha fica logo abaixo dela.
+- **Ilha média:** ícone e assunto de um lado e detalhe do outro (câmera no meio); sem detalhe, o ícone de um lado e o assunto do outro (ou juntos no meio, sem câmera). Título inteiro centralizado embaixo.
+
+### 2026-12-02 21:15 — Rodada 10b (ilha pequena menor, texto legível)
+
+- **Ilha pequena** de volta ao tamanho de antes (até ~250 pt) e com o texto em 14 pt, inteiro e centralizado. Com a câmera de verdade, a nuvem fica ao lado dela e o texto numa linha logo abaixo; sem câmera, nuvem e texto lado a lado.
+
+### 2026-12-02 21:00 — Rodada 10 (ilha estática, onboarding e login refeitos)
+
+Pedido do usuário (02/12, com 5 imagens). Só no Preview, mesma branch.
+
+- **Ilha pequena parada** (`shell/dynamic-island.tsx`): saiu o carrossel (`Ticker`). A ilha cresce (até ~320 pt) para caber a nuvem e o texto inteiro, sem rolar; só passando disso ganha reticências.
+- **Ilha média reorganizada:** ícone + assunto à esquerda, detalhe à direita (um de cada lado da câmera) e o título inteiro embaixo. O aviso do WhatsApp ficou: logo + "WhatsApp", remetente e a mensagem.
+- **Mapa do celular sem painel na ilha** quando não há cliente (a aba puxável já faz busca e rotas).
+- **WhatsApp (multimídia):** lista de conversas um pouco mais larga (648), para o menu do canto cobrir só a lista.
+- **Onboarding (multimídia):** cartão claro à direita (sem fio azul cortado), texto à esquerda, fundo aurora; as páginas seguem o tema (a abertura com o logo continua preta). Sem faixa preta no topo do celular.
+- **Login (celular e multimídia):** celular com a marca em cima e as ações embaixo, ao alcance do polegar; multimídia com a marca à esquerda e as ações num cartão à direita. Sem faixa preta no topo.
+
+### 2026-12-02 20:40 — Rodada 9 (ilha do celular refinada)
+
+Pedido do usuário (02/12, com 4 imagens). Só no Preview, mesma branch.
+
+- **Sem hora e sinal de mentira** no Preview: só a ilha (a área de status continua reservada).
+- **Ilha pequena sempre com texto** (`shell/dynamic-island.tsx`): o destino, ou "Para onde vamos?". Quando não cabe entre a hora e o sinal, o texto vai e volta devagar (`Ticker`). O Mapa do celular agora também conta o destino para a ilha (`MapIsland`).
+- **Ilha média baixa** (uma faixa com ícone + assunto e uma linha com o título): termina antes do cartão da manobra e dos cabeçalhos; nos aparelhos sem ilha de verdade a área de cima do celular cresce o necessário (`layout/device.tsx: mediumBottom`).
+- **Trajeto iniciado:** a ilha do celular não abre inteira (`setIslandTrip`); só o Lucas trabalha nela, num tamanho limitado, e o resto fica no médio.
+- **WhatsApp do celular:** textos como no WhatsApp real ("Todas", "Favoritos", "Pergunte à Meta AI ou pesquise").
+
+### 2026-12-02 20:00 — Rodada 8 (ilha do celular em 3 estágios, menu do canto maior)
+
+Pedido do usuário (02/12, com print do iPhone). Só no Preview, mesma branch.
+
+- **Aparelho detectado** (`layout/device.tsx`, `preview/automotive-frame.tsx`): iPhone com área de status de 54 pt ou mais = ilha de verdade; 44–53 pt = entalhe; o resto = comum. No navegador (Preview) vale `?aparelho=ilha|entalhe|comum` (sem parâmetro simula iPhone com ilha, com hora e sinal de mentira dos dois lados).
+- **Ilha do celular** (`shell/dynamic-island.tsx`): estágio 0 pequena (nuvem do Lucas + destino, sem o "Falar com o Lucas"); 1º toque = média (duas linhas); 2º toque = aberta (painel). Com ilha de verdade ela se encaixa no recorte da câmera (126×37 pt, a 11 pt do topo) e cresce a partir dele; sem ela, cola no topo da tela como na multimídia, só que menor. Aviso do WhatsApp e ligação entram já no estágio médio; sem toque ela volta ao pequeno em 6 s. A largura pequena cabe entre a hora e o sinal.
+- **Sem sobreposição:** a ilha pequena fica dentro da faixa de status (as páginas já começam abaixo dela); só os estágios médio e aberto passam por cima da página, como no iPhone.
+- **Multimídia:** menu minimizado (Kyte e WhatsApp) maior: `CORNER_SCALE` 1 → 1,2 (rodapés ao lado acompanham a altura).
+
+### 2026-12-02 19:45 — Multimídia, rodada 7 (lugar só com destino, menu do Kyte por cima, celular igual à multimídia)
+
+Pedido do usuário (02/12). Só no Preview, na mesma branch da rodada 6.
+
+- **Lugar escolhido** (`map/nav-card.tsx`, `map/phone-sheet.tsx`, `map/island-map.tsx`): só o destino; sem Situação, WhatsApp nem botões de destino anterior/próximo.
+- **Menu do canto da mesma altura do "Registrar venda"**: o botão usa `useCornerFooter().height` (= altura do menu).
+- **Menu ☰ do Kyte por cima do menu do app** (`screens/kyte.tsx`, `shell/dock.tsx`): enquanto o menu do Kyte está aberto o menu do app some (flag `covered`) e não recebe toques.
+- **Celular segue a multimídia** (`app/(main)/_layout.tsx`, `shell/dock.tsx`, `shell/dynamic-island.tsx`): o celular usa o mesmo menu do rodapé (sempre no meio) e a mesma ilha dinâmica (solta abaixo da câmera, sem a faixa e a hora, largura limitada à tela) no lugar da barra de abas, do aviso do topo e da faixa de ligação.
+
+### 2026-12-02 18:45 — Multimídia, rodada 6 (menu do canto, ilha maior, busca de lugares)
+
+Pedido do usuário (02/12, 2 imagens). Só no Preview, PR empilhado sobre o #59.
+
+- **Menu do canto** (Kyte e WhatsApp) não encolhe mais: `CORNER_SCALE` 0,75 → 1 (ícones de 80), com a mesma altura dos cartões do rodapé (`useCornerFooter().height`; `FooterBar` usa `minHeight`).
+- **Ilha dinâmica maior** (`shell/dynamic-island.tsx`): fechada de 96 → 120 de altura, textos, ícone e cápsula da hora maiores; `layout.headerHeight` 106 → 132 e `islandMaxW` 520 → 620.
+- **Busca de lugares** (`map/island-map.tsx`): texto digitado no mesmo estilo do resto (`T.body`); só o "Cancelar" (o X de apagar foi removido); a ilha acompanha a altura do conteúdo, sem sobra embaixo do último cartão, e rola quando passa do limite.
+
 ### 2026-12-02 18:15 — Multimídia, rodada 5 (menu no canto, busca de lugares, lista que rola)
 
 Pedido do usuário (02/12, com 6 imagens). Continua só no Preview (sem merge na main, sem APK); PR empilhado sobre o #58 (celular e onboarding).

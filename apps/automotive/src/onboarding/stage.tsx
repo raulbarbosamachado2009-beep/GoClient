@@ -5,6 +5,7 @@ import { spacing, useColors } from '../theme';
 import { LogoMark } from '../ui/brand';
 import { Morph, useSpring } from '../ui/motion';
 import { Text, Touchable } from '../ui/primitives';
+import { AuroraBackground } from './aurora';
 import { SCENE_H, SCENE_W } from './scenes';
 
 /** Raio da folha de baixo (celular) e da lateral (multimídia). */
@@ -60,7 +61,10 @@ export function OnboardingStage({
     <View
       style={[
         styles.sheet,
-        { backgroundColor: c.grouped, borderColor: c.accent },
+        {
+          backgroundColor: phone ? c.grouped : c.background,
+          borderColor: phone ? c.accent : c.separator,
+        },
         phone
           ? [styles.sheetPhone, { paddingBottom: insets.bottom + spacing[8] }]
           : styles.sheetCar,
@@ -76,7 +80,7 @@ export function OnboardingStage({
         <Morph id={stepKey} mode="text">
           <Text
             variant="largeTitle"
-            style={[phone ? styles.titlePhone : styles.titleCar, styles.center]}
+            style={[phone ? styles.titlePhone : styles.titleCar, phone && styles.center]}
           >
             {title}
           </Text>
@@ -85,7 +89,7 @@ export function OnboardingStage({
           <Text
             variant="body"
             tone="secondary"
-            style={[phone ? styles.textPhone : styles.textCar, styles.center]}
+            style={[phone ? styles.textPhone : styles.textCar, phone && styles.center]}
           >
             {text}
           </Text>
@@ -96,11 +100,12 @@ export function OnboardingStage({
   );
 
   return (
-    <View style={[styles.page, { backgroundColor: c.background }]}>
+    <View style={[styles.page, { backgroundColor: c.background, paddingTop: insets.top }]}>
+      {!phone && <AuroraBackground />}
       {phone ? (
         <>
           {onSkip ? (
-            <View style={styles.skipPhone}>
+            <View style={[styles.skipPhone, { marginTop: insets.top }]}>
               <SkipButton onPress={onSkip} />
             </View>
           ) : null}
@@ -137,8 +142,9 @@ function Fit({ children }: { children: ReactNode }) {
 
 /** Pontos de página: o atual vira uma pílula (a largura anda por mola). */
 function Dots({ index, count }: { index: number; count: number }) {
+  const phone = usePhone();
   return (
-    <View style={styles.dots}>
+    <View style={[styles.dots, { justifyContent: phone ? 'center' : 'flex-start' }]}>
       {Array.from({ length: count }, (_, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: páginas fixas
         <Dot key={i} active={i === index} />
@@ -235,25 +241,22 @@ const styles = StyleSheet.create({
     paddingTop: spacing[10],
   },
   sheetCar: {
-    width: '44%',
-    borderTopLeftRadius: SHEET_R,
-    borderBottomLeftRadius: SHEET_R,
-    borderTopWidth: RIM,
-    borderLeftWidth: RIM,
-    borderBottomWidth: RIM,
-    paddingHorizontal: spacing[12],
-    paddingVertical: spacing[10],
+    width: 640,
+    margin: spacing[6],
+    borderRadius: 56,
+    borderWidth: 2,
+    paddingHorizontal: 56,
+    paddingVertical: spacing[8],
   },
   copy: { gap: spacing[5], alignItems: 'stretch' },
   center: { textAlign: 'center' },
   titlePhone: { fontSize: 58, lineHeight: 64, letterSpacing: -0.8, minHeight: 128 },
-  titleCar: { fontSize: 60, lineHeight: 66, letterSpacing: -0.9, minHeight: 132 },
+  titleCar: { fontSize: 52, lineHeight: 58, letterSpacing: -0.8, minHeight: 116 },
   textPhone: { fontSize: 30, lineHeight: 40, minHeight: 80 },
-  textCar: { fontSize: 30, lineHeight: 40, minHeight: 120 },
+  textCar: { fontSize: 28, lineHeight: 38, minHeight: 114 },
   actions: { gap: spacing[2] },
   dots: {
     flexDirection: 'row',
-    justifyContent: 'center',
     alignItems: 'center',
     gap: 14,
     height: 24,

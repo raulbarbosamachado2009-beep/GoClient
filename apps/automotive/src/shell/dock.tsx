@@ -1,9 +1,13 @@
+import { BlurView } from 'expo-blur';
 import { type Href, usePathname, useRouter } from 'expo-router';
 import { type ReactNode, useState } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { LucasCloud } from '../havena/cloud';
+import { usePhone, useTabBarLift } from '../layout/form-factor';
 import { mapHref } from '../map/map-nav';
+import { usePrototype } from '../prototype/state';
 import { concentric, layout, useColors } from '../theme';
+import { LIVE_BLUR } from '../ui/blur-target';
 import { KyteLogo } from '../ui/brand';
 import { useSpring } from '../ui/motion';
 import { Blur, Touchable } from '../ui/primitives';
@@ -64,6 +68,8 @@ export function Dock() {
   const c = useColors();
   const pathname = usePathname();
   const router = useRouter();
+  const { covered } = usePrototype();
+  const hide = useSpring(covered ? 1 : 0, { damping: 26, stiffness: 240 });
   const tab = TABS.find((t) => pathname.startsWith(t.match));
   const settings = pathname.startsWith('/configuracoes');
   const active = settings ? -2 : tab ? tab.slot : -1;
@@ -72,7 +78,10 @@ export function Dock() {
   const ring = dark ? '#1C1C1E' : LIGHT_PANEL;
   // Kyte e WhatsApp: o menu encolhe e desliza para o canto de baixo à esquerda (rodada 5,
   // 02/12/2026), deixando o rodapé dessas páginas livre. Mapa e Ajustes: no meio.
-  const corner = CORNER_SECTIONS.has(pathname.split('/')[1] ?? '');
+  // Celular (rodada 7): o mesmo menu, sempre no meio (não há espaço para o canto).
+  const phone = usePhone();
+  const lift = useTabBarLift();
+  const corner = !phone && CORNER_SECTIONS.has(pathname.split('/')[1] ?? '');
   const p = useSpring(corner ? 1 : 0, { damping: 26, stiffness: 240 });
   const [barW, setBarW] = useState(0);
   // Escala a partir do centro: o centro do bloco vai de meio da tela para o canto.
@@ -87,16 +96,25 @@ export function Dock() {
   };
 
   return (
+    // Android: elevação e collapsable para ficar por cima da página (ver a ilha dinâmica).
     <View
-      pointerEvents="box-none"
-      style={styles.bar}
+      collapsable={false}
+      pointerEvents={covered ? 'none' : 'box-none'}
+      style={[
+        styles.bar,
+        phone && { paddingBottom: BOTTOM + lift, height: layout.dockHeight + lift },
+      ]}
       onLayout={(e) => setBarW(e.nativeEvent.layout.width)}
     >
+      {phone && (
+        <FadeBlur opacity={hide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] })} />
+      )}
       <Animated.View
         style={[
           styles.panel,
           dark ? { borderColor: c.material.border } : styles.panelLight,
           move,
+          { opacity: hide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) },
           !barW && { opacity: 0 },
         ]}
       >
@@ -186,6 +204,8 @@ function Slot({
 }
 
 const styles = StyleSheet.create({
+  fade: { position: 'absolute', left: 0, right: 0, bottom: 0, top: -48 },
+  fadeStep: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   bar: {
     position: 'absolute',
     left: 0,
@@ -195,6 +215,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     paddingBottom: BOTTOM,
+    zIndex: 60,
+    elevation: 60,
   },
   panel: {
     width: PANEL_W,
@@ -235,3 +257,44 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
 });
+
+/**
+ * Celular: desfoque atrás do menu, forte embaixo e sumindo para cima (pedido de 03/12/2026),
+ * para o conteúdo que passa por trás não brigar com os ícones.
+ */
+function FadeBlur({ opacity }: { opacity: Animated.AnimatedInterpolation<number> }) {
+  // Só desfoque, sem cor (03/12/2026: a cor virava neblina no claro e sombra no escuro). Na
+  // web: backdrop-filter com máscara em degradê. No aparelho: camadas de BlurView, cada uma
+  // mais alta e mais fraca, somando forte embaixo e sumindo para cima.
+  if (Platform.OS === 'web') {
+    const fade = {
+      backdropFilter: 'blur(14px)',
+      WebkitBackdropFilter: 'blur(14px)',
+      maskImage: 'linear-gradient(to top, #000 35%, transparent)',
+      WebkitMaskImage: 'linear-gradient(to top, #000 35%, transparent)',
+    } as object;
+    return (
+      <Animated.View pointerEvents="none" style={[styles.fade, { opacity }]}>
+        <View style={[StyleSheet.absoluteFill, fade]} />
+      </Animated.View>
+    );
+  }
+  // Android: o desfoque ao vivo fica desligado no app todo (travava o mapa; ver LIVE_BLUR).
+  // Sem cor de reserva aqui, a pedido: no Android o rodapé fica sem o efeito.
+  if (!LIVE_BLUR) return null;
+  return (
+    <Animated.View pointerEvents="none" style={[styles.fade, { opacity }]}>
+      {FADE_STEPS.map((k) => (
+        <BlurView
+          key={k}
+          intensity={14}
+          tint="default"
+          style={[styles.fadeStep, { height: `${Math.round(k * 100)}%` }]}
+        />
+      ))}
+    </Animated.View>
+  );
+}
+
+/** Alturas das camadas do desfoque no aparelho (fração da faixa, de cima para baixo). */
+const FADE_STEPS = [1, 0.75, 0.5, 0.3];

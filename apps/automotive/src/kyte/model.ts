@@ -336,3 +336,168 @@ export function customerSituation(
     }));
   return { owesCents, creditCents, estimated, open, notes };
 }
+
+/* ---------------- Histórico de vendas de um cliente (aba VENDAS da ficha) ---------------- */
+
+/** Períodos do filtro, como os atalhos do filtro do Kyte (mais "Todo o período"). */
+export type SalePeriod =
+  | 'tudo'
+  | 'hoje'
+  | 'ontem'
+  | 'semana'
+  | 'semanaPassada'
+  | 'mes'
+  | 'mesPassado'
+  | 'ano'
+  | 'anoPassado'
+  | '30dias';
+
+export const SALE_PERIODS: { key: SalePeriod; label: string }[] = [
+  { key: 'tudo', label: 'Todo o período' },
+  { key: '30dias', label: 'Últimos 30 dias' },
+  { key: 'hoje', label: 'Hoje' },
+  { key: 'ontem', label: 'Ontem' },
+  { key: 'semana', label: 'Esta semana' },
+  { key: 'semanaPassada', label: 'Semana passada' },
+  { key: 'mes', label: 'Este mês' },
+  { key: 'mesPassado', label: 'Mês passado' },
+  { key: 'ano', label: 'Este ano' },
+  { key: 'anoPassado', label: 'Ano passado' },
+];
+
+/** Começo (inclusive) e fim (exclusive) do período, em ms; `null` = sem limite. */
+export function periodRange(
+  p: SalePeriod,
+  now = Date.now(),
+): { from: number | null; to: number | null } {
+  const d = new Date(now);
+  const day = (y: number, m: number, dd: number) => new Date(y, m, dd).getTime();
+  const today = day(d.getFullYear(), d.getMonth(), d.getDate());
+  const tomorrow = day(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+  // Semana de domingo a sábado, como no calendário brasileiro.
+  const week = day(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
+  switch (p) {
+    case 'tudo':
+      return { from: null, to: null };
+    case 'hoje':
+      return { from: today, to: tomorrow };
+    case 'ontem':
+      return { from: day(d.getFullYear(), d.getMonth(), d.getDate() - 1), to: today };
+    case 'semana':
+      return { from: week, to: tomorrow };
+    case 'semanaPassada':
+      return { from: week - 7 * 86_400_000, to: week };
+    case 'mes':
+      return { from: day(d.getFullYear(), d.getMonth(), 1), to: tomorrow };
+    case 'mesPassado':
+      return {
+        from: day(d.getFullYear(), d.getMonth() - 1, 1),
+        to: day(d.getFullYear(), d.getMonth(), 1),
+      };
+    case 'ano':
+      return { from: day(d.getFullYear(), 0, 1), to: tomorrow };
+    case 'anoPassado':
+      return { from: day(d.getFullYear() - 1, 0, 1), to: day(d.getFullYear(), 0, 1) };
+    case '30dias':
+      return { from: today - 29 * 86_400_000, to: tomorrow };
+  }
+}
+
+export type PaymentKind = ReturnType<typeof paymentKind>;
+
+export const PAYMENT_KINDS: { key: PaymentKind; label: string }[] = [
+  { key: 'cash', label: 'Dinheiro' },
+  { key: 'card', label: 'Cartão' },
+  { key: 'pix', label: 'Pix' },
+  { key: 'credit', label: 'Fiado (conta)' },
+  { key: 'other', label: 'Outros' },
+];
+
+export interface SaleFilter {
+  period: SalePeriod;
+  /** Vazio = todas as formas de pagamento. */
+  payments: PaymentKind[];
+  canceledOnly: boolean;
+  /** Item, número (#) ou cliente. */
+  query: string;
+}
+
+export const NO_SALE_FILTER: SaleFilter = {
+  period: 'tudo',
+  payments: [],
+  canceledOnly: false,
+  query: '',
+};
+
+/** Vendas que passam no filtro, mais novas primeiro. */
+export function filterSales(sales: KyteSale[], f: SaleFilter, now = Date.now()): KyteSale[] {
+  const { from, to } = periodRange(f.period, now);
+  const t = norm(f.query).trim().replace(/^#/, '');
+  return sales
+    .filter((v) => v.date != null)
+    .filter((v) => (from == null || (v.date ?? 0) >= from) && (to == null || (v.date ?? 0) < to))
+    .filter((v) => !f.payments.length || f.payments.includes(paymentKind(v.payment)))
+    .filter((v) => !f.canceledOnly || v.canceled)
+    .filter(
+      (v) =>
+        !t ||
+        v.number.includes(t) ||
+        norm(v.customer?.name ?? '').includes(t) ||
+        v.items.some((i) => norm(i.name).includes(t)),
+    )
+    .sort((a, b) => (b.date ?? 0) - (a.date ?? 0));
+}
+
+const WEEKDAYS = [
+  'Domingo',
+  'Segunda-feira',
+  'Terça-feira',
+  'Quarta-feira',
+  'Quinta-feira',
+  'Sexta-feira',
+  'Sábado',
+];
+const MON = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+/** "Terça-feira, 27 de Fev de 2024", como os dias do histórico do cliente no Kyte. */
+export function longDay(ms: number): string {
+  const d = new Date(ms);
+  return `${WEEKDAYS[d.getDay()]}, ${d.getDate()} de ${MON[d.getMonth()]} de ${d.getFullYear()}`;
+}
+
+export interface SaleDay {
+  key: string;
+  title: string;
+  /** Vendas não canceladas do dia e o total delas. */
+  count: number;
+  total: number;
+  data: KyteSale[];
+}
+
+/** Agrupa por dia (lista já ordenada, mais novas primeiro). */
+export function groupSalesByDay(sales: KyteSale[]): SaleDay[] {
+  const out: SaleDay[] = [];
+  for (const v of sales) {
+    const d = new Date(v.date ?? 0);
+    const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+    let g = out[out.length - 1];
+    if (!g || g.key !== key) {
+      g = { key, title: longDay(v.date ?? 0), count: 0, total: 0, data: [] };
+      out.push(g);
+    }
+    g.data.push(v);
+    if (!v.canceled) {
+      g.count++;
+      g.total += v.total ?? 0;
+    }
+  }
+  return out;
+}
+
+/** Total das vendas não canceladas. */
+export function salesTotal(sales: KyteSale[]): { count: number; total: number } {
+  return sales.reduce(
+    (a, v) => (v.canceled ? a : { count: a.count + 1, total: a.total + (v.total ?? 0) }),
+    { count: 0, total: 0 },
+  );
+}

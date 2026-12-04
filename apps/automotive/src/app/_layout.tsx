@@ -49,6 +49,7 @@ export default function RootLayout() {
 function useBackground() {
   const c = useColors();
   const path = usePathname();
+  if (path === '/onboarding' || path.startsWith('/onboarding/login')) return c.background;
   return path === '/' || path.startsWith('/onboarding') ? '#000000' : c.background;
 }
 
@@ -70,6 +71,9 @@ function Routes() {
   // Telas soltas (boas-vindas, permissões, login, diagnóstico): descem da câmera/entalhe.
   // O app principal cuida disso por conta própria (fundos até a borda).
   const top = useSystemInsets().top;
+  // O login tem fundo próprio até a borda e desce da câmera por conta própria.
+  const path = usePathname();
+  const own = path === '/onboarding' || path.startsWith('/onboarding/login');
   return (
     <Stack
       screenOptions={{
@@ -79,7 +83,7 @@ function Routes() {
         animation: 'none',
         // Sem gesto de deslizar para voltar: evita toques acidentais no carro.
         gestureEnabled: false,
-        contentStyle: { backgroundColor: bg, paddingTop: top },
+        contentStyle: { backgroundColor: bg, paddingTop: own ? 0 : top },
       }}
     >
       <Stack.Screen name="(main)" options={{ contentStyle: { backgroundColor: c.background } }} />

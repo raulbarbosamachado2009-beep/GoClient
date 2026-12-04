@@ -21,7 +21,8 @@ H=${SIZE#* }
 echo "tela ${W}x${H}"; adb shell wm density
 # Barra de abas: 5 ícones (Mapa, Kyte, Lucas, WhatsApp, Ajustes), centro a ~72/720 da largura
 # acima da borda de baixo (mais a área de gestos).
-tab() { echo "$((W * (2 * $1 + 1) / 10)) $((H - W * 110 / 720))"; }
+# Menu (dock) do celular: ícones de 80 com 22 entre eles, no meio de 720 (shell/dock-geometry).
+tab() { echo "$((W * (156 + 102 * $1) / 720)) $((H - W * 110 / 720))"; }
 adb install -r $O/GoClient-Automotive.apk
 adb logcat -c
 adb shell pm grant $P android.permission.ACCESS_FINE_LOCATION 2>/dev/null
@@ -40,6 +41,9 @@ probe 2-kyte
 echo "toque no Mapa: $(tab 0)"; adb shell input tap $(tab 0)
 sleep 6
 shot 3-mapa-de-novo
+echo "toque no WhatsApp: $(tab 3)"; adb shell input tap $(tab 3)
+sleep 6
+shot 3b-whatsapp
 echo "toque em Ajustes: $(tab 4)"; adb shell input tap $(tab 4)
 sleep 6
 shot 4-ajustes
@@ -54,6 +58,14 @@ shot 5-lucas
 sleep 14
 shot 6-lucas-depois
 probe 6-lucas
+# Deitado (multimídia, quando a tela fica larga): confere o menu do canto e a ilha.
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+adb shell am start -a android.intent.action.VIEW -d "goclient-automotive:///mapa" $P
+sleep 12
+shot 7-deitado
+probe 7-deitado
+adb shell settings put system user_rotation 0
 adb logcat -d > $O/logcat.txt
 echo "=== registros do Lucas"
 grep -E "gc-lucas|ExpoSpeechService|TextToSpeech" $O/logcat.txt | tail -60

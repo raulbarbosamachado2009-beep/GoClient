@@ -4,17 +4,17 @@ import { type ComponentRef, type ReactNode, useCallback, useEffect, useRef, useS
 import { Animated, StyleSheet, View } from 'react-native';
 import { MAPS_ENABLED } from '../integrations/env';
 import { usePhone, useSystemInsets } from '../layout/form-factor';
+import { ClientSheet } from '../map/client-sheet';
 import { ClientIsland, DestinationIsland } from '../map/island-map';
 import { LiveMap, type MapPin } from '../map/live-map';
-import { rememberMap, useMapNav } from '../map/map-nav';
-import { NavCard } from '../map/nav-card';
+import { mapHref, rememberMap, useMapNav } from '../map/map-nav';
 import {
   secondsToFirstStop,
   type Guidance as TurnGuidance,
   useTurnByTurn,
 } from '../map/navigation';
 import { PannableMap } from '../map/pannable-map';
-import { ExploreSheet, RouteSheet, type TripInfo } from '../map/phone-sheet';
+import { ExploreSheet, type TripInfo } from '../map/phone-sheet';
 import { RouteLoading } from '../map/route-loading';
 import {
   formatArrival,
@@ -29,7 +29,13 @@ import { districtOf, publishTrip } from '../map/trip';
 import { useCarPosition, useClientPlaces, useLiveRoute } from '../map/use-live-map';
 import { CLIENT_FOCUS, DAY_FOCUS, type MapMode, USER } from '../map/world';
 import { CLIENTS, type MockClient } from '../mocks/data';
-import { clearIslandActivity, setIslandActivity, setIslandOpen } from '../shell/island';
+import {
+  clearIslandActivity,
+  type IslandActivity,
+  setIslandActivity,
+  setIslandOpen,
+  setIslandTrip,
+} from '../shell/island';
 import { useKeptParams } from '../shell/kept-context';
 import { concentric, layout, spacing, useColors } from '../theme';
 import { BlurArea, BlurTargetProvider } from '../ui/blur-target';
@@ -73,6 +79,11 @@ export default function MapScreen() {
   // Navegação dentro do GoClient (voz e câmera seguindo o carro).
   const [navigating, setNavigating] = useState(false);
   const [arrivedAt, setArrivedAt] = useState<string | null>(null);
+  // Trajeto iniciado: a ilha do celular não abre inteira (o motorista olha o mapa).
+  useEffect(() => {
+    setIslandTrip(navigating);
+    return () => setIslandTrip(false);
+  }, [navigating]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: troca de destino encerra a navegação
   useEffect(() => {
     setNavigating(false);
@@ -256,6 +267,79 @@ export default function MapScreen() {
         ? 1 - toStop / startMeters.current
         : 0;
 
+  const islandPanel = client ? (
+    <ClientIsland
+      key={client.id}
+      client={client}
+      stopLabel={stopLabel}
+      // Só o tempo que falta para chegar (rodada 3: saíram "A caminho" e "Parada 1
+      // de 5").
+      status={
+        arrivedAt
+          ? 'Você chegou'
+          : nextSeconds !== null
+            ? `${Math.max(1, Math.round(nextSeconds / 60))} min`
+            : '— min'
+      }
+      progress={arrivedAt ? 1 : progress}
+      navigating={navigating}
+      queue={mode === 'day' ? routeClients : []}
+      current={wrap(stop, routeClients.length)}
+      onPick={setStop}
+      onReorder={
+        mode === 'day' && canReorder
+          ? (ids) => {
+              stops.reorder(ids);
+              setStop(Math.max(0, ids.indexOf(client.id)));
+            }
+          : undefined
+      }
+      onNext={goNext}
+      onPrevious={goPrevious}
+      onClose={() => {
+        setIslandOpen(false);
+        mapNav();
+      }}
+      onNavigate={
+        phone
+          ? () => {
+              setIslandOpen(false);
+              if (mode === 'explore') mapNav({ rota: 'cliente', id: client.id });
+              else navigate();
+            }
+          : undefined
+      }
+    />
+  ) : (
+    <DestinationIsland onDone={() => setIslandOpen(false)} />
+  );
+  // "Iniciar" (ilha pequena e rodapé da aba do cliente): começa a navegação até o destino.
+  const startTrip = () => {
+    setIslandOpen(false);
+    if (!client) return;
+    if (mode === 'explore') mapNav({ rota: 'cliente', id: client.id });
+    else navigate();
+  };
+  const islandFeed = (
+    <MapIsland
+      client={client ?? null}
+      trip={live && !left ? null : trip}
+      navigating={navigating}
+      arrivedAt={arrivedAt}
+      starting={stops.starting !== null}
+      calculating={live && !!client && !shownRoute && !!position}
+      // Celular sem cliente: sem painel (a aba puxável já faz a busca e as rotas).
+      panel={phone && !client ? undefined : islandPanel}
+      phone
+      onStart={startTrip}
+      maneuver={
+        live && guidance?.next
+          ? `${formatStepDistance(guidance.toNext)} · ${guidance.next.name || guidance.next.instruction}`
+          : '350 m · Av. das Palmeiras'
+      }
+    />
+  );
+
   // Celular em pé: mapa aberto + aba puxável (estilo Apple Maps) no lugar dos cartões.
   if (phone) {
     return (
@@ -277,92 +361,28 @@ export default function MapScreen() {
         <BlurTargetProvider value={mapArea}>
           {/* Entrar ou sair de uma rota: a orientação no topo e as abas trocam com fade e um
               pequeno deslocamento, sem corte seco. */}
-          <Presence show={mode !== 'explore'} distance={-24} style={StyleSheet.absoluteFill}>
-            {live ? (
-              <LiveGuidance
-                to={client?.tradeName ?? ''}
-                status={liveStatus}
-                guidance={guidance}
-                trip={client ? trip : undefined}
-              />
-            ) : (
-              <Guidance trip={client ? trip : undefined} />
-            )}
-          </Presence>
+          {/* Celular: sem cartão de direção; a manobra fica na ilha (pedido de 03/12/2026). */}
           <Presence show={!client} distance={60} style={StyleSheet.absoluteFill}>
             <ExploreSheet />
           </Presence>
-          {/* Navegando: o cartão do cliente vira o cartão compacto da navegação (um botão só
-              para encerrar, recolhe sozinho e cresce ao toque). */}
-          <Presence show={!!client && navigating} distance={60} style={StyleSheet.absoluteFill}>
-            {client && navigating ? (
-              <NavCard
+          {/* Com destino ou rota: o cartão do cliente é uma aba puxável presa embaixo (como a do
+              Google Maps, pedido de 03/12/2026). A ilha continua abrindo o cartão completo. */}
+          <Presence show={!!client} distance={60} style={StyleSheet.absoluteFill}>
+            {client && (
+              <ClientSheet
                 client={client}
-                stopLabel={stopLabel}
-                secondsToArrive={nextSeconds}
-                onStop={() => setNavigating(false)}
-                // Mesmas opções do cartão da multimídia (pedido de 01/12/2026).
-                queue={mode === 'day' ? routeClients : []}
-                onPick={(pickedId) =>
-                  setStop(
-                    Math.max(
-                      0,
-                      routeClients.findIndex((x) => x.id === pickedId),
-                    ),
-                  )
-                }
-                onReorder={
-                  mode === 'day' && canReorder
-                    ? (ids) => {
-                        stops.reorder(ids);
-                        setStop(Math.max(0, ids.indexOf(client.id)));
-                      }
-                    : undefined
-                }
-                onNext={goNext}
-                onPrevious={goPrevious}
-              />
-            ) : null}
-          </Presence>
-          <Presence show={!!client && !navigating} distance={60} style={StyleSheet.absoluteFill}>
-            {client && !navigating ? (
-              <RouteSheet
-                client={client}
-                stopLabel={stopLabel}
-                trip={trip}
-                // Um cliente só (fora da rota do dia): a lista não mostra outros clientes.
-                queue={mode === 'day' ? routeClients : []}
-                onReorder={(ids) => {
-                  stops.reorder(ids);
-                  if (mode === 'day') setStop(Math.max(0, ids.indexOf(client.id)));
-                }}
-                onPick={(pickedId) => {
-                  if (mode === 'day') {
-                    setStop(
-                      Math.max(
-                        0,
-                        routeClients.findIndex((x) => x.id === pickedId),
-                      ),
-                    );
-                    return;
-                  }
-                  // Fora da rota do dia: fixa a ordem mostrada e abre a rota naquela parada.
-                  stops.reorder(plannedDay.map((x) => x.id));
-                  mapNav({ rota: 'dia', id: pickedId });
-                }}
-                onNext={goNext}
-                onPrevious={goPrevious}
-                onNavigate={() =>
-                  mode === 'explore' ? mapNav({ rota: 'cliente', id: client.id }) : navigate()
-                }
+                onStart={startTrip}
                 navigating={navigating}
-                onStopNavigation={() => setNavigating(false)}
-                onEnd={() => mapNav()}
+                onClose={() => {
+                  setIslandOpen(false);
+                  mapNav();
+                }}
               />
-            ) : null}
+            )}
           </Presence>
         </BlurTargetProvider>
         <RouteLoading show={stops.starting !== null} />
+        {islandFeed}
         <ShareHost />
       </View>
     );
@@ -427,45 +447,7 @@ export default function MapScreen() {
         arrivedAt={arrivedAt}
         starting={stops.starting !== null}
         calculating={live && !!client && !shownRoute && !!position}
-        panel={
-          client ? (
-            <ClientIsland
-              key={client.id}
-              client={client}
-              stopLabel={stopLabel}
-              // Só o tempo que falta para chegar (rodada 3: saíram "A caminho" e "Parada 1
-              // de 5").
-              status={
-                arrivedAt
-                  ? 'Você chegou'
-                  : nextSeconds !== null
-                    ? `${Math.max(1, Math.round(nextSeconds / 60))} min`
-                    : '— min'
-              }
-              progress={arrivedAt ? 1 : progress}
-              navigating={navigating}
-              queue={mode === 'day' ? routeClients : []}
-              current={wrap(stop, routeClients.length)}
-              onPick={setStop}
-              onReorder={
-                mode === 'day' && canReorder
-                  ? (ids) => {
-                      stops.reorder(ids);
-                      setStop(Math.max(0, ids.indexOf(client.id)));
-                    }
-                  : undefined
-              }
-              onNext={goNext}
-              onPrevious={goPrevious}
-              onClose={() => {
-                setIslandOpen(false);
-                mapNav();
-              }}
-            />
-          ) : (
-            <DestinationIsland onDone={() => setIslandOpen(false)} />
-          )
-        }
+        panel={islandPanel}
       />
       <ShareHost />
     </View>
@@ -486,7 +468,15 @@ function MapIsland({
   starting,
   calculating,
   panel,
+  phone = false,
+  onStart,
+  maneuver = '',
 }: {
+  /** Celular navegando: a manobra, no lugar do nome do cliente. */
+  maneuver?: string;
+  /** Celular: manobra na ilha (sem cartão de direção) e botão "Iniciar". */
+  phone?: boolean;
+  onStart?: () => void;
   client: MockClient | null;
   /** Chegada, tempo e distância (null enquanto a rota real é calculada). */
   trip: TripInfo | null;
@@ -496,35 +486,64 @@ function MapIsland({
   calculating: boolean;
   panel: ReactNode;
 }) {
+  const router = useRouter();
   const name = client ? client.tradeName || client.name : '';
   const time = trip ? `${trip.duration.value} ${trip.duration.unit}` : '';
+  const act: IslandActivity = starting
+    ? { section: 'mapa', sub: 'Rota', title: 'Calculando a melhor rota', icon: 'loader' }
+    : arrivedAt
+      ? { section: 'mapa', sub: 'Você chegou', title: arrivedAt, icon: 'lucas', panel }
+      : !client
+        ? { section: 'mapa', sub: 'Mapa', title: 'Para onde vamos?', icon: 'lucas', panel }
+        : calculating || !trip
+          ? { section: 'mapa', sub: 'Calculando o caminho…', title: name, icon: 'loader', panel }
+          : phone && navigating
+            ? // Celular navegando: a manobra fica na ilha (o cartão de direção saiu, 03/12/2026).
+              {
+                section: 'mapa',
+                sub: `Chegada ${trip.arrival}`,
+                detail: `${time} · ${trip.km} km`,
+                title: maneuver,
+                icon: 'turn',
+                panel,
+              }
+            : {
+                section: 'mapa',
+                sub: `Chegada ${trip.arrival}`,
+                detail: `${time} · ${trip.km} km`,
+                title: name,
+                icon: 'lucas',
+                panel,
+                action:
+                  phone && !navigating && onStart
+                    ? { label: 'Iniciar', onPress: onStart }
+                    : undefined,
+              };
   useEffect(() => {
-    setIslandActivity(
-      starting
-        ? { section: 'mapa', sub: 'Rota', title: 'Calculando a melhor rota', icon: 'loader' }
-        : arrivedAt
-          ? { section: 'mapa', sub: 'Você chegou', title: arrivedAt, icon: 'lucas', panel }
-          : !client
-            ? { section: 'mapa', sub: 'Mapa', title: 'Para onde vamos?', icon: 'lucas', panel }
-            : calculating || !trip
-              ? {
-                  section: 'mapa',
-                  sub: 'Calculando o caminho…',
-                  title: name,
-                  icon: 'loader',
-                  panel,
-                }
-              : {
-                  section: 'mapa',
-                  sub: `Chegada ${trip.arrival}`,
-                  detail: `${time} · ${trip.km} km`,
-                  title: name,
-                  icon: 'lucas',
-                  panel,
-                },
-    );
+    // Celular com destino: a ilha mostra o destino em todas as páginas (o Mapa fica montado).
+    setIslandActivity(phone && client ? { ...act, global: true } : act);
   });
-  useEffect(() => () => clearIslandActivity('mapa'), []);
+  // Fora do Mapa a ilha continua mostrando o destino escolhido (antes voltava a "Qual o
+  // destino?"); tocar nela volta ao Mapa.
+  const last = useRef({ act, name, hasClient: !!client });
+  last.current = { act, name, hasClient: !!client };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: só ao sair do Mapa
+  useEffect(
+    () => () => {
+      const l = last.current;
+      if (!l.hasClient || !phone) return clearIslandActivity('mapa');
+      setIslandActivity({
+        ...l.act,
+        title: l.name,
+        icon: l.act.icon === 'turn' ? 'lucas' : l.act.icon,
+        panel: undefined,
+        action: undefined,
+        global: true,
+        onPress: () => router.replace(mapHref()),
+      });
+    },
+    [],
+  );
   // Passar de cliente pelas setas ou pela Lista mantém a ilha aberta (o cartão novo entra
   // com a transição); só chegar/sair de um destino, começar rota ou navegar fecha.
   const hasClient = !!client;
@@ -534,7 +553,7 @@ function MapIsland({
 }
 
 function Guidance({
-  trip,
+  trip: _trip,
   to,
   navigating = true,
 }: {
@@ -550,9 +569,9 @@ function Guidance({
     <Appear
       delay={60}
       fade={false}
-      style={phone ? [PHONE.top, { top: layout.gutter + system.top }] : styles.topLeft}
+      style={phone ? [PHONE.top, { top: GUIDE_GAP + system.top }] : styles.topLeft}
     >
-      <GuidanceShell trip={trip}>
+      <GuidanceShell>
         {navigating || !to ? (
           <View style={styles.maneuver}>
             <Icon name="return-up-forward" size={phone ? 48 : 64} color={c.text} />
@@ -587,75 +606,20 @@ function Guidance({
 }
 
 /**
- * Casca do cartão da manobra. Celular: chegada, tempo e distância sempre embaixo. Multimídia:
- * só a manobra (chegada, tempo e km ficam na ilha dinâmica desde 02/12/2026).
+ * Casca do cartão da manobra: só a manobra. Chegada, tempo e km ficam na ilha dinâmica
+ * (multimídia desde 02/12/2026; celular desde 03/12/2026).
  */
-function GuidanceShell({
-  trip,
-  maxWidth,
-  children,
-}: {
-  trip?: TripInfo;
-  maxWidth?: number;
-  children: ReactNode;
-}) {
+function GuidanceShell({ maxWidth, children }: { maxWidth?: number; children: ReactNode }) {
   const phone = usePhone();
   if (phone)
     return (
-      <Material style={trip ? styles.guidanceStack : styles.guidance}>
-        {children}
-        {trip && <TripStrip trip={trip} />}
-      </Material>
+      // Chegada, tempo e km ficam na ilha dinâmica também no celular (pedido de 03/12/2026).
+      <Material style={styles.guidance}>{children}</Material>
     );
   // Multimídia (rodada 2 da ilha, 02/12/2026): chegada, tempo e km ficam sempre na ilha
   // dinâmica; o cartão da manobra fica só com a manobra.
   return (
     <Material style={[styles.guidanceCar, maxWidth ? { maxWidth } : null]}>{children}</Material>
-  );
-}
-
-/**
- * Celular: chegada, tempo e distância dentro do cartão da manobra (no topo), em três colunas
- * iguais separadas por traços finos — cabem em qualquer largura sem quebrar.
- */
-function TripStrip({ trip, car = false }: { trip: TripInfo; car?: boolean }) {
-  const c = useColors();
-  const items = [
-    { value: trip.arrival, label: 'chegada' },
-    { value: trip.duration.value, label: trip.duration.unit },
-    { value: trip.km, label: 'km' },
-  ];
-  return (
-    <View style={[styles.strip, { borderTopColor: c.separator }]}>
-      {items.map((it, i) => (
-        <View
-          key={it.label}
-          style={[
-            styles.stripItem,
-            // Multimídia: valor em cima e nome embaixo (cabe sem cortar "chegada").
-            car && styles.stripItemCar,
-            i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: c.separator },
-          ]}
-        >
-          <Text
-            variant="title2"
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            style={car ? { fontSize: 40, lineHeight: 48 } : { fontSize: 30, lineHeight: 36 }}
-          >
-            {it.value}
-          </Text>
-          <Text
-            variant="callout"
-            tone="secondary"
-            numberOfLines={1}
-            style={{ fontSize: car ? 26 : 21 }}
-          >
-            {it.label}
-          </Text>
-        </View>
-      ))}
-    </View>
   );
 }
 
@@ -669,7 +633,7 @@ function LiveGuidance({
   guidance,
   onNavigate,
   onStop,
-  trip,
+  trip: _trip,
 }: {
   to: string;
   status: string;
@@ -686,9 +650,9 @@ function LiveGuidance({
     <Appear
       delay={60}
       fade={false}
-      style={phone ? [PHONE.top, { top: layout.gutter + system.top }] : styles.topLeft}
+      style={phone ? [PHONE.top, { top: GUIDE_GAP + system.top }] : styles.topLeft}
     >
-      <GuidanceShell trip={trip} maxWidth={phone ? undefined : 820}>
+      <GuidanceShell maxWidth={phone ? undefined : 820}>
         <View style={styles.maneuver}>
           {next ? (
             <>
@@ -893,6 +857,9 @@ const PHONE = StyleSheet.create({
   trip: { position: 'absolute', top: 150, left: layout.gutter, right: layout.gutter },
 });
 
+/** Celular: distância do cartão da manobra até a ilha dinâmica (logo abaixo dela). */
+const GUIDE_GAP = spacing[2];
+
 const styles = StyleSheet.create({
   placeIcon: { width: 132, height: 132, alignItems: 'center', justifyContent: 'center' },
   // Multimídia (rodada 2): o cartão da manobra no canto de cima à esquerda, no lugar onde
@@ -911,27 +878,6 @@ const styles = StyleSheet.create({
     right: layout.gutter,
   },
   maneuver: { flexDirection: 'row', alignItems: 'center', gap: spacing[6] },
-  // Celular: manobra em cima e a faixa de chegada/tempo/distância embaixo.
-  guidanceStack: {
-    paddingTop: spacing[4],
-    paddingHorizontal: spacing[5],
-    borderRadius: layout.radius.xl,
-  },
-  strip: {
-    flexDirection: 'row',
-    marginTop: spacing[3],
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  // Valor e rótulo na mesma linha ("11:58 chegada"): a faixa fica com uma linha só de altura.
-  stripItem: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'center',
-    gap: spacing[2],
-    paddingVertical: spacing[3],
-    minWidth: 0,
-  },
   guidanceCar: {
     minWidth: 540,
     paddingVertical: spacing[5],
@@ -939,7 +885,6 @@ const styles = StyleSheet.create({
     paddingRight: spacing[5],
     borderRadius: layout.radius.xl,
   },
-  stripItemCar: { flexDirection: 'column', alignItems: 'center', gap: 0 },
   guidanceRow: {
     flexDirection: 'row',
     alignItems: 'center',

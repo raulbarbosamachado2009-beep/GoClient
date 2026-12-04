@@ -15,7 +15,7 @@ import { type ReactNode, useSyncExternalStore } from 'react';
  * quadradinhos animados (`loader`) só durante um processo (calculando rota, Lucas pensando,
  * enviando mensagem); o logo do WhatsApp nas mensagens.
  */
-export type IslandIcon = 'lucas' | 'loader' | 'whatsapp';
+export type IslandIcon = 'lucas' | 'loader' | 'whatsapp' | 'turn';
 
 export interface IslandActivity {
   /** Página dona da atividade: só aparece com essa página aberta. */
@@ -31,6 +31,10 @@ export interface IslandActivity {
   panel?: ReactNode;
   /** Ação do toque quando não há `panel`. */
   onPress?: () => void;
+  /** Aparece em qualquer página (ex.: destino escolhido no Mapa), não só na dona. */
+  global?: boolean;
+  /** Botão na ilha pequena do celular (ex.: "Iniciar" a navegação). */
+  action?: { label: string; onPress: () => void };
 }
 
 /** O que está aberto (maximizado) na ilha: a página, a mensagem do WhatsApp ou a ligação. */
@@ -53,6 +57,8 @@ export interface IslandTask {
   title: string;
 }
 let task: IslandTask | null = null;
+/** Trajeto em andamento no Mapa: no celular a ilha não abre inteira (só até o tamanho médio). */
+let trip = false;
 const listeners = new Set<() => void>();
 const emit = () => {
   for (const l of listeners) l();
@@ -108,6 +114,14 @@ export function endIslandTask(id: string) {
   emit();
 }
 
+export function setIslandTrip(v: boolean) {
+  if (trip === v) return;
+  trip = v;
+  emit();
+}
+
+const getTrip = () => trip;
+export const useIslandTrip = () => useSyncExternalStore(subscribe, getTrip, getTrip);
 const getActivity = () => activity;
 const getOpen = () => open;
 const getLucas = () => lucas;

@@ -21,7 +21,17 @@ const CAPTION_W = LUCAS_W - pt(15) * 2;
  * No app instalado é a sessão de verdade (`useHavenaSession`). No Preview, uma conversa de
  * exemplo mostra os momentos: ouvindo, pensando, falando e pedindo confirmação.
  */
-export function LucasIsland({ wakeStart }: { wakeStart?: WakeStart }) {
+export function LucasIsland({
+  wakeStart,
+  compact,
+  onWide,
+}: {
+  wakeStart?: WakeStart;
+  /** Celular: unidades de tela por pt do aparelho; liga o formato pequeno (só a nuvem). */
+  compact?: number;
+  /** Celular: avisa quando a ilha precisa alargar (Lucas falando ou pedindo uma escolha). */
+  onWide?: (wide: boolean) => void;
+}) {
   const live = Platform.OS !== 'web';
   const session = useHavenaSession(live, wakeStart);
   const demo = useDemo(!live);
@@ -58,6 +68,68 @@ export function LucasIsland({ wakeStart }: { wakeStart?: WakeStart }) {
         ]
       : demo.options;
 
+  // Celular: a fala da pessoa continua visível (em cinza, acima) quando o Lucas responde.
+  const lastUser = useRef('');
+  if (userLine && text) lastUser.current = text;
+  else if (state === 'listen' && !userLine) lastUser.current = '';
+  const heardLine = !userLine ? lastUser.current : '';
+  const wide =
+    !!compact &&
+    (!!options?.length || state === 'speak' || !!userLine || (!!text && state !== 'listen'));
+  useEffect(() => {
+    if (compact) onWide?.(wide);
+  }, [compact, wide, onWide]);
+  if (compact) {
+    const u = compact;
+    return (
+      <View
+        style={{
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8 * u,
+          // Ouvindo/pensando: nuvem no meio do quadrado (150 × 129 pt, ver dynamic-island).
+          minHeight: wide ? 0 : 129 * u - pt(15) * 2,
+        }}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Lucas (toque para falar)"
+          onPress={live ? session.talk : demo.restart}
+        >
+          <LucasCloud size={(wide ? 52 : 76) * u} state={state} />
+        </Pressable>
+        {wide && !!heardLine && (
+          <Text
+            numberOfLines={2}
+            style={{
+              width: 290 * u,
+              textAlign: 'center',
+              color: 'rgba(255,255,255,0.55)',
+              fontSize: 13 * u,
+              lineHeight: 17 * u,
+            }}
+          >
+            {heardLine}
+          </Text>
+        )}
+        {wide && <HavenaCaption width={290 * u} text={text} instant={userLine} />}
+        {wide && options && (
+          <View style={[styles.options, { gap: 8 * u }]}>
+            {options.map((o) => (
+              <Capsule
+                key={o.label}
+                label={o.label}
+                tint={o.primary ? IOS.blue : IOS.fill}
+                onPress={o.onPress}
+                style={{ flex: 1 }}
+                height={40 * u}
+              />
+            ))}
+          </View>
+        )}
+      </View>
+    );
+  }
   return (
     <View style={styles.wrap}>
       <View style={styles.top}>

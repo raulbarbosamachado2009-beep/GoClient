@@ -24,7 +24,7 @@ import {
 } from '../ui';
 import { AccountTab } from './account';
 import { useCanCreate } from './create';
-import { SaleRow } from './history';
+import { CustomerSales } from './customer-sales';
 import { useKyteNav } from './nav';
 
 type Filter = 'todos' | 'primeira' | 'negativo' | 'positivo';
@@ -268,40 +268,7 @@ export function ClientDetail({ id }: { id: string }) {
         style={{ flex: 1 }}
       >
         {tab === 'vendas' ? (
-          <FlatList
-            showsVerticalScrollIndicator={false}
-            showsHorizontalScrollIndicator={false}
-            data={mine}
-            keyExtractor={(v) => v.id || v.number}
-            contentContainerStyle={{
-              paddingHorizontal: s.pad,
-              gap: 8,
-              paddingBottom: tabSpace + 30,
-            }}
-            ListEmptyComponent={
-              <State empty="Nenhuma venda deste cliente nas vendas lidas do Kyte." />
-            }
-            renderItem={({ item }) => (
-              <SaleRow v={item} onOpen={() => nav.open({ type: 'sale', id: item.id })} />
-            )}
-            ListFooterComponent={
-              mine.length ? (
-                <View
-                  style={{
-                    backgroundColor: '#DDF5EC',
-                    borderRadius: 16,
-                    padding: 22,
-                    marginTop: 6,
-                  }}
-                >
-                  <Text size={s.row} weight="bold" color={KY.greenInk}>
-                    {brl(mine.reduce((a, v) => a + (v.canceled ? 0 : (v.total ?? 0)), 0))} em{' '}
-                    {mine.length} {mine.length === 1 ? 'venda' : 'vendas'}
-                  </Text>
-                </View>
-              ) : undefined
-            }
-          />
+          <CustomerSales sales={mine} />
         ) : tab === 'conta' ? (
           <AccountTab c={c} sales={sales.list ?? []} field={field} />
         ) : (
