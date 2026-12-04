@@ -167,6 +167,15 @@ export const TOOL_SPECS: ToolSpec[] = [
     },
   },
   {
+    name: 'clima',
+    description:
+      'Tempo agora e previsão de hoje e amanhã (temperatura, sensação, chuva, vento). Sem cidade = onde o carro está.',
+    parameters: {
+      type: 'object',
+      properties: { cidade: { type: 'string', description: 'Cidade, se a pessoa disse uma.' } },
+    },
+  },
+  {
     name: 'vendas_resumo',
     description: 'Quanto foi vendido hoje, ontem, na semana e no mês (Histórico do Kyte).',
     parameters: { type: 'object', properties: {} },
@@ -400,6 +409,8 @@ export async function runTool(
         },
       };
     }
+    case 'clima':
+      return { result: await weather(str(args.cidade), await carPosition()) };
     case 'vendas_resumo': {
       if (!kyteOn()) return { result: 'O Kyte não está conectado neste aparelho.' };
       return { result: await kyteAgent.salesSummary() };
@@ -419,5 +430,67 @@ export async function runTool(
     }
     default:
       return { result: `Ferramenta desconhecida: ${name}` };
+  }
+}
+
+/** Códigos de tempo do Open-Meteo (WMO) em palavras. */
+function weatherWord(code: number): string {
+  if (code === 0) return 'céu limpo';
+  if (code <= 2) return 'poucas nuvens';
+  if (code === 3) return 'nublado';
+  if (code <= 48) return 'neblina';
+  if (code <= 57) return 'garoa';
+  if (code <= 67) return 'chuva';
+  if (code <= 77) return 'neve';
+  if (code <= 82) return 'pancadas de chuva';
+  return 'tempestade';
+}
+
+/**
+ * Tempo pelo Open-Meteo (gratuito, sem chave: https://open-meteo.com). Com cidade, acha as
+ * coordenadas pelo geocodificador deles; sem, usa a posição do carro.
+ */
+async function weather(cidade: string, car: LatLng | null): Promise<unknown> {
+  try {
+    let at = car;
+    let where = 'onde você está';
+    if (cidade) {
+      const g = await fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cidade)}&count=1&language=pt`,
+      ).then((r) => r.json());
+      const hit = g?.results?.[0];
+      if (!hit) return `Não achei a cidade ${cidade}.`;
+      at = { latitude: hit.latitude, longitude: hit.longitude };
+      where = [hit.name, hit.admin1].filter(Boolean).join(', ');
+    }
+    if (!at) return 'Sem a localização do aparelho; diga a cidade.';
+    const q =
+      `https://api.open-meteo.com/v1/forecast?latitude=${at.latitude}&longitude=${at.longitude}` +
+      '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m' +
+      '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code' +
+      '&timezone=auto&forecast_days=2';
+    const w = await fetch(q).then((r) => r.json());
+    const c = w?.current;
+    const d = w?.daily;
+    if (!c || !d) return 'O serviço de tempo não respondeu.';
+    const day = (i: number) => ({
+      maxima: Math.round(d.temperature_2m_max[i]),
+      minima: Math.round(d.temperature_2m_min[i]),
+      chance_de_chuva: `${d.precipitation_probability_max[i] ?? 0}%`,
+      tempo: weatherWord(d.weather_code[i]),
+    });
+    return {
+      lugar: where,
+      agora: {
+        temperatura: Math.round(c.temperature_2m),
+        sensacao: Math.round(c.apparent_temperature),
+        tempo: weatherWord(c.weather_code),
+        vento_kmh: Math.round(c.wind_speed_10m),
+      },
+      hoje: day(0),
+      amanha: day(1),
+    };
+  } catch {
+    return 'Sem internet para ver o tempo agora.';
   }
 }

@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
 import { type ComponentRef, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, TextInput, View } from 'react-native';
-import Svg, { Rect } from 'react-native-svg';
+import { createPairing, waitForPairing } from '../../auth/pairing';
+import { signIn, signInPaired } from '../../auth/session';
 import { usePhone, useSystemInsets } from '../../layout/form-factor';
 import { AuroraBackground } from '../../onboarding/aurora';
 import { OnboardingLayout, PillButton } from '../../onboarding/layout';
@@ -9,6 +10,7 @@ import { concentric, spacing, type, useColors } from '../../theme';
 import { LogoMark } from '../../ui/brand';
 import { Appear, usePageTransition } from '../../ui/motion';
 import { Icon, type IconName, Text, Touchable } from '../../ui/primitives';
+import { QrCode } from '../../ui/qr-code';
 
 /**
  * Onboarding — login, depois das permissões e antes do mapa. Fundo "aurora" em todas as
@@ -19,7 +21,7 @@ import { Icon, type IconName, Text, Touchable } from '../../ui/primitives';
  * o campo de e-mail (o preto vira o campo claro e os cantos se ajustam) e o campo de senha,
  * o Entrar e os links entram abrindo espaço. "Voltar" desfaz o mesmo caminho.
  * Na multimídia há ainda "Entrar com o celular" (código QR).
- * Protótipo de design: entrar segue para o mapa; o provedor de login ainda não foi definido.
+ * Entrar confere a conta única do GoClient (`auth/account.ts`) e abre o Mapa.
  */
 type Stage = 'start' | 'email' | 'qr';
 
@@ -31,7 +33,7 @@ export default function Login() {
   return (
     <Animated.View style={[{ flex: 1 }, page.style]}>
       {stage === 'qr' ? (
-        <QrStage back={() => setStage('start')} />
+        <QrStage back={() => setStage('start')} enter={enter} />
       ) : (
         <MorphLogin email={stage === 'email'} setStage={setStage} enter={enter} />
       )}
@@ -76,6 +78,23 @@ function MorphLogin({
   const small = phone ? 120 : 260;
   const boxH = (s: number) => s * 0.74 + spacing[4];
   const [focused, setFocused] = useState(false);
+  const [emailText, setEmailText] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const submit = async () => {
+    if (busy) return;
+    if (!emailText.trim() || !password) {
+      setError('Preencha o e-mail e a senha.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    const ok = await signIn(emailText, password);
+    setBusy(false);
+    if (ok) enter();
+    else setError('E-mail ou senha incorretos. Confira e tente de novo.');
+  };
 
   return (
     <View style={[styles.page, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
@@ -224,6 +243,14 @@ function MorphLogin({
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
+                autoComplete="email"
+                textContentType="username"
+                value={emailText}
+                onChangeText={(t) => {
+                  setEmailText(t);
+                  setError('');
+                }}
+                returnKeyType="next"
                 onFocus={() => setFocused(true)}
                 onBlur={() => setFocused(false)}
                 style={[
@@ -239,12 +266,33 @@ function MorphLogin({
           {/* Senha, Entrar e os links entram abrindo espaço (na volta, recolhem). */}
           <Collapse v={fwd} delay={0.15}>
             <View style={{ paddingTop: spacing[5] }}>
-              <Field label="Senha" icon="lock-closed-outline" placeholder="Sua senha" secure />
+              <Field
+                label="Senha"
+                icon="lock-closed-outline"
+                placeholder="Sua senha"
+                secure
+                value={password}
+                onChange={(t) => {
+                  setPassword(t);
+                  setError('');
+                }}
+                onSubmit={submit}
+              />
             </View>
           </Collapse>
           <Collapse v={fwd} delay={0.25}>
             <View style={{ paddingTop: spacing[8] }}>
-              <PillButton label="Entrar" onPress={enter} />
+              {!!error && (
+                <Text
+                  variant="subhead"
+                  tone="danger"
+                  accessibilityLiveRegion="polite"
+                  style={{ marginBottom: spacing[3], textAlign: 'center' }}
+                >
+                  {error}
+                </Text>
+              )}
+              <PillButton label={busy ? 'Entrando…' : 'Entrar'} onPress={submit} />
             </View>
           </Collapse>
           <Collapse v={fwd} delay={0.3}>
@@ -362,8 +410,25 @@ function Collapse({
   );
 }
 
-/** Multimídia: entrar pelo celular, lendo o código QR. */
-function QrStage({ back }: { back: () => void }) {
+/**
+ * Multimídia: entrar pelo celular. O código QR é de verdade e muda a cada 4 minutos; o
+ * celular logado lê em Ajustes → Conectar a multimídia, e esta tela entra sozinha.
+ */
+function QrStage({ back, enter }: { back: () => void; enter: () => void }) {
+  const [pairing, setPairing] = useState(() => createPairing());
+  const enterRef = useRef(enter);
+  enterRef.current = enter;
+  useEffect(() => {
+    const stop = waitForPairing(pairing, (email) => {
+      signInPaired(email);
+      enterRef.current();
+    });
+    const renew = setTimeout(() => setPairing(createPairing()), 4 * 60_000);
+    return () => {
+      stop();
+      clearTimeout(renew);
+    };
+  }, [pairing]);
   return (
     <OnboardingLayout
       sceneKey="qr"
@@ -371,15 +436,12 @@ function QrStage({ back }: { back: () => void }) {
       scene={null}
       centered
       title="Entre com o celular"
-      text="Aponte a câmera do celular para o código, ou abra o GoClient no celular e digite o código abaixo."
+      text="No celular, abra o GoClient em Ajustes → Conectar a multimídia e aponte a câmera para o código."
       actions={
         <Appear key="qr" delay={140} distance={14} style={styles.qrBlock}>
           <View style={styles.qr}>
-            <MockQr size={240} />
+            <QrCode value={pairing.url} size={300} />
           </View>
-          <Text variant="largeTitle" style={{ letterSpacing: 8 }}>
-            GK7 · 42Q
-          </Text>
           <View style={{ alignSelf: 'stretch' }}>
             <PillButton label="Voltar" variant="secondary" onPress={back} />
           </View>
@@ -409,12 +471,18 @@ function Field({
   placeholder,
   secure,
   keyboard,
+  value,
+  onChange,
+  onSubmit,
 }: {
   label: string;
   icon: IconName;
   placeholder: string;
   secure?: boolean;
   keyboard?: 'email-address';
+  value?: string;
+  onChange?: (t: string) => void;
+  onSubmit?: () => void;
 }) {
   const c = useColors();
   const [focused, setFocused] = useState(false);
@@ -437,6 +505,11 @@ function Field({
           placeholderTextColor={c.textTertiary}
           secureTextEntry={hidden}
           keyboardType={keyboard}
+          value={value}
+          onChangeText={onChange}
+          onSubmitEditing={onSubmit}
+          textContentType={secure ? 'password' : undefined}
+          autoComplete={secure ? 'current-password' : undefined}
           autoCapitalize="none"
           autoCorrect={false}
           onFocus={() => setFocused(true)}
@@ -464,51 +537,6 @@ function Field({
         )}
       </View>
     </View>
-  );
-}
-
-/**
- * Código QR ilustrativo (não é lido por câmeras): padrão fixo com os três quadrados de
- * posição. O código real virá do provedor de login quando ele for escolhido.
- */
-function MockQr({ size }: { size: number }) {
-  const n = 25;
-  const cell = size / n;
-  const finder = (x: number, y: number) =>
-    (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7);
-  const cells: { x: number; y: number }[] = [];
-  for (let y = 0; y < n; y++)
-    for (let x = 0; x < n; x++) {
-      if (finder(x, y)) continue;
-      // Embaralhamento fixo (hash inteiro) para o padrão parecer o de um QR de verdade.
-      let h = Math.imul(x + 1, 374761393) ^ Math.imul(y + 1, 668265263);
-      h = Math.imul(h ^ (h >>> 13), 1274126177);
-      if (((h ^ (h >>> 16)) & 1) === 1) cells.push({ x, y });
-    }
-  const square = (x: number, y: number) => (
-    <>
-      <Rect x={x * cell} y={y * cell} width={cell * 7} height={cell * 7} fill="#000" />
-      <Rect x={(x + 1) * cell} y={(y + 1) * cell} width={cell * 5} height={cell * 5} fill="#FFF" />
-      <Rect x={(x + 2) * cell} y={(y + 2) * cell} width={cell * 3} height={cell * 3} fill="#000" />
-    </>
-  );
-  return (
-    <Svg width={size} height={size}>
-      <Rect width={size} height={size} fill="#FFF" />
-      {cells.map((p) => (
-        <Rect
-          key={`${p.x}-${p.y}`}
-          x={p.x * cell}
-          y={p.y * cell}
-          width={cell}
-          height={cell}
-          fill="#000"
-        />
-      ))}
-      {square(0, 0)}
-      {square(n - 7, 0)}
-      {square(0, n - 7)}
-    </Svg>
   );
 }
 

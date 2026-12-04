@@ -41,6 +41,15 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 
 ## Mudanças
 
+### 2026-12-03 22:00 — Rodada 14 (login, onboarding uma vez, mapa inclinado, Lucas geral, QR)
+
+- **Rodapé:** o desfoque atrás do menu ficou só desfoque, sem cor (web e iOS). No Android o desfoque ao vivo continua desligado no app todo (travava o mapa), então lá o rodapé fica sem o efeito.
+- **Onboarding uma vez:** a tela inicial decide pela sessão salva no aparelho — conta aberta vai direto ao Mapa; apresentação já vista vai ao login; só a primeira vez mostra a apresentação (`auth/session.ts`).
+- **Login do app:** conta única conferida no aparelho (`auth/account.ts`, impressão PBKDF2, sem e-mail/senha no código); erro "E-mail ou senha incorretos"; sem conta, nenhuma tela do app abre. "Sair da conta" em Ajustes volta para o login.
+- **Mapa inclinado:** botão (bússola) no lugar da foto ao lado da busca; liga a câmera deitada e mais perto (MapLibre `pitch` 60°, prédios em 3D onde o mapa tem), lembrado no aparelho.
+- **Lucas:** atende a "Lucas" sozinho ou "Lucas, <pergunta/pedido>" (além de "olá/e aí/oi Lucas"); a chamada por voz abre o Lucas na ilha também no celular. Responde assuntos gerais (prompt de assistente geral), hora/data do aparelho e tempo (ferramenta `clima`, Open-Meteo).
+- **Entrar na multimídia pelo celular:** código QR real na multimídia; Ajustes do celular → Carro → Conectar a multimídia lê o código (expo-camera) e a multimídia entra sozinha (`auth/pairing.ts`, ntfy.sh, cifrado).
+
 ### 2026-12-03 19:00 — Rodada 13b (manobra na ilha, "Iniciar", desfoque do rodapé)
 
 - **Celular navegando:** saiu o cartão de direção do topo; a manobra ("350 m · Av. das Palmeiras", seta) fica na ilha no lugar do nome do cliente.

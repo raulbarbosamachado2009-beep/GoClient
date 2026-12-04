@@ -1,4 +1,4 @@
-import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
 import { type Href, usePathname, useRouter } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
@@ -7,6 +7,7 @@ import { usePhone, useTabBarLift } from '../layout/form-factor';
 import { mapHref } from '../map/map-nav';
 import { usePrototype } from '../prototype/state';
 import { concentric, layout, useColors } from '../theme';
+import { LIVE_BLUR } from '../ui/blur-target';
 import { KyteLogo } from '../ui/brand';
 import { useSpring } from '../ui/motion';
 import { Blur, Touchable } from '../ui/primitives';
@@ -202,6 +203,7 @@ function Slot({
 
 const styles = StyleSheet.create({
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0, top: -48 },
+  fadeStep: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   bar: {
     position: 'absolute',
     left: 0,
@@ -257,25 +259,38 @@ const styles = StyleSheet.create({
  * para o conteúdo que passa por trás não brigar com os ícones.
  */
 function FadeBlur({ opacity }: { opacity: Animated.AnimatedInterpolation<number> }) {
-  const c = useColors();
-  const bg = c.background;
-  const fade =
-    Platform.OS === 'web'
-      ? ({
-          backdropFilter: 'blur(14px)',
-          WebkitBackdropFilter: 'blur(14px)',
-          maskImage: 'linear-gradient(to top, #000 35%, transparent)',
-          WebkitMaskImage: 'linear-gradient(to top, #000 35%, transparent)',
-        } as object)
-      : null;
+  // Só desfoque, sem cor (03/12/2026: a cor virava neblina no claro e sombra no escuro). Na
+  // web: backdrop-filter com máscara em degradê. No aparelho: camadas de BlurView, cada uma
+  // mais alta e mais fraca, somando forte embaixo e sumindo para cima.
+  if (Platform.OS === 'web') {
+    const fade = {
+      backdropFilter: 'blur(14px)',
+      WebkitBackdropFilter: 'blur(14px)',
+      maskImage: 'linear-gradient(to top, #000 35%, transparent)',
+      WebkitMaskImage: 'linear-gradient(to top, #000 35%, transparent)',
+    } as object;
+    return (
+      <Animated.View pointerEvents="none" style={[styles.fade, { opacity }]}>
+        <View style={[StyleSheet.absoluteFill, fade]} />
+      </Animated.View>
+    );
+  }
+  // Android: o desfoque ao vivo fica desligado no app todo (travava o mapa; ver LIVE_BLUR).
+  // Sem cor de reserva aqui, a pedido: no Android o rodapé fica sem o efeito.
+  if (!LIVE_BLUR) return null;
   return (
     <Animated.View pointerEvents="none" style={[styles.fade, { opacity }]}>
-      {fade && <View style={[StyleSheet.absoluteFill, fade]} />}
-      <LinearGradient
-        colors={[`${bg}00`, `${bg}99`, `${bg}E6`]}
-        locations={[0, 0.55, 1]}
-        style={StyleSheet.absoluteFill}
-      />
+      {FADE_STEPS.map((k) => (
+        <BlurView
+          key={k}
+          intensity={14}
+          tint="default"
+          style={[styles.fadeStep, { height: `${Math.round(k * 100)}%` }]}
+        />
+      ))}
     </Animated.View>
   );
 }
+
+/** Alturas das camadas do desfoque no aparelho (fração da faixa, de cima para baixo). */
+const FADE_STEPS = [1, 0.75, 0.5, 0.3];

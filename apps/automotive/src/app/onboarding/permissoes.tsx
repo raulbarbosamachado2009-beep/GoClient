@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Animated } from 'react-native';
+import { markOnboarded } from '../../auth/session';
 import { requestPermission } from '../../onboarding/permissions';
 import { PermissionScene } from '../../onboarding/scenes';
 import { OnboardingStage, StageButton } from '../../onboarding/stage';
@@ -45,10 +46,12 @@ export default function Permissions() {
   const [step, setStep] = useState(0);
   const cur = STEPS[Math.min(step, STEPS.length - 1)] as Step;
   const page = usePageTransition();
-  const next = () =>
-    step + 1 < STEPS.length
-      ? setStep(step + 1)
-      : page.leave(() => router.replace('/onboarding/login'));
+  const next = () => {
+    if (step + 1 < STEPS.length) return setStep(step + 1);
+    // A apresentação acabou: nas próximas aberturas o app vai direto ao login (ou ao Mapa).
+    markOnboarded();
+    page.leave(() => router.replace('/onboarding/login'));
+  };
   return (
     <ThemeScope mode="dark">
       <Animated.View style={[{ flex: 1 }, page.style]}>

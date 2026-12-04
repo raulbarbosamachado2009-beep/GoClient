@@ -1,6 +1,7 @@
-import { Slot, usePathname } from 'expo-router';
+import { Redirect, Slot, usePathname } from 'expo-router';
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Animated, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
+import { useSession } from '../../auth/session';
 import { warmVoice } from '../../havena/voice';
 import { WakeListener } from '../../havena/wake';
 import { KyteAgentHost } from '../../kyte/agent';
@@ -35,6 +36,13 @@ import { CHATS } from '../../whatsapp/sim/data';
 const TOP_HEADER = new Set(['kyte', 'configuracoes', 'whatsapp']);
 
 export default function MainLayout() {
+  // Sem conta aberta, nada do app abre (link direto incluso): volta para o login.
+  const session = useSession();
+  if (session.ready && !session.email) return <Redirect href="/" />;
+  return <SignedIn />;
+}
+
+function SignedIn() {
   const c = useColors();
   const { overlay } = usePrototype();
   const pathname = usePathname();

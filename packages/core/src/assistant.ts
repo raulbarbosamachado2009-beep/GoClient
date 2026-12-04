@@ -35,6 +35,9 @@ const HELLOS = `${HELLO}(?: ${HELLO}){0,2}`;
 /** "ô IA" sai como "o ia" ou "ou ia"; com o nome, "o Lucas" seria comum demais numa conversa. */
 const CALL_IA = '(?:ola|oi|ei|ey|hey|e ai|o|oh|ou)';
 const IA = '(?:ia|i a|inteligencia artificial)';
+/** Começo de pergunta ou pedido logo depois do nome. */
+const ASK =
+  '(?:que|qual|quais|quanto|quanta|quantos|quantas|quem|onde|como|quando|por que|porque|cade|me|nos|liga|ligar|abre|abrir|coloca|colocar|manda|mandar|avisa|avisar|mostra|mostrar|leva|vamos|bora|faz|fala|diz|conta|pode|poderia|voce|tem|ve|busca|procura|pesquisa|toca|traca|marca|anota|registra|qual e|o que)';
 const WAKE_PATTERNS: { re: RegExp }[] = [
   // "bom dia" (sozinho ou com o nome): responde no mesmo tom.
   { re: new RegExp(`^bom dia(?: ${NAME})?\\b`) },
@@ -43,6 +46,11 @@ const WAKE_PATTERNS: { re: RegExp }[] = [
   { re: new RegExp(`^(?!o ${NAME}\\b)${HELLOS} ${NAME}\\b`) },
   // Nome e depois o cumprimento: "Lucas, boa tarde", "Lucas, tudo bem?".
   { re: new RegExp(`^${NAME} (?:bom dia|boa tarde|boa noite|tudo bem|tudo bom|oi|ola)\\b`) },
+  // Só o nome ("Lucas") ou o nome seguido de um pedido ("Lucas, quantos graus faz hoje?",
+  // "Lucas, me leva até…"). "Lucas comprou" (falando dele) não chama: o que vem depois do
+  // nome tem de ser pergunta ou pedido (03/12/2026).
+  { re: new RegExp(`^${NAME}$`) },
+  { re: new RegExp(`^${NAME}(?= ${ASK}\\b)`) },
   // "oh IA", "ó IA", "oi IA", "olá inteligência artificial"…
   { re: new RegExp(`^${CALL_IA} ${IA}\\b`) },
   // "oia" (como o reconhecimento costuma escrever "oi IA" rápido).

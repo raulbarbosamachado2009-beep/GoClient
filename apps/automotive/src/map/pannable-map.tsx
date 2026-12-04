@@ -5,9 +5,12 @@ import {
   type LayoutChangeEvent,
   PanResponder,
   Platform,
+  StyleSheet,
   View,
 } from 'react-native';
+import { usePhone } from '../layout/form-factor';
 import { useFrameScale } from '../preview/automotive-frame';
+import { mapTiltPref, usePref } from '../settings/prefs';
 import { useColors } from '../theme';
 import { type MapMode, MapWorld, USER, WORLD } from './world';
 
@@ -165,6 +168,10 @@ export function PannableMap({ mode, focus }: { mode: MapMode; focus?: { x: numbe
     }),
   ).current;
 
+  const phone = usePhone();
+  const [tiltPref] = usePref(mapTiltPref);
+  const tilt = phone && tiltPref;
+
   // Roda do mouse (Preview no navegador) = zoom em torno do cursor.
   // biome-ignore lint/correctness/useExhaustiveDependencies: listener registrado uma vez
   useEffect(() => {
@@ -199,15 +206,25 @@ export function PannableMap({ mode, focus }: { mode: MapMode; focus?: { x: numbe
       }
       {...responder.panHandlers}
     >
-      <Animated.View
-        style={{
-          width: WORLD.width,
-          height: WORLD.height,
-          transform: [{ translateX: tx }, { translateY: ty }, { scale: sc }],
-        }}
-      >
-        <MapWorld c={c} mode={mode} />
-      </Animated.View>
+      {/* Mapa inclinado (celular): a mesma imagem, deitada em perspectiva. */}
+      <View style={[{ flex: 1 }, tilt && styles.tilted]}>
+        <Animated.View
+          style={{
+            width: WORLD.width,
+            height: WORLD.height,
+            transform: [{ translateX: tx }, { translateY: ty }, { scale: sc }],
+          }}
+        >
+          <MapWorld c={c} mode={mode} />
+        </Animated.View>
+      </View>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  tilted: {
+    transform: [{ perspective: 1400 }, { rotateX: '45deg' }, { scale: 2 }],
+    transformOrigin: 'center 75%',
+  },
+});

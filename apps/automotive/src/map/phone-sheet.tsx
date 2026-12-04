@@ -17,6 +17,7 @@ import { customerAddress, findCustomer, useKyteList } from '../kyte/store';
 import { TAB_BAR_HEIGHT, useSystemInsets, useTabBarSpace } from '../layout/form-factor';
 import { CLIENTS, type MockClient, REGIONS } from '../mocks/data';
 import { useFrameScale } from '../preview/automotive-frame';
+import { mapTiltPref, usePref } from '../settings/prefs';
 import { concentric, spacing, useColors } from '../theme';
 import { Marquee } from '../ui/marquee';
 import { useSwap } from '../ui/motion';
@@ -756,13 +757,7 @@ export function ExploreSheet() {
               <Icon name="close" size={36} color={c.text} />
             </Tap>
           ) : (
-            <Tap
-              accessibilityRole="button"
-              accessibilityLabel="Ajustes da conta"
-              onPress={() => router.replace('/configuracoes')}
-            >
-              <Avatar name="Raul Barbosa" size={84} colors={['#8E9BD6', '#6A76B8']} />
-            </Tap>
+            <TiltButton />
           )}
         </View>
       }
@@ -1793,3 +1788,37 @@ const styles = StyleSheet.create({
   },
   detail: { paddingVertical: spacing[4], paddingHorizontal: spacing[6], gap: 2 },
 });
+
+/**
+ * Mapa inclinado (3D), no lugar da foto ao lado da busca (pedido de 03/12/2026, com o botão
+ * do Google Maps como referência): deita a câmera e chega mais perto, para ler melhor a rota.
+ */
+function TiltButton() {
+  const c = useColors();
+  const [tilt, setTilt] = usePref(mapTiltPref);
+  return (
+    <Tap
+      accessibilityRole="switch"
+      accessibilityState={{ checked: tilt }}
+      accessibilityLabel={tilt ? 'Mapa inclinado: ligado' : 'Mapa inclinado: desligado'}
+      onPress={() => setTilt(!tilt)}
+    >
+      <View
+        style={{
+          width: 84,
+          height: 84,
+          borderRadius: 26,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: tilt ? c.accent : c.fill,
+        }}
+      >
+        <Icon
+          name={tilt ? 'compass' : 'compass-outline'}
+          size={44}
+          color={tilt ? '#FFFFFF' : c.text}
+        />
+      </View>
+    </Tap>
+  );
+}
