@@ -1,0 +1,3 @@
+Total frames rendered: 2004
+Janky frames: 1992 (99.40%)
+Janky frames (legacy): 2003 (99.95%)
