@@ -5,7 +5,7 @@
 set +e
 P=com.goclient.automotive
 O=out
-shot() { adb shell screencap -p /sdcard/s.png && adb pull /sdcard/s.png "$O/$1.png" >/dev/null; }
+shot() { python3 apps/automotive/scripts/ui.py dismiss >/dev/null 2>&1; adb shell screencap -p /sdcard/s.png && adb pull /sdcard/s.png "$O/$1.png" >/dev/null; }
 probe() {
   echo "=== $1"
   adb shell uiautomator dump /sdcard/ui.xml 2>&1 | tail -1
@@ -58,6 +58,32 @@ shot 5-lucas
 sleep 14
 shot 6-lucas-depois
 probe 6-lucas
+
+# Navegação até um endereço avulso (relato de 08/12/2026: o app fechava ao tocar em "Iniciar").
+# GPS simulado perto da Av. Paulista; busca o endereço, escolhe o primeiro resultado, inicia.
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
+adb emu geo fix -46.6565 -23.5614 2>&1 | tail -1
+adb shell am start -a android.intent.action.VIEW -d "goclient-automotive:///mapa" $P
+sleep 12
+python3 apps/automotive/scripts/ui.py dismiss
+python3 apps/automotive/scripts/ui.py tap "Buscar cliente ou endereço"
+sleep 3
+adb shell input text "Avenida%sPaulista%s1000"
+sleep 10
+shot 8-busca
+python3 apps/automotive/scripts/ui.py dump-names > $O/8-busca-nomes.txt 2>&1
+python3 apps/automotive/scripts/ui.py tap "Paulista"
+sleep 8
+shot 9-destino
+python3 apps/automotive/scripts/ui.py tap "Iniciar"
+sleep 10
+shot 10-iniciou
+echo "app depois de Iniciar: $(adb shell pidof $P)"
+sleep 10
+shot 11-navegando
+adb logcat -d > $O/logcat-nav.txt
+grep -E "FATAL EXCEPTION|AndroidRuntime|Process $P.*died|has died|am_crash|ReactNativeJS.*(Error|error)" $O/logcat-nav.txt | head -30
+adb shell pidof $P || (echo "O app fechou ao navegar"; grep -B2 -A40 "FATAL EXCEPTION" $O/logcat-nav.txt | head -80)
 # Deitado (multimídia, quando a tela fica larga): confere o menu do canto e a ilha.
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
