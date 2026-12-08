@@ -41,6 +41,14 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 
 ## Mudanças
 
+### 2026-12-08 21:00 — Rodada 15 (favoritos, destino por endereço, voz do Lucas, desfoque no Android)
+
+- **Favoritos:** ao lado de Casa/Trabalho há o botão "Criar" (+): escolhe o lugar, dá o nome e salva. Em "Editar" (celular e multimídia) cada favorito criado pode ser renomeado, trocado de endereço ou apagado. Até 12 criados (`places-model.ts`, `places.ts`, `search-parts.tsx`), com testes.
+- **Destino por endereço:** escolher uma rua ou avenida não mostra mais "Avisar cliente", "Última venda" nem "Situação" (só o endereço e "Iniciar").
+- **Lucas:** a fala sai em frases curtas (`havena/speech-chunks.ts`): a primeira começa mais cedo e a legenda aparece junto com cada trecho, no ritmo da voz, em vez de a frase inteira antes do som.
+- **Rodapé (Android):** o desfoque atrás do menu volta no Android 12+ (placa de vídeo, só uma faixa; o desfoque ao vivo do app continua desligado). Antes do Android 12 fica sem o efeito.
+- **Teste no emulador:** o roteiro do celular agora busca um endereço, toca em "Iniciar" e guarda o logcat, para achar o fechamento do app ao navegar. Ainda não reproduzido.
+
 ### 2026-12-03 22:00 — Rodada 14 (login, onboarding uma vez, mapa inclinado, Lucas geral, QR)
 
 - **Rodapé:** o desfoque atrás do menu ficou só desfoque, sem cor (web e iOS). No Android o desfoque ao vivo continua desligado no app todo (travava o mapa), então lá o rodapé fica sem o efeito.
