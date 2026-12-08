@@ -128,7 +128,7 @@ function SignedIn() {
           <BlurArea targetRef={screen} style={StyleSheet.absoluteFill}>
             {/* Área do conteúdo: ocupa a tela toda; cada camada (a rota atual e as telas
               mantidas) põe a própria margem, conforme a seção dela. */}
-            <BlurArea targetRef={content} style={{ flex: 1 }}>
+            <BlurArea targetRef={content} dock style={{ flex: 1 }}>
               {/* Dentro das telas não há área definida: cada tela define a sua (ex.: o Mapa). */}
               <BlurTargetProvider value={null}>
                 <View

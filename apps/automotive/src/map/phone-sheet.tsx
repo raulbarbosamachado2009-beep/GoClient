@@ -24,12 +24,18 @@ import { useSwap } from '../ui/motion';
 import { Avatar, Blur, Icon, type IconName, Text, Touchable } from '../ui/primitives';
 import { useMapNav } from './map-nav';
 import { type PlaceResult, usePlaceSearch } from './place-search';
-import { FIXED_LABEL, fromClient, noteRecent, places, usePlaces } from './places';
-import { type FixedSlot, isFixedId, type SavedPlace } from './places-model';
+import { FIXED_LABEL, fromClient, noteRecent, places, slotLabel, usePlaces } from './places';
+import { type AssignSlot, isFixedId, type SavedPlace } from './places-model';
 import { RoutePlanner } from './route-planner';
 import { RouteQueue } from './route-queue';
 import { SavedRoutes } from './saved-routes';
-import { Favorites, type QuickClient, QuickClients, RecentPlaces } from './search-parts';
+import {
+  Favorites,
+  NewFavorite,
+  type QuickClient,
+  QuickClients,
+  RecentPlaces,
+} from './search-parts';
 import { shareMyLocation } from './share-host';
 import { DraggedContext, REORDER_HANDLE, SheetLock, Tap } from './sheet-context';
 import { Situation } from './situation';
@@ -533,7 +539,11 @@ export function ExploreSheet() {
     mapNav({ rota: 'cliente', id });
   };
   // Casa/Trabalho sendo definido: a busca escolhe o endereço em vez de traçar a rota.
-  const [assign, setAssign] = useState<FixedSlot | null>(null);
+  const [assign, setAssign] = useState<AssignSlot | null>(null);
+  // "+ Criar": lugar já escolhido na busca, esperando o nome (pedido de 08/12/2026).
+  const [draft, setDraft] = useState<{ address: string; phone?: string; ref?: string } | null>(
+    null,
+  );
   const fixedNow = usePlaces();
   // Busca como no Apple Maps: tocar no campo abre a aba inteira, mostra o teclado,
   // atalhos de filtro e sugestões — sem sair do Mapa.
@@ -615,7 +625,13 @@ export function ExploreSheet() {
       .catch((e: Error) => setNotice(e.message));
   };
   // Endereço escolhido para Casa/Trabalho: grava e volta para o início da busca.
-  const saveFixed = (slot: FixedSlot, p: { address: string; phone?: string; ref?: string }) => {
+  const saveFixed = (slot: AssignSlot, p: { address: string; phone?: string; ref?: string }) => {
+    if (slot === 'new') {
+      // Falta só o nome: a aba mostra o formulário de "Novo favorito".
+      Keyboard.dismiss();
+      setDraft(p);
+      return;
+    }
     places.setFixed(slot, p);
     endSearch();
   };
@@ -638,7 +654,7 @@ export function ExploreSheet() {
       stops.goNow({ name: p.title, address: p.address, phone: p.phone });
     else stops.goPlace({ name: p.title, address: p.address }, { remember: !isFixedId(p.id) });
   };
-  const startAssign = (slot: FixedSlot) => {
+  const startAssign = (slot: AssignSlot) => {
     setAssign(slot);
     setNotice(null);
     sheet.current?.snap(2);
@@ -707,7 +723,11 @@ export function ExploreSheet() {
                 value={query}
                 onChangeText={setQuery}
                 placeholder={
-                  assign ? `Endereço de ${FIXED_LABEL[assign]}` : 'Buscar cliente ou endereço'
+                  assign
+                    ? assign === 'new'
+                      ? 'Endereço do favorito'
+                      : `Endereço de ${FIXED_LABEL[assign]}`
+                    : 'Buscar cliente ou endereço'
                 }
                 placeholderTextColor={c.textSecondary}
                 returnKeyType="search"
@@ -763,7 +783,20 @@ export function ExploreSheet() {
       }
     >
       <Animated.View style={swap.style}>
-        {planning ? (
+        {draft ? (
+          <NewFavorite
+            address={draft.address}
+            onCancel={() => {
+              setDraft(null);
+              endSearch();
+            }}
+            onSave={(name) => {
+              places.addFavorite({ title: name, ...draft });
+              setDraft(null);
+              endSearch();
+            }}
+          />
+        ) : planning ? (
           <RoutePlanner
             embedded
             onClose={() => {
@@ -808,9 +841,9 @@ export function ExploreSheet() {
             {assign && (
               <View style={styles.assignHead}>
                 <Text variant="headline" tone="secondary" style={[TYPE.rowSub, { flex: 1 }]}>
-                  Escolha um cliente ou lugar para {FIXED_LABEL[assign]}.
+                  Escolha um cliente ou lugar para {slotLabel(assign)}.
                 </Text>
-                {fixedNow[assign] && (
+                {assign !== 'new' && fixedNow[assign] && (
                   <Tap
                     accessibilityRole="button"
                     onPress={() => {
@@ -882,13 +915,14 @@ export function ExploreSheet() {
                 onPress={openHub}
               />
             </View>
-            <Section title="Favoritos" />
             <Favorites
+              title="Favoritos"
               showRoute={false}
               routeSub={stops.saved[0] ? 'Começar' : 'Montar'}
               onRoute={openHub}
               onGo={goSaved}
               onAssign={startAssign}
+              onCreate={() => startAssign('new')}
             />
             <View style={{ height: spacing[4] }} />
             <RecentPlaces onGo={goSaved} groupStyle={[styles.card, { backgroundColor: c.fill }]} />

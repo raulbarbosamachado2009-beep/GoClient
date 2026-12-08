@@ -26,6 +26,14 @@ import { Platform, type StyleProp, View, type ViewStyle } from 'react-native';
  */
 export const LIVE_BLUR = Platform.OS !== 'android';
 
+/**
+ * Só o desfoque do rodapé (atrás do menu) volta no Android, e só no Android 12 ou mais (nível
+ * 31): lá o desfoque é feito pela placa de vídeo (RenderEffect), sem copiar a tela quadro a
+ * quadro como o de antes, que era o que travava o mapa. Antes do Android 12 o rodapé fica sem
+ * o efeito. Um só desfoque, numa faixa baixa: custa pouco.
+ */
+export const DOCK_BLUR = LIVE_BLUR || (Platform.OS === 'android' && Number(Platform.Version) >= 31);
+
 export type BlurTargetRef = RefObject<ComponentRef<typeof View> | null>;
 
 const BlurTargetContext = createContext<BlurTargetRef | null>(null);
@@ -34,6 +42,12 @@ const BlurTargetContext = createContext<BlurTargetRef | null>(null);
 export const useBlurTarget = () => {
   const t = useContext(BlurTargetContext);
   return LIVE_BLUR ? t : null;
+};
+
+/** Área desfocada pelo rodapé (o mesmo alvo dos outros desfoques, mas sem ser desligado no Android). */
+export const useDockBlurTarget = () => {
+  const t = useContext(BlurTargetContext);
+  return DOCK_BLUR ? t : null;
 };
 
 export function BlurTargetProvider({
@@ -50,13 +64,17 @@ export function BlurTargetProvider({
 export function BlurArea({
   targetRef,
   style,
+  dock = false,
   children,
 }: {
   targetRef: BlurTargetRef;
   style?: StyleProp<ViewStyle>;
+  /** Área que o desfoque do rodapé usa (vale também no Android com o desfoque ao vivo desligado). */
+  dock?: boolean;
   children: ReactNode;
 }) {
-  if (!LIVE_BLUR || Platform.OS !== 'android') {
+  const on = LIVE_BLUR || (dock && DOCK_BLUR);
+  if (!on || Platform.OS !== 'android') {
     return (
       <View ref={targetRef} style={style}>
         {children}

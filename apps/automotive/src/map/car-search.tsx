@@ -18,10 +18,16 @@ import { Blur, Icon, Text, Touchable } from '../ui/primitives';
 import { useMapNav } from './map-nav';
 import { useKyteNames } from './phone-sheet';
 import { usePlaceSearch } from './place-search';
-import { FIXED_LABEL, fromClient, noteRecent, places, usePlaces } from './places';
-import { type FixedSlot, isFixedId, type SavedPlace } from './places-model';
+import { FIXED_LABEL, fromClient, noteRecent, places, slotLabel, usePlaces } from './places';
+import { type AssignSlot, type FixedSlot, isFixedId, type SavedPlace } from './places-model';
 import { OptionGroup, OptionRow, SavedRoutes, useTint } from './saved-routes';
-import { Favorites, type QuickClient, QuickClients, RecentPlaces } from './search-parts';
+import {
+  Favorites,
+  NewFavorite,
+  type QuickClient,
+  QuickClients,
+  RecentPlaces,
+} from './search-parts';
 import { shareMyLocation } from './share-host';
 import { SheetLock } from './sheet-context';
 import { type ExternalStop, useStops } from './stops';
@@ -61,7 +67,10 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
   // "Começar rota?" aberto: o "Voltar" da busca some (a tela tem o próprio).
   const [picked, setPicked] = useState(false);
   // Casa/Trabalho sendo definido: escolher um cliente ou lugar grava o endereço.
-  const [assign, setAssign] = useState<FixedSlot | null>(null);
+  const [assign, setAssign] = useState<AssignSlot | null>(null);
+  const [draft, setDraft] = useState<{ address: string; phone?: string; ref?: string } | null>(
+    null,
+  );
   const fixedNow = usePlaces();
 
   const animate = (to: 0 | 1, done?: () => void) =>
@@ -98,7 +107,15 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
     hide();
     mapNav({ rota: 'cliente', id });
   };
-  const saveFixed = (slot: FixedSlot, at: { address: string; phone?: string; ref?: string }) => {
+  const saveFixed = (slot: AssignSlot, at: { address: string; phone?: string; ref?: string }) => {
+    if (slot === 'new') {
+      setDraft(at);
+      setAssign(null);
+      setQuery('');
+      setNotice(null);
+      Keyboard.dismiss();
+      return;
+    }
     places.setFixed(slot, at);
     setAssign(null);
     setQuery('');
@@ -117,7 +134,7 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
     if (sp.kind === 'client') stops.goNow({ name: sp.title, address: sp.address, phone: sp.phone });
     else stops.goPlace({ name: sp.title, address: sp.address }, { remember: !isFixedId(sp.id) });
   };
-  const startAssign = (slot: FixedSlot) => {
+  const startAssign = (slot: AssignSlot) => {
     setAssign(slot);
     setNotice(null);
     setQuery('');
@@ -233,7 +250,11 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
                 value={query}
                 onChangeText={setQuery}
                 placeholder={
-                  assign ? `Endereço de ${FIXED_LABEL[assign]}` : 'Buscar cliente ou endereço'
+                  assign
+                    ? assign === 'new'
+                      ? 'Endereço do favorito'
+                      : `Endereço de ${FIXED_LABEL[assign]}`
+                    : 'Buscar cliente ou endereço'
                 }
                 placeholderTextColor={c.textSecondary}
                 autoCorrect={false}
@@ -279,9 +300,9 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
                   {assign && (
                     <View style={styles.assignHead}>
                       <Text variant="body" tone="secondary" style={{ flex: 1, fontSize: 26 }}>
-                        Escolha um cliente ou lugar para {FIXED_LABEL[assign]}.
+                        Escolha um cliente ou lugar para {slotLabel(assign)}.
                       </Text>
-                      {fixedNow[assign] && (
+                      {assign !== 'new' && fixedNow[assign] && (
                         <Touchable
                           accessibilityRole="button"
                           onPress={() => saveFixedOff(assign)}
@@ -294,10 +315,21 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
                       )}
                     </View>
                   )}
+                  {draft && (
+                    <NewFavorite
+                      big
+                      address={draft.address}
+                      onCancel={() => setDraft(null)}
+                      onSave={(name) => {
+                        places.addFavorite({ title: name, ...draft });
+                        setDraft(null);
+                      }}
+                    />
+                  )}
                   <Swap
                     id={q ? 'results' : view}
                     dir={!q && view === 'home' ? -1 : 1}
-                    style={{ gap: spacing[5] }}
+                    style={[{ gap: spacing[5] }, draft ? { display: 'none' } : null]}
                   >
                     {q ? (
                       <>
@@ -391,11 +423,9 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
                         {/* Busca reorganizada (01/12/2026): "Escolher cliente" e "Rotas
                             montadas" já estão no cartão da direita, então aqui ficam os
                             favoritos, a lista rápida de clientes e os recentes. */}
-                        <Text variant="title2" style={styles.section}>
-                          Favoritos
-                        </Text>
                         <Favorites
                           big
+                          title="Favoritos"
                           routeSub={stops.saved[0] ? 'Começar' : 'Nenhuma montada'}
                           onRoute={() => {
                             setPick(stops.saved[0]?.id);
@@ -403,6 +433,7 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
                           }}
                           onGo={goSaved}
                           onAssign={startAssign}
+                          onCreate={() => startAssign('new')}
                         />
                         <QuickClients
                           big

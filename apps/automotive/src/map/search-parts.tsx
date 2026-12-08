@@ -7,7 +7,13 @@ import { spacing, useColors } from '../theme';
 import { Presence } from '../ui/motion';
 import { Icon, type IconName, Text } from '../ui/primitives';
 import { FIXED_LABEL, places, usePlaces } from './places';
-import { type FixedSlot, filterQuick, regionTags, type SavedPlace } from './places-model';
+import {
+  type AssignSlot,
+  type FixedSlot,
+  filterQuick,
+  regionTags,
+  type SavedPlace,
+} from './places-model';
 import { useTint } from './saved-routes';
 import { sharePlace } from './share-host';
 import { Tap } from './sheet-context';
@@ -57,63 +63,326 @@ const sizeOf = (big: boolean): Size => (big ? SIZE.car : SIZE.phone);
 
 export function Favorites({
   big = false,
+  title,
   routeSub,
   onRoute,
   onGo,
   onAssign,
+  onCreate,
   showRoute = true,
 }: {
   big?: boolean;
+  /** Título da seção; o botão "Editar" fica do lado dele. */
+  title?: string;
   /** "Rota de hoje" entre os favoritos (no celular ela virou o cartão "Rotas", 02/12/2026). */
   showRoute?: boolean;
   /** Legenda de "Rota de hoje" (nome da última rota montada ou "Montar"). */
   routeSub: string;
   onRoute: () => void;
-  /** Ir até Casa/Trabalho já definidos. */
+  /** Ir até um favorito (Casa, Escola, Trabalho ou um criado). */
   onGo: (p: SavedPlace) => void;
-  /** Definir ou trocar o endereço (abre a busca para escolher). */
-  onAssign: (slot: FixedSlot) => void;
+  /** Definir ou trocar o endereço de um favorito fixo (abre a busca para escolher). */
+  onAssign: (slot: AssignSlot) => void;
+  /** "+ Criar": abre a busca para escolher o lugar do novo favorito. */
+  onCreate: () => void;
 }) {
   const S = sizeOf(big);
   const t = useTint();
+  const c = useColors();
   const all = usePlaces();
-  const fixed = (slot: FixedSlot, icon: IconName) => {
-    const p = all[slot];
-    return (
-      <Circle
-        key={slot}
-        S={S}
-        icon={icon}
-        label={FIXED_LABEL[slot]}
-        sub={p ? shortAddress(p.address) : 'Adicionar'}
-        subAccent={!p}
-        filled={!!p}
-        tint={t}
-        onPress={() => (p ? onGo(p) : onAssign(slot))}
-        onLongPress={() => onAssign(slot)}
-        hint={p ? 'Segure para trocar o endereço' : undefined}
-      />
-    );
+  const custom = all.favorites ?? [];
+  // Modo Editar (botão ao lado do título ou segurar um favorito): cada favorito ganha um "−"
+  // para apagar e tocar nele abre a edição. Uma confirmação antes de apagar.
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const filled = !!(all.home || all.school || all.work || custom.length);
+  const done = () => {
+    setEditing(false);
+    setForm(null);
+    setConfirm(null);
+  };
+
+  type Item = {
+    key: string;
+    icon: IconName;
+    label: string;
+    sub: string;
+    subAccent?: boolean;
+    filled: boolean;
+    place: SavedPlace | null;
+    fixed?: FixedSlot;
+  };
+  const fixedItem = (slot: FixedSlot, icon: IconName): Item => {
+    const p = all[slot] ?? null;
+    return {
+      key: slot,
+      icon,
+      label: FIXED_LABEL[slot],
+      sub: p ? shortAddress(p.address) : 'Adicionar',
+      subAccent: !p,
+      filled: !!p,
+      place: p,
+      fixed: slot,
+    };
+  };
+  const items: Item[] = [
+    fixedItem('home', 'home'),
+    fixedItem('school', 'school'),
+    fixedItem('work', 'briefcase'),
+    ...(showRoute
+      ? [
+          {
+            key: 'route',
+            icon: 'play' as IconName,
+            label: 'Rota de hoje',
+            sub: routeSub,
+            subAccent: true,
+            filled: true,
+            place: null,
+          },
+        ]
+      : []),
+    ...custom.map(
+      (p): Item => ({
+        key: p.id,
+        icon: 'bookmark',
+        label: p.title,
+        sub: shortAddress(p.address),
+        filled: true,
+        place: p,
+      }),
+    ),
+  ];
+  const rows: (Item | null)[][] = [];
+  const all4 = [...items, ...(editing ? [] : [null])]; // null = o botão "+ Criar"
+  for (let i = 0; i < all4.length; i += 4) {
+    const row: (Item | null)[] = all4.slice(i, i + 4);
+    rows.push(row);
+  }
+  const open = (it: Item) => {
+    if (it.key === 'route') return onRoute();
+    if (editing) {
+      if (it.fixed) return onAssign(it.fixed);
+      if (it.place) setForm(it.place.id);
+      return;
+    }
+    if (it.place) onGo(it.place);
+    else if (it.fixed) onAssign(it.fixed);
+  };
+  const editingPlace = custom.find((p) => p.id === form) ?? null;
+  const confirmItem = items.find((i) => i.key === confirm) ?? null;
+  const askDelete = (it: Item) => setConfirm(it.key);
+  const doDelete = (it: Item) => {
+    if (it.fixed) places.setFixed(it.fixed, null);
+    else if (it.place) places.removeFavorite(it.place.id);
+    setConfirm(null);
+  };
+
+  return (
+    <View style={{ gap: spacing[4] }}>
+      {title !== undefined && (
+        <View style={styles.sectionRow}>
+          <Text variant="title2" style={big ? styles.sectionCar : styles.sectionPhone}>
+            {title}
+          </Text>
+          {(filled || editing) && (
+            <Tap
+              accessibilityRole="button"
+              accessibilityLabel={editing ? 'Concluir a edição dos favoritos' : 'Editar favoritos'}
+              onPress={() => (editing ? done() : setEditing(true))}
+              style={styles.more}
+            >
+              <Text variant="headline" tone="accent" style={S.sub}>
+                {editing ? 'Concluir' : 'Editar'}
+              </Text>
+            </Tap>
+          )}
+        </View>
+      )}
+      {rows.map((row, ri) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: linhas fixas de 4 colunas
+        <View key={ri} style={styles.favorites}>
+          {row.map((it) =>
+            it ? (
+              <Circle
+                key={it.key}
+                S={S}
+                icon={it.icon}
+                label={it.label}
+                sub={it.sub}
+                subAccent={it.subAccent}
+                filled={it.filled}
+                tint={t}
+                onPress={() => open(it)}
+                onLongPress={it.key === 'route' ? undefined : () => setEditing(true)}
+                hint={it.key === 'route' ? undefined : 'Segure para editar ou apagar'}
+                badge={
+                  editing && it.filled && it.key !== 'route' ? (
+                    <Tap
+                      accessibilityRole="button"
+                      accessibilityLabel={`Apagar ${it.label}`}
+                      onPress={() => askDelete(it)}
+                      hitSlop={10}
+                      style={[styles.minus, { backgroundColor: c.danger }]}
+                    >
+                      <Icon name="remove" size={big ? 34 : 30} color="#FFFFFF" />
+                    </Tap>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <Circle
+                key="create"
+                S={S}
+                icon="add"
+                label="Criar"
+                sub="Novo favorito"
+                subAccent
+                filled={false}
+                tint={t}
+                onPress={onCreate}
+              />
+            ),
+          )}
+          {/* Completa a linha para os círculos não se espalharem. */}
+          {row.length < 4 &&
+            Array.from({ length: 4 - row.length }, (_, k) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: espaços vazios iguais
+              <View key={`gap${k}`} style={styles.circleWrap} />
+            ))}
+        </View>
+      ))}
+      {confirmItem && (
+        <View style={[styles.confirm, { backgroundColor: t.soft }]}>
+          <Text variant="headline" style={[S.sub, { flex: 1 }]} numberOfLines={2}>
+            Apagar “{confirmItem.label}” dos favoritos?
+          </Text>
+          <Tap
+            accessibilityRole="button"
+            onPress={() => setConfirm(null)}
+            style={[styles.action, { height: S.action, borderRadius: S.action / 2 }]}
+          >
+            <Text variant="headline" tone="accent" style={S.chipText}>
+              Cancelar
+            </Text>
+          </Tap>
+          <Tap
+            accessibilityRole="button"
+            onPress={() => doDelete(confirmItem)}
+            style={[
+              styles.action,
+              { height: S.action, borderRadius: S.action / 2, backgroundColor: c.danger },
+            ]}
+          >
+            <Text variant="headline" style={S.chipText} color="#FFFFFF">
+              Apagar
+            </Text>
+          </Tap>
+        </View>
+      )}
+      {editingPlace && (
+        <View style={[styles.editCard, { backgroundColor: t.soft }]}>
+          <EditRow
+            S={S}
+            place={editingPlace}
+            first
+            onSave={(patch) => places.editFavorite(editingPlace.id, patch)}
+            onDone={() => setForm(null)}
+          />
+        </View>
+      )}
+    </View>
+  );
+}
+
+/**
+ * Passo final de "+ Criar": o lugar já foi escolhido na busca; falta dar um nome (pedido de
+ * 08/12/2026). Salvar põe o favorito ao lado de Casa, Escola e Trabalho.
+ */
+export function NewFavorite({
+  big = false,
+  address,
+  onSave,
+  onCancel,
+}: {
+  big?: boolean;
+  address: string;
+  onSave: (name: string) => void;
+  onCancel: () => void;
+}) {
+  const S = sizeOf(big);
+  const c = useColors();
+  const t = useTint();
+  const [name, setName] = useState('');
+  const ok = name.trim().length > 0;
+  const save = () => {
+    if (!ok) return;
+    Keyboard.dismiss();
+    onSave(name.trim());
   };
   return (
-    <View style={styles.favorites}>
-      {fixed('home', 'home')}
-      {fixed('school', 'school')}
-      {fixed('work', 'briefcase')}
-      {/* Sem "Rota de hoje", a terceira coluna fica vazia: Casa e Trabalho não se espalham. */}
-      {!showRoute && <View style={styles.circleWrap} />}
-      {showRoute && (
-        <Circle
-          S={S}
-          icon="play"
-          label="Rota de hoje"
-          sub={routeSub}
-          subAccent
-          filled
-          tint={t}
-          onPress={onRoute}
+    <View style={{ gap: spacing[4] }}>
+      <Text variant="title2" style={big ? styles.sectionCar : styles.sectionPhone}>
+        Novo favorito
+      </Text>
+      <View style={[styles.editCard, { backgroundColor: t.soft, padding: spacing[5], gap: 4 }]}>
+        <Text variant="callout" tone="secondary" style={S.caption}>
+          Lugar
+        </Text>
+        <Text variant="headline" style={S.title} numberOfLines={3}>
+          {address}
+        </Text>
+        <Text variant="callout" tone="secondary" style={[S.caption, { marginTop: spacing[3] }]}>
+          Nome
+        </Text>
+        <TextInput
+          value={name}
+          onChangeText={setName}
+          autoFocus
+          maxLength={24}
+          returnKeyType="done"
+          onSubmitEditing={save}
+          placeholder="Ex.: Academia, Mãe, Depósito"
+          placeholderTextColor={c.textTertiary}
+          accessibilityLabel="Nome do favorito"
+          selectionColor={c.accent}
+          style={[S.title, styles.field, { color: c.text, backgroundColor: c.fillStrong }]}
         />
-      )}
+        <View style={styles.editButtons}>
+          <Tap
+            accessibilityRole="button"
+            onPress={() => {
+              Keyboard.dismiss();
+              onCancel();
+            }}
+            style={[styles.action, { height: S.action, borderRadius: S.action / 2, flex: 1 }]}
+          >
+            <Text variant="headline" tone="accent" style={S.chipText}>
+              Cancelar
+            </Text>
+          </Tap>
+          <Tap
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !ok }}
+            onPress={save}
+            style={[
+              styles.action,
+              {
+                height: S.action,
+                borderRadius: S.action / 2,
+                flex: 1,
+                backgroundColor: c.accent,
+                opacity: ok ? 1 : 0.4,
+              },
+            ]}
+          >
+            <Text variant="headline" style={S.chipText} color="#FFFFFF">
+              Salvar
+            </Text>
+          </Tap>
+        </View>
+      </View>
     </View>
   );
 }
@@ -129,6 +398,7 @@ function Circle({
   onPress,
   onLongPress,
   hint,
+  badge,
 }: {
   S: Size;
   icon: IconName;
@@ -140,42 +410,51 @@ function Circle({
   onPress: () => void;
   onLongPress?: () => void;
   hint?: string;
+  /** "−" de apagar, no canto do círculo (modo Editar). */
+  badge?: React.ReactNode;
 }) {
   return (
-    <Tap
-      accessibilityRole="button"
-      accessibilityLabel={`${label}, ${sub}`}
-      accessibilityHint={hint}
-      onPress={onPress}
-      onLongPress={onLongPress}
-      scaleTo={0.94}
-      style={styles.circleWrap}
-    >
-      <View
-        style={[
-          styles.circle,
-          {
-            width: S.circle,
-            height: S.circle,
-            borderRadius: S.circle / 2,
-            backgroundColor: filled ? tint.ink : tint.soft,
-          },
-        ]}
+    <View style={styles.circleWrap}>
+      <Tap
+        accessibilityRole="button"
+        accessibilityLabel={`${label}, ${sub}`}
+        accessibilityHint={hint}
+        onPress={onPress}
+        onLongPress={onLongPress}
+        scaleTo={0.94}
+        style={styles.circleTap}
       >
-        <Icon name={icon} size={S.icon} color={filled ? '#FFFFFF' : tint.ink} />
-      </View>
-      <Text variant="headline" style={S.label} numberOfLines={1}>
-        {label}
-      </Text>
-      <Text
-        variant="callout"
-        tone={subAccent ? 'accent' : 'secondary'}
-        style={S.caption}
-        numberOfLines={1}
-      >
-        {sub}
-      </Text>
-    </Tap>
+        <View
+          style={[
+            styles.circle,
+            {
+              width: S.circle,
+              height: S.circle,
+              borderRadius: S.circle / 2,
+              backgroundColor: filled ? tint.ink : tint.soft,
+            },
+          ]}
+        >
+          <Icon name={icon} size={S.icon} color={filled ? '#FFFFFF' : tint.ink} />
+        </View>
+        <Text variant="headline" style={S.label} numberOfLines={1}>
+          {label}
+        </Text>
+        <Text
+          variant="callout"
+          tone={subAccent ? 'accent' : 'secondary'}
+          style={S.caption}
+          numberOfLines={1}
+        >
+          {sub}
+        </Text>
+      </Tap>
+      {badge ? (
+        <View style={[styles.badgeSlot, { right: '50%', marginRight: -S.circle / 2 - 6 }]}>
+          {badge}
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -494,11 +773,14 @@ function EditRow({
   place,
   first,
   onDone,
+  onSave = (patch) => places.edit(place.id, patch),
 }: {
   S: Size;
   place: SavedPlace;
   first: boolean;
   onDone: () => void;
+  /** Quem grava (por padrão, um recente; os favoritos criados passam o deles). */
+  onSave?: (patch: { title: string; address: string }) => void;
 }) {
   const c = useColors();
   const [title, setTitle] = useState(place.title);
@@ -538,7 +820,7 @@ function EditRow({
         selectionColor={c.accent}
         style={field}
         onSubmitEditing={() => {
-          places.edit(place.id, { title, address });
+          onSave({ title, address });
           onDone();
         }}
       />
@@ -559,7 +841,7 @@ function EditRow({
           accessibilityRole="button"
           onPress={() => {
             Keyboard.dismiss();
-            places.edit(place.id, { title, address });
+            onSave({ title, address });
             onDone();
           }}
           style={[
@@ -639,7 +921,24 @@ export { sizeOf };
 
 const styles = StyleSheet.create({
   favorites: { flexDirection: 'row', gap: spacing[3] },
-  circleWrap: { flex: 1, alignItems: 'center', gap: 2, minWidth: 0 },
+  circleWrap: { flex: 1, alignItems: 'center', minWidth: 0 },
+  circleTap: { alignItems: 'center', gap: 2, alignSelf: 'stretch' },
+  badgeSlot: { position: 'absolute', top: -8 },
+  minus: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confirm: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[3],
+    padding: spacing[4],
+    borderRadius: 28,
+  },
+  editCard: { borderRadius: 28, overflow: 'hidden' },
   circle: { alignItems: 'center', justifyContent: 'center', marginBottom: spacing[2] },
   sectionRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   sectionPhone: { fontSize: 38, lineHeight: 46, marginTop: spacing[3] },

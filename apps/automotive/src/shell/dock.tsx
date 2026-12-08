@@ -7,7 +7,7 @@ import { usePhone, useTabBarLift } from '../layout/form-factor';
 import { mapHref } from '../map/map-nav';
 import { usePrototype } from '../prototype/state';
 import { concentric, layout, useColors } from '../theme';
-import { LIVE_BLUR } from '../ui/blur-target';
+import { DOCK_BLUR, LIVE_BLUR, useDockBlurTarget } from '../ui/blur-target';
 import { KyteLogo } from '../ui/brand';
 import { useSpring } from '../ui/motion';
 import { Blur, Touchable } from '../ui/primitives';
@@ -279,16 +279,27 @@ function FadeBlur({ opacity }: { opacity: Animated.AnimatedInterpolation<number>
       </Animated.View>
     );
   }
-  // Android: o desfoque ao vivo fica desligado no app todo (travava o mapa; ver LIVE_BLUR).
-  // Sem cor de reserva aqui, a pedido: no Android o rodapé fica sem o efeito.
-  if (!LIVE_BLUR) return null;
+  return <NativeFade opacity={opacity} />;
+}
+
+function NativeFade({ opacity }: { opacity: Animated.AnimatedInterpolation<number> }) {
+  const target = useDockBlurTarget();
+  const android = Platform.OS === 'android';
+  // Android: o desfoque ao vivo do app fica desligado (travava o mapa), mas o do rodapé volta
+  // pela placa de vídeo no Android 12+ (ver DOCK_BLUR). Antes disso, sem o efeito.
+  if (!DOCK_BLUR || (android && !target)) return null;
   return (
     <Animated.View pointerEvents="none" style={[styles.fade, { opacity }]}>
       {FADE_STEPS.map((k) => (
         <BlurView
           key={k}
-          intensity={14}
+          // Android: o raio é intensidade ÷ fator de redução; fator baixo dá raio de ~20 com a
+          // intensidade (e o véu de cor dela) pequena, para ficar só desfoque.
+          intensity={android ? 18 : 14}
           tint="default"
+          blurTarget={android ? (target ?? undefined) : undefined}
+          blurMethod={android ? 'dimezisBlurViewSdk31Plus' : undefined}
+          blurReductionFactor={android ? 0.9 : undefined}
           style={[styles.fadeStep, { height: `${Math.round(k * 100)}%` }]}
         />
       ))}

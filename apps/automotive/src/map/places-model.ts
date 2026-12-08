@@ -17,14 +17,36 @@ export interface SavedPlace {
 
 export type FixedSlot = 'home' | 'school' | 'work';
 /** Ids dos lugares fixos (não entram nos recentes ao ir até eles). */
-export const isFixedId = (id: string) => id === 'home' || id === 'school' || id === 'work';
+export const isFixedId = (id: string) =>
+  id === 'home' || id === 'school' || id === 'work' || id.startsWith('fav:');
 
 export interface PlacesState {
+  /** Favoritos criados pela pessoa (além de Casa, Escola e Trabalho), com nome dado por ela. */
+  favorites?: SavedPlace[];
   home: SavedPlace | null;
   /** Escola (pedido de 02/12/2026, junto de Casa e Trabalho na ilha do Mapa). */
   school?: SavedPlace | null;
   work: SavedPlace | null;
   recent: SavedPlace[];
+}
+
+/** "Novo favorito": o lugar escolhido na busca, ainda sem nome. */
+export type AssignSlot = FixedSlot | 'new';
+
+/** Favoritos criados (poucos: a faixa de favoritos do Mapa tem que continuar legível). */
+export const MAX_FAVORITES = 12;
+
+/** Acrescenta um favorito no fim da lista. Sem nome ou sem endereço, nada muda. */
+export function addFavorite(
+  list: SavedPlace[],
+  p: { title: string; address: string; phone?: string; ref?: string },
+  id: string,
+  max = MAX_FAVORITES,
+): SavedPlace[] {
+  const title = p.title.trim();
+  const address = p.address.trim();
+  if (!title || !address || list.length >= max) return list;
+  return [...list, { id, title, address, phone: p.phone, ref: p.ref, kind: 'place' }];
 }
 
 /** Recentes guardados (poucos: cabem no armazenamento seguro do aparelho). */

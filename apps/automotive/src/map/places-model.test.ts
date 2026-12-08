@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addFavorite,
   editRecent,
   filterQuick,
   locationShareText,
@@ -78,5 +79,22 @@ describe('lista rápida de clientes', () => {
     expect(filterQuick(rows, 'centro', '').map((r) => r.title)).toEqual(['Ateliê Prado']);
     expect(filterQuick(rows, null, 'brasil').map((r) => r.title)).toEqual(['Menezes']);
     expect(filterQuick(rows, 'Zona Sul', 'atelie')).toEqual([]);
+  });
+});
+
+describe('addFavorite', () => {
+  const p = { title: ' Academia ', address: ' Rua A, 10 ' };
+  it('guarda nome e endereço sem espaços sobrando', () => {
+    const r = addFavorite([], p, 'fav:1');
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ id: 'fav:1', title: 'Academia', address: 'Rua A, 10' });
+  });
+  it('ignora favorito sem nome ou sem endereço', () => {
+    expect(addFavorite([], { title: '', address: 'Rua A' }, 'fav:1')).toEqual([]);
+    expect(addFavorite([], { title: 'X', address: '  ' }, 'fav:1')).toEqual([]);
+  });
+  it('respeita o limite', () => {
+    const cheio = addFavorite([], p, 'fav:1', 1);
+    expect(addFavorite(cheio, p, 'fav:2', 1)).toBe(cheio);
   });
 });

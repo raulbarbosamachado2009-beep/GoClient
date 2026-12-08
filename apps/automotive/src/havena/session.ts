@@ -22,6 +22,7 @@ import { isJoke, laughLine, type Mood, sorry } from './mood';
 import { planNotify } from './notify';
 import { fixedCommand, yesNo } from './offline';
 import { answerDestination, answerOffline } from './offline-brain';
+import { SPEECH_MS_PER_CHAR } from './speech-chunks';
 import {
   type Ask,
   type Done,
@@ -163,25 +164,25 @@ export function useHavenaSession(open: boolean, wakeStart?: WakeStart) {
       mic.pause();
       setMood(feeling);
       setPhase('speaking');
-      // O texto aparece quando a voz começa (ou em 500 ms, se o aparelho não avisar), para
-      // as palavras e a fala andarem juntas.
+      // O texto aparece junto com a voz, pedaço por pedaço (onProgress), e nunca antes dela.
+      // Só se o motor de voz não der sinal nenhum em 4,5 s o texto aparece sozinho.
       let shown = false;
-      const show = () => {
-        if (shown || !alive.current) return;
+      const show = (t = text) => {
+        if (!alive.current) return;
         shown = true;
-        setCaption(text);
+        setCaption(t);
       };
-      const fallback = setTimeout(show, 500);
+      const fallback = setTimeout(() => {
+        if (!shown) show();
+      }, 4500);
       // Depois de falar, volta a ouvir (um instante para o alto-falante liberar o áudio).
       const after = () => setTimeout(listen, 350);
       say(text, {
-        onStart: () => {
-          clearTimeout(fallback);
-          show();
-        },
+        onStart: () => clearTimeout(fallback),
+        onProgress: (sofar) => show(sofar),
         onDone: () => {
           clearTimeout(fallback);
-          show();
+          if (!shown) show();
           if (!alive.current) return;
           if (then) then();
           else after();
@@ -200,8 +201,13 @@ export function useHavenaSession(open: boolean, wakeStart?: WakeStart) {
         busy.current = true;
         mic.pause();
         setPhase('speaking');
-        setCaption(text);
-        say(text, { onStart: () => {}, onDone: resolve, onStopped: resolve });
+        say(text, {
+          onStart: () => {},
+          // Texto junto com a voz (não antes dela).
+          onProgress: (sofar) => alive.current && setCaption(sofar),
+          onDone: resolve,
+          onStopped: resolve,
+        });
         // Sem aviso do motor de voz (ex.: Preview), segue mesmo assim.
         setTimeout(resolve, 2500);
       }),
@@ -453,6 +459,8 @@ export function useHavenaSession(open: boolean, wakeStart?: WakeStart) {
     phase,
     mood,
     caption,
+    /** Ritmo em que o texto de cada pedaço aparece (milissegundos por letra), igual ao da voz. */
+    captionPace: SPEECH_MS_PER_CHAR,
     heard,
     awaiting,
     /** Toque no círculo: interrompe a fala e ouve na hora. */

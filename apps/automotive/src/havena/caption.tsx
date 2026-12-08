@@ -32,6 +32,7 @@ export function HavenaCaption({
   width,
   text,
   instant,
+  msPerChar,
   onSpeaking,
 }: {
   width: number;
@@ -39,10 +40,20 @@ export function HavenaCaption({
   text?: string;
   /** Fala da pessoa: as palavras aparecem assim que o reconhecimento as ouve. */
   instant?: boolean;
+  /** Ritmo da voz (ms por letra): as palavras entram no mesmo passo da fala do Lucas. */
+  msPerChar?: number;
   onSpeaking?: (speaking: boolean, mood?: DemoMood) => void;
 }) {
   if (text !== undefined)
-    return <LiveCaption width={width} text={text} instant={instant} onSpeaking={onSpeaking} />;
+    return (
+      <LiveCaption
+        width={width}
+        text={text}
+        instant={instant}
+        msPerChar={msPerChar}
+        onSpeaking={onSpeaking}
+      />
+    );
   return <DemoCaption width={width} onSpeaking={onSpeaking} />;
 }
 
@@ -56,11 +67,13 @@ function LiveCaption({
   width,
   text,
   instant,
+  msPerChar,
   onSpeaking,
 }: {
   width: number;
   text: string;
   instant?: boolean;
+  msPerChar?: number;
   onSpeaking?: (speaking: boolean) => void;
 }) {
   const c = useColors();
@@ -94,11 +107,15 @@ function LiveCaption({
           prev.current.count = i + 1;
         }, t),
       );
-      t += Math.min(WORD_MS, 2600 / Math.max(list.length, 1)) + (/[,.?!]$/.test(w) ? 120 : 0);
+      // Com o ritmo da voz (msPerChar), cada palavra dura o que a voz leva para dizê-la; sem
+      // ele (legenda de exemplo), um passo fixo.
+      t += msPerChar
+        ? (w.length + 1) * msPerChar + (/[,.?!]$/.test(w) ? 90 : 0)
+        : Math.min(WORD_MS, 2600 / Math.max(list.length, 1)) + (/[,.?!]$/.test(w) ? 120 : 0);
     }
     timers.push(setTimeout(() => speaking.current?.(false), t));
     return () => timers.forEach(clearTimeout);
-  }, [text, instant, phrase]);
+  }, [text, instant, phrase, msPerChar]);
   return (
     <Animated.View style={[styles.line, { width }]} pointerEvents="none">
       {words.map((w, i) => (

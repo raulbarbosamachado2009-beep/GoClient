@@ -15,6 +15,9 @@ probe() {
   adb shell top -H -b -n 1 -m 12 -p "$pid" | tail -14 | tee "$O/$1-top.txt"
   adb shell dumpsys gfxinfo $P | grep -E "Total frames|Janky" | tee "$O/$1-gfx.txt"
 }
+adb shell settings put global hide_error_dialogs 1
+adb shell settings put global anr_show_background 0
+adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher >/dev/null 2>&1 || true
 SIZE=$(adb shell wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p' | tail -1)
 W=${SIZE% *}
 H=${SIZE#* }

@@ -112,7 +112,14 @@ export function LucasIsland({
             {heardLine}
           </Text>
         )}
-        {wide && <HavenaCaption width={290 * u} text={text} instant={userLine} />}
+        {wide && (
+          <HavenaCaption
+            width={290 * u}
+            text={text}
+            instant={userLine}
+            msPerChar={live && !userLine ? session.captionPace : undefined}
+          />
+        )}
         {wide && options && (
           <View style={[styles.options, { gap: 8 * u }]}>
             {options.map((o) => (
@@ -154,7 +161,12 @@ export function LucasIsland({
         <LucasCloud size={176} state={state} />
       </Pressable>
       <View style={styles.caption}>
-        <HavenaCaption width={CAPTION_W} text={text} instant={userLine} />
+        <HavenaCaption
+          width={CAPTION_W}
+          text={text}
+          instant={userLine}
+          msPerChar={live && !userLine ? session.captionPace : undefined}
+        />
       </View>
       {options && (
         <View style={styles.options}>

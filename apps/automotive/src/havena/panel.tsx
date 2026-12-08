@@ -152,6 +152,7 @@ export function HavenaPanel({
               width={CAPTION_PHONE}
               text={text}
               instant={userLine}
+              msPerChar={live && !userLine ? session.captionPace : undefined}
               onSpeaking={(on, mood) => !live && demoSpeaking(on, mood)}
             />
           </View>
@@ -200,6 +201,7 @@ export function HavenaPanel({
                 width={CAPTION}
                 text={text}
                 instant={userLine}
+                msPerChar={live && !userLine ? session.captionPace : undefined}
                 onSpeaking={(on, mood) => !live && demoSpeaking(on, mood)}
               />
               {confirm}

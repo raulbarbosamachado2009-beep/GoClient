@@ -3,6 +3,7 @@ import * as Speech from 'expo-speech';
 import { Platform } from 'react-native';
 import { readingMs, voiceRepliesPref } from '../settings/prefs';
 import { lucasLog } from './log';
+import { splitSpeech } from './speech-chunks';
 
 /**
  * Voz do Lucas (síntese do próprio aparelho; a voz gerada por IA vem depois). Para a fala
@@ -64,7 +65,16 @@ let current: (() => void) | null = null;
  */
 export function say(
   text: string,
-  handlers: { onStart: () => void; onDone: () => void; onStopped: () => void },
+  handlers: {
+    onStart: () => void;
+    onDone: () => void;
+    onStopped: () => void;
+    /**
+     * A voz chegou a um pedaço da fala: `sofar` é tudo o que já foi dito até o fim dele e
+     * `part` só o pedaço. A legenda mostra o texto por aqui, junto com a voz.
+     */
+    onProgress?: (sofar: string, part: string) => void;
+  },
 ) {
   stopVoice();
   const my = ++token;
@@ -86,6 +96,7 @@ export function say(
   if (!voiceRepliesPref.get()) {
     started = true;
     handlers.onStart();
+    handlers.onProgress?.(text, text);
     stall = setTimeout(() => finish(handlers.onDone), readingMs(text));
     return;
   }
@@ -115,27 +126,41 @@ export function say(
       },
       withVoice ? STALL_MS : STALL_DEFAULT_MS,
     );
-    Speech.speak(text, {
-      language: 'pt-BR',
-      voice: withVoice ? voiceId : undefined,
-      pitch,
-      // Um pouco mais rápida que o normal: respostas curtas, ditas dirigindo.
-      rate: 1.05,
-      onStart: () => {
-        if (!live(a)) return;
-        started = true;
-        if (stall) clearTimeout(stall);
-        handlers.onStart();
-      },
-      onDone: () => finish(handlers.onDone, a),
-      onStopped: () => finish(handlers.onStopped, a),
-      onError: (e) => {
-        if (!live(a)) return;
-        lucasLog('erro do motor de voz', String(e?.message ?? e));
-        if (!started) retry();
-        else finish(handlers.onDone, a);
-      },
-    });
+    // Pedaços curtos: o primeiro começa mais cedo e os outros entram na fila do motor de voz
+    // assim que o primeiro toca. A legenda acompanha cada pedaço (onProgress).
+    const parts = splitSpeech(text);
+    const speakPart = (k: number) => {
+      const last = k === parts.length - 1;
+      Speech.speak(parts[k] as string, {
+        language: 'pt-BR',
+        voice: withVoice ? voiceId : undefined,
+        pitch,
+        // Um pouco mais rápida que o normal: respostas curtas, ditas dirigindo.
+        rate: 1.05,
+        onStart: () => {
+          if (!live(a)) return;
+          if (k === 0) {
+            started = true;
+            if (stall) clearTimeout(stall);
+            handlers.onStart();
+          }
+          handlers.onProgress?.(parts.slice(0, k + 1).join(' '), parts[k] as string);
+          // Primeiro pedaço tocando: os outros entram na fila do motor de voz.
+          if (k === 0) for (let j = 1; j < parts.length; j++) speakPart(j);
+        },
+        onDone: () => {
+          if (last) finish(handlers.onDone, a);
+        },
+        onStopped: () => finish(handlers.onStopped, a),
+        onError: (e) => {
+          if (!live(a)) return;
+          lucasLog('erro do motor de voz', String(e?.message ?? e));
+          if (!started) retry();
+          else finish(handlers.onDone, a);
+        },
+      });
+    };
+    speakPart(0);
   };
   // A primeira fala espera a voz masculina ser escolhida (é rápido; só acontece uma vez).
   if (Platform.OS === 'web') go(false);

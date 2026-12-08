@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import { CLIENTS, DEMO, type MockClient } from '../mocks/data';
 import {
+  addFavorite,
   editRecent,
   type FixedSlot,
   type PlacesState,
@@ -34,9 +35,10 @@ let state: PlacesState = DEMO
       },
       school: null,
       work: null,
+      favorites: [],
       recent: demoRecent(),
     }
-  : { home: null, school: null, work: null, recent: [] };
+  : { home: null, school: null, work: null, favorites: [], recent: [] };
 
 const listeners = new Set<() => void>();
 
@@ -55,6 +57,7 @@ if (Platform.OS !== 'web')
         home: saved.home ?? null,
         school: saved.school ?? null,
         work: saved.work ?? null,
+        favorites: Array.isArray(saved.favorites) ? saved.favorites : [],
         recent: Array.isArray(saved.recent) ? saved.recent : [],
       };
       for (const l of listeners) l();
@@ -92,6 +95,16 @@ export function noteRecent(p: Omit<SavedPlace, 'id'> & { id?: string }) {
 }
 
 export const places = {
+  /** Favorito novo, com o nome que a pessoa deu (aparece ao lado de Casa, Escola e Trabalho). */
+  addFavorite: (p: { title: string; address: string; phone?: string; ref?: string }) =>
+    set({
+      ...state,
+      favorites: addFavorite(state.favorites ?? [], p, `fav:${Date.now().toString(36)}`),
+    }),
+  editFavorite: (id: string, patch: { title?: string; address?: string }) =>
+    set({ ...state, favorites: editRecent(state.favorites ?? [], id, patch) }),
+  removeFavorite: (id: string) =>
+    set({ ...state, favorites: removeRecent(state.favorites ?? [], id) }),
   edit: (id: string, patch: { title?: string; address?: string }) =>
     set({ ...state, recent: editRecent(state.recent, id, patch) }),
   remove: (id: string) => set({ ...state, recent: removeRecent(state.recent, id) }),
@@ -110,6 +123,10 @@ export const places = {
         : null,
     }),
 };
+
+/** Nome de quem está recebendo o endereço escolhido na busca (Casa, Escola, Trabalho ou novo). */
+export const slotLabel = (slot: FixedSlot | 'new') =>
+  slot === 'new' ? 'o novo favorito' : FIXED_LABEL[slot];
 
 export const FIXED_LABEL: Record<FixedSlot, string> = {
   home: 'Casa',
