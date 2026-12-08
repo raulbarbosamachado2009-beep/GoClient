@@ -1,0 +1,14 @@
+200%cpu   7%user   0%nice  93%sys  19%idle   0%iow   0%irq   0%sirq  81%host
+  TID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ THREAD          PROCESS
+ 3237 u0_a192      10 -10  34G 213M 129M R 37.0   8.6   1:13.22 RenderThread    com.goclient.automotive
+ 6567 u0_a192      20   0  34G 213M 129M S  0.0   8.6   0:00.08 Thread-11       com.goclient.automotive
+ 6565 u0_a192       4 -16  34G 213M 129M S  0.0   8.6   0:00.00 AudioRecord     com.goclient.automotive
+ 6269 u0_a192      20   0  34G 213M 129M S  0.0   8.6   0:00.00 pool-6-thread-1 com.goclient.automotive
+ 4330 u0_a192      20   0  34G 213M 129M S  0.0   8.6   0:00.00 binder:3083_10  com.goclient.automotive
+ 4216 u0_a192      20   0  34G 213M 129M S  0.0   8.6   0:00.00 binder:3083_F   com.goclient.automotive
+ 4182 u0_a192      20   0  34G 213M 129M S  0.0   8.6   0:00.00 ThreadPoolForeg com.goclient.automotive
+ 4181 u0_a192      20   0  34G 213M 129M S  0.0   8.6   0:00.04 binder:3083_E   com.goclient.automotive
+ 3991 u0_a192      20   0  34G 213M 129M S  0.0   8.6   0:00.06 binder:3083_D   com.goclient.automotive
+ 3897 u0_a192      20   0  34G 213M 129M S  0.0   8.6   0:00.01 binder:3083_C   com.goclient.automotive
+ 3870 u0_a192      20   0  34G 213M 129M S  0.0   8.6   0:00.03 binder:3083_B   com.goclient.automotive
+ 3860 u0_a192      20   0  34G 213M 129M S  0.0   8.6   0:00.00 pool-3-thread-1 com.goclient.automotive
