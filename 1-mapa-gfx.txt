@@ -1,0 +1,3 @@
+Total frames rendered: 746
+Janky frames: 738 (98.93%)
+Janky frames (legacy): 745 (99.87%)

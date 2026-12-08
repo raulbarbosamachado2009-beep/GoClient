@@ -1,0 +1,14 @@
+200%cpu  50%user  25%nice  93%sys  68%idle   0%iow   7%irq   0%sirq  93%host
+  TID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ THREAD          PROCESS
+ 4004 u0_a192      10 -10  34G 236M 150M R 32.1   9.5   0:14.11 RenderThread    com.goclient.automotive
+ 3937 u0_a192      10 -10  34G 236M 150M S  3.5   9.5   0:02.04 ient.automotive com.goclient.automotive
+ 4921 u0_a192      20   0  34G 236M 150M S  0.0   9.5   0:00.18 Thread-14       com.goclient.automotive
+ 4916 u0_a192       4 -16  34G 236M 150M S  0.0   9.5   0:00.00 AudioRecord     com.goclient.automotive
+ 4693 u0_a192      20   0  34G 236M 150M S  0.0   9.5   0:00.01 binder:3937_10  com.goclient.automotive
+ 4589 u0_a192      20   0  34G 236M 150M S  0.0   9.5   0:00.01 binder:3937_F   com.goclient.automotive
+ 4575 u0_a192      20   0  34G 236M 150M S  0.0   9.5   0:00.01 binder:3937_E   com.goclient.automotive
+ 4574 u0_a192      20   0  34G 236M 150M S  0.0   9.5   0:00.01 binder:3937_D   com.goclient.automotive
+ 4573 u0_a192      20   0  34G 236M 150M S  0.0   9.5   0:00.01 binder:3937_C   com.goclient.automotive
+ 4568 u0_a192      20   0  34G 236M 150M S  0.0   9.5   0:00.02 binder:3937_B   com.goclient.automotive
+ 4567 u0_a192      20   0  34G 236M 150M S  0.0   9.5   0:00.00 binder:3937_A   com.goclient.automotive
+ 4554 u0_a192      20   0  34G 236M 150M S  0.0   9.5   0:00.01 binder:3937_9   com.goclient.automotive
