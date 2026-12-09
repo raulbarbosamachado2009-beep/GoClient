@@ -1,0 +1,14 @@
+200%cpu  27%user  40%nice  97%sys   7%idle   0%iow   0%irq   0%sirq  30%host
+  TID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ THREAD          PROCESS
+ 3169 u0_a192      10 -10  34G 190M 116M R 50.0   7.6   0:32.32 RenderThread    com.goclient.automotive
+ 4853 u0_a192      20   0  34G 190M 116M S  0.0   7.6   0:00.11 Thread-9        com.goclient.automotive
+ 4849 u0_a192       4 -16  34G 190M 116M S  0.0   7.6   0:00.00 AudioRecord     com.goclient.automotive
+ 4750 u0_a192      20   0  34G 190M 116M S  0.0   7.6   0:00.00 binder:3020_10  com.goclient.automotive
+ 4534 u0_a192      20   0  34G 190M 116M S  0.0   7.6   0:00.01 binder:3020_F   com.goclient.automotive
+ 4440 u0_a192      20   0  34G 190M 116M S  0.0   7.6   0:00.00 binder:3020_E   com.goclient.automotive
+ 4410 u0_a192      20   0  34G 190M 116M S  0.0   7.6   0:00.00 binder:3020_D   com.goclient.automotive
+ 4161 u0_a192      20   0  34G 190M 116M S  0.0   7.6   0:00.00 ThreadPoolForeg com.goclient.automotive
+ 4126 u0_a192      20   0  34G 190M 116M S  0.0   7.6   0:00.00 pool-3-thread-1 com.goclient.automotive
+ 4104 u0_a192      20   0  34G 190M 116M S  0.0   7.6   0:00.01 binder:3020_C   com.goclient.automotive
+ 3989 u0_a192      20   0  34G 190M 116M S  0.0   7.6   0:00.00 InteractionJank com.goclient.automotive
+ 3988 u0_a192      20   0  34G 190M 116M S  0.0   7.6   0:00.00 InsetsAnimation com.goclient.automotive
