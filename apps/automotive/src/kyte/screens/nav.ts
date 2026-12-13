@@ -12,7 +12,6 @@ export const SECTIONS: { key: Section; label: string; icon: string }[] = [
   { key: 'produtos', label: 'Produtos', icon: 'cube-outline' },
   { key: 'clientes', label: 'Clientes', icon: 'people-outline' },
   { key: 'historico', label: 'Histórico', icon: 'receipt-outline' },
-  { key: 'completo', label: 'Kyte completo', icon: 'open-outline' },
 ];
 
 /** Telas por cima de uma seção (detalhes). */

@@ -540,7 +540,10 @@ export function ExploreSheet() {
     mapNav({ rota: 'cliente', id });
   };
   // Casa/Trabalho sendo definido: a busca escolhe o endereço em vez de traçar a rota.
+  const [rowW, setRowW] = useState(0);
   const [assign, setAssign] = useState<AssignSlot | null>(null);
+  // Cartões Clientes | Rotas | Lugares: os dois primeiros ocupam a largura, o terceiro espia à direita.
+  const cardW = rowW ? Math.round((rowW - spacing[3]) / 2 - 14) : 150;
   // "+ Criar": lugar já escolhido na busca, esperando o nome (pedido de 08/12/2026).
   const [draft, setDraft] = useState<{ address: string; phone?: string; ref?: string } | null>(
     null,
@@ -930,8 +933,18 @@ export function ExploreSheet() {
             {/* Redesenho de 02/12/2026 (mesmo padrão da multimídia): "Para onde vamos?" com
                 os dois cartões grandes (Clientes e Rotas), depois Casa/Trabalho e os recentes.
                 A lista de clientes com as tags de região abre pelo cartão Clientes. */}
-            <View style={styles.destRow}>
+            <View
+              onLayout={(e) => setRowW(e.nativeEvent.layout.width)}
+              style={{ alignSelf: 'stretch' }}
+            />
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.destScroll}
+              contentContainerStyle={styles.destRow}
+            >
               <DestCard
+                width={cardW}
                 icon="person"
                 color={c.accent}
                 title="Clientes"
@@ -939,6 +952,7 @@ export function ExploreSheet() {
                 onPress={openClients}
               />
               <DestCard
+                width={cardW}
                 icon="map"
                 color={c.success}
                 title="Rotas"
@@ -949,15 +963,15 @@ export function ExploreSheet() {
                 }
                 onPress={openHub}
               />
-            </View>
-            <DestCard
-              wide
-              icon="location"
-              color="#FF375F"
-              title="Lugares"
-              sub="Recentes e próximos"
-              onPress={openPlaces}
-            />
+              <DestCard
+                width={cardW}
+                icon="location"
+                color="#FF375F"
+                title="Lugares"
+                sub="Recentes e próximos"
+                onPress={openPlaces}
+              />
+            </ScrollView>
             <Favorites
               title="Favoritos"
               showRoute={false}
@@ -1594,9 +1608,9 @@ function DestCard({
   title,
   sub,
   onPress,
-  wide = false,
+  width,
 }: {
-  wide?: boolean;
+  width?: number;
   icon: IconName;
   color: string;
   title: string;
@@ -1610,7 +1624,11 @@ function DestCard({
       accessibilityLabel={`${title}, ${sub}`}
       onPress={onPress}
       scaleTo={0.97}
-      style={[styles.dest, wide && styles.destWide, { backgroundColor: c.fill }]}
+      style={[
+        styles.dest,
+        width ? { flexGrow: 0, flexShrink: 0, flexBasis: width, width } : null,
+        { backgroundColor: c.fill },
+      ]}
     >
       <View style={[styles.destIcon, { backgroundColor: color }]}>
         <Icon name={icon} size={36} color="#FFFFFF" />
@@ -1887,22 +1905,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   quickRow: { flexDirection: 'row', gap: spacing[3] },
-  destRow: { flexDirection: 'row', gap: spacing[3], marginTop: spacing[2] },
+  destScroll: { marginTop: spacing[2], flexGrow: 0, alignSelf: 'stretch' },
+  destRow: { flexDirection: 'row', gap: spacing[3] },
   dest: {
     flex: 1,
     borderRadius: SHEET_INNER,
     padding: spacing[5],
     gap: spacing[5],
-  },
-  destWide: {
-    flexGrow: 0,
-    flexShrink: 0,
-    flexBasis: 'auto',
-    marginTop: spacing[3],
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[5],
-    paddingVertical: spacing[4],
   },
   destIcon: {
     width: 68,
