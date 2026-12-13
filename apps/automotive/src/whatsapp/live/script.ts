@@ -439,6 +439,68 @@ export const WHATSAPP_LIVE_SCRIPT = String.raw`
       fire(s);
       return true;
     },
+    stickers: async function () {
+      var f = $('#main footer');
+      var open = icon(['expressions', 'emoji-panel', 'sticker', 'sticker-panel', 'wds-ic-sticker'], f) || label(/emoji|figurinha|sticker|gif/i, f);
+      if (!open) return false;
+      fire(open);
+      var tab = await waitFor(function () { return label(/^(figurinhas?|stickers?)$/i, f) || label(/figurinha|sticker/i, $('#main footer') || document); }, 1500);
+      if (tab) { fire(tab); await sleep(500); }
+      // Raiz do painel: o menor elemento que contém as figurinhas visíveis.
+      var imgs = function () {
+        return $$('img', $('#main footer') ? $('#main footer').parentElement : document).filter(function (i) {
+          var src = i.getAttribute('src') || '';
+          var r = i.getBoundingClientRect();
+          return (src.indexOf('blob:') === 0 || src.indexOf('data:') === 0) && r.width >= 40 && r.height >= 40 && r.width <= 160 && !i.closest('[data-id]');
+        });
+      };
+      var found = await waitFor(function () { var l = imgs(); return l.length ? l : null; }, 2500);
+      if (!found) return false;
+      var thumb = function (img) {
+        try {
+          var c = document.createElement('canvas');
+          c.width = 96; c.height = 96;
+          var g = c.getContext('2d');
+          var k = Math.min(96 / img.naturalWidth, 96 / img.naturalHeight);
+          var w = img.naturalWidth * k, h = img.naturalHeight * k;
+          g.drawImage(img, (96 - w) / 2, (96 - h) / 2, w, h);
+          return c.toDataURL('image/webp', 0.8);
+        } catch (e) { return ''; }
+      };
+      var read = function () {
+        var out = [];
+        imgs().slice(0, 60).forEach(function (img, n) {
+          var id = 'st' + Date.now() + '_' + n;
+          img.setAttribute('data-gc-st', id);
+          var uri = thumb(img);
+          if (uri) out.push({ id: id, uri: uri });
+        });
+        return out;
+      };
+      var data = { recent: [], favorites: [], packs: [] };
+      var grab = async function (re, key, title) {
+        var b = label(re, $('#main footer') ? $('#main footer').parentElement : document);
+        if (!b) return;
+        fire(b);
+        await sleep(450);
+        var list = read();
+        if (key === 'packs') data.packs.push({ id: 'pk' + data.packs.length, title: title, items: list });
+        else data[key] = list;
+      };
+      await grab(/recentes|recent/i, 'recent');
+      await grab(/favorit|starred/i, 'favorites');
+      // O que está na tela agora (a primeira aba do painel) vira o pacote "Figurinhas".
+      if (!data.recent.length && !data.favorites.length) data.packs.push({ id: 'pk0', title: 'Figurinhas', items: read() });
+      post({ type: 'wa-stickers', data: data });
+      return true;
+    },
+    sendSticker: async function (c) {
+      var img = $('[data-gc-st="' + String(c.id).replace(/"/g, '') + '"]');
+      if (!img) return false;
+      fire(up(img));
+      await sleep(300);
+      return true;
+    },
     voiceStart: async function () {
       var f = $('#main footer');
       var b = icon(['ptt', 'mic-outlined', 'ptt-outline', 'wds-ic-mic'], f) || label(/mensagem de voz|voice message|gravar|record/i, f);

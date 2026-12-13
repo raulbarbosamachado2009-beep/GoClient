@@ -142,6 +142,7 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
   };
 
   const q = norm(query.trim());
+  const matchingRoutes = q ? stops.saved.filter((r) => norm(r.name).includes(q)) : [];
   const results: MockClient[] = q
     ? CLIENTS.filter((x) => norm(`${x.tradeName} ${x.name} ${x.address} ${x.district}`).includes(q))
     : [];
@@ -333,6 +334,36 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
                   >
                     {q ? (
                       <>
+                        {/* Lugares: ruas, bairros, lojas... (pedido de 01/12/2026). */}
+                        <Text variant="title2" style={styles.section}>
+                          Lugares
+                        </Text>
+                        {placeSearch.places.length === 0 ? (
+                          <Text variant="body" tone="secondary">
+                            {placeSearch.loading || query.trim().length < 3
+                              ? 'Procurando lugares…'
+                              : 'Nenhum lugar encontrado.'}
+                          </Text>
+                        ) : (
+                          <OptionGroup outerRadius={OPEN.r} outerPadding={PAD}>
+                            {placeSearch.places.map((x, i) => (
+                              <OptionRow
+                                key={x.label}
+                                first={i === 0}
+                                big
+                                icon="location"
+                                title={x.title}
+                                sub={[x.distance, x.sub].filter(Boolean).join(' · ')}
+                                onPress={() => {
+                                  if (assign) return saveFixed(assign, { address: x.label });
+                                  hide();
+                                  stops.goPlace({ name: x.title, address: x.label });
+                                }}
+                              />
+                            ))}
+                          </OptionGroup>
+                        )}
+
                         <Text variant="title2" style={styles.section}>
                           Clientes
                         </Text>
@@ -363,30 +394,29 @@ export function CarSearch({ maxHeight }: { maxHeight: number }) {
                           </OptionGroup>
                         )}
 
-                        {/* Lugares: ruas, bairros, lojas... (pedido de 01/12/2026). */}
                         <Text variant="title2" style={styles.section}>
-                          Lugares
+                          Rotas
                         </Text>
-                        {placeSearch.places.length === 0 ? (
+                        {matchingRoutes.length === 0 ? (
                           <Text variant="body" tone="secondary">
-                            {placeSearch.loading || query.trim().length < 3
-                              ? 'Procurando lugares…'
-                              : 'Nenhum lugar encontrado.'}
+                            Nenhuma rota encontrada.
                           </Text>
                         ) : (
                           <OptionGroup outerRadius={OPEN.r} outerPadding={PAD}>
-                            {placeSearch.places.map((x, i) => (
+                            {matchingRoutes.map((r, i) => (
                               <OptionRow
-                                key={x.label}
+                                key={r.id}
                                 first={i === 0}
                                 big
-                                icon="location"
-                                title={x.title}
-                                sub={[x.distance, x.sub].filter(Boolean).join(' · ')}
+                                icon="map"
+                                title={r.name}
+                                sub={`${r.ids.length + r.stops.length} ${
+                                  r.ids.length + r.stops.length === 1 ? 'parada' : 'paradas'
+                                } · ${r.when}`}
                                 onPress={() => {
-                                  if (assign) return saveFixed(assign, { address: x.label });
-                                  hide();
-                                  stops.goPlace({ name: x.title, address: x.label });
+                                  setPick(r.id);
+                                  setQuery('');
+                                  setView('routes');
                                 }}
                               />
                             ))}

@@ -130,3 +130,91 @@ export function usePlaceSearch(query: string): { places: PlaceResult[]; loading:
   }, [text]);
   return { places, loading };
 }
+
+/**
+ * Categorias da tela "Lugares" (pedido de 13/12/2026): o que há perto do carro. Cada uma é uma
+ * busca de texto no mesmo serviço da busca digitada, já ordenada pela posição do carro.
+ */
+export const PLACE_CATEGORIES = [
+  { id: 'fuel', label: 'Combustível', icon: 'speedometer', query: 'posto de combustível' },
+  { id: 'food', label: 'Restaurantes', icon: 'restaurant', query: 'restaurante' },
+  { id: 'cafe', label: 'Cafés', icon: 'cafe', query: 'cafeteria' },
+  { id: 'pharmacy', label: 'Farmácias', icon: 'medkit', query: 'farmácia' },
+  { id: 'market', label: 'Mercados', icon: 'cart', query: 'supermercado' },
+  { id: 'parking', label: 'Estacionamento', icon: 'car', query: 'estacionamento' },
+] as const;
+export type PlaceCategoryId = (typeof PLACE_CATEGORIES)[number]['id'];
+
+/** Preview (sem mapa real): alguns lugares de exemplo por categoria, em Campinas. */
+const PREVIEW_NEARBY: Record<PlaceCategoryId, readonly (readonly [string, string, string])[]> = {
+  fuel: [
+    ['Posto Ipiranga Cambuí', 'Av. Norte-Sul, Cambuí, Campinas, SP', '0,6 km'],
+    ['Shell Select Taquaral', 'Av. Dr. Heitor Penteado, Taquaral, Campinas, SP', '2,1 km'],
+    ['Posto BR Centro', 'Rua Barão de Jaguara, Centro, Campinas, SP', '2,4 km'],
+  ],
+  food: [
+    ['Cantina do Cambuí', 'Rua Coronel Quirino, Cambuí, Campinas, SP', '0,8 km'],
+    ['Churrascaria Gaúcha', 'Av. Júlio de Mesquita, Cambuí, Campinas, SP', '1,3 km'],
+    ['Pizzaria Napoli', 'Rua 13 de Maio, Centro, Campinas, SP', '2,7 km'],
+  ],
+  cafe: [
+    ['Café Cultura', 'Rua Coronel Quirino, Cambuí, Campinas, SP', '0,9 km'],
+    ['Padaria Santa Clara', 'Av. Brasil, Guanabara, Campinas, SP', '1,9 km'],
+  ],
+  pharmacy: [
+    ['Drogaria São Paulo', 'Av. Norte-Sul, Cambuí, Campinas, SP', '0,5 km'],
+    ['Farmácia Pague Menos', 'Rua Barão de Jaguara, Centro, Campinas, SP', '2,5 km'],
+  ],
+  market: [
+    ['Supermercado Dalben', 'Rua Coronel Quirino, Cambuí, Campinas, SP', '1,0 km'],
+    ['Pão de Açúcar Cambuí', 'Av. Júlio de Mesquita, Cambuí, Campinas, SP', '1,2 km'],
+  ],
+  parking: [
+    ['Estacionamento Centro', 'Rua 13 de Maio, Centro, Campinas, SP', '2,6 km'],
+    ['Estacionamento Cambuí', 'Rua Coronel Quirino, Cambuí, Campinas, SP', '0,9 km'],
+  ],
+};
+
+/** Lugares de uma categoria perto do carro (`null` = nada escolhido, lista vazia). */
+export function useNearbyPlaces(id: PlaceCategoryId | null): {
+  places: PlaceResult[];
+  loading: boolean;
+} {
+  const [places, setPlaces] = useState<PlaceResult[]>([]);
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    const cat = PLACE_CATEGORIES.find((x) => x.id === id);
+    if (!cat) {
+      setPlaces([]);
+      setLoading(false);
+      return;
+    }
+    if (!MAPS_ENABLED) {
+      setPlaces(
+        PREVIEW_NEARBY[cat.id].map(([title, label, distance]) => ({
+          title,
+          sub: label.split(', ').slice(1).join(', '),
+          label: `${title}, ${label}`,
+          distance,
+        })),
+      );
+      setLoading(false);
+      return;
+    }
+    let alive = true;
+    setLoading(true);
+    searchPlaces(cat.query, getLastPosition(), 8)
+      .then((hits) => {
+        if (!alive) return;
+        setPlaces(
+          hits.map((h) => ({ ...splitPlace(h.label), label: h.label, distance: km(h.km) })),
+        );
+      })
+      .catch(() => alive && setPlaces([]))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+  return { places, loading };
+}

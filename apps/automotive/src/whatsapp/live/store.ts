@@ -45,13 +45,21 @@ interface RawChat {
   messages: RawMsg[];
 }
 
+/** Figurinhas lidas do painel do WhatsApp Web (imagens pequenas em data URL). */
+export interface LiveStickerData {
+  recent: { id: string; uri: string }[];
+  favorites: { id: string; uri: string }[];
+  packs: { id: string; title: string; items: { id: string; uri: string }[] }[];
+}
+
 export type LiveMessage =
   | { type: 'wa-state'; logged: boolean }
   | { type: 'wa-qr'; data: string }
   | { type: 'wa-list'; chats: RawRow[] }
   | { type: 'wa-chat'; chat: RawChat | null }
   | { type: 'wa-done'; seq: number; ok: boolean; err?: string }
-  | { type: 'wa-level'; level: number };
+  | { type: 'wa-level'; level: number }
+  | { type: 'wa-stickers'; data: LiveStickerData };
 
 export interface LiveState {
   /** null = ainda abrindo o WhatsApp Web. */
@@ -145,6 +153,8 @@ export type LiveCommand =
   | { cmd: 'delete'; id: string; everyone: boolean }
   | { cmd: 'edit'; id: string; text: string }
   | { cmd: 'forward'; id: string; to: string[] }
+  | { cmd: 'stickers' }
+  | { cmd: 'sendSticker'; id: string }
   | { cmd: 'voiceStart' }
   | { cmd: 'voiceCancel' }
   | { cmd: 'voiceSend' }
@@ -191,6 +201,35 @@ export async function liveForward(
   return ok;
 }
 
+/* ---------------- Figurinhas ---------------- */
+
+let stickerData: LiveStickerData | null = null;
+let stickerLoading = false;
+const stickerListeners = new Set<() => void>();
+const stickerSub = (l: () => void) => {
+  stickerListeners.add(l);
+  return () => stickerListeners.delete(l);
+};
+const stickerSnap = () => `${stickerLoading}:${stickerData ? 1 : 0}:${stickerVersion}`;
+let stickerVersion = 0;
+
+/** Pede ao WhatsApp Web as figurinhas (recentes, favoritas e pacotes). */
+export async function loadLiveStickers(): Promise<boolean> {
+  stickerLoading = true;
+  for (const l of stickerListeners) l();
+  const ok = await liveCmd({ cmd: 'stickers' });
+  if (!ok) {
+    stickerLoading = false;
+    for (const l of stickerListeners) l();
+  }
+  return ok;
+}
+
+export function useLiveStickers() {
+  useSyncExternalStore(stickerSub, stickerSnap, stickerSnap);
+  return { data: stickerData, loading: stickerLoading };
+}
+
 /** Liga/desliga a leitura da conversa aberta (fora do WhatsApp só a lista, para os avisos). */
 export function setLiveActive(on: boolean) {
   inject?.(`window.__gcLiveActive && window.__gcLiveActive(${on}); true;`);
@@ -234,6 +273,12 @@ export function handleLiveMessage(m: { type: string }): boolean {
       waiting.get(x.seq)?.(x.ok);
       waiting.delete(x.seq);
       return true;
+    case 'wa-stickers':
+      stickerData = x.data;
+      stickerVersion += 1;
+      stickerLoading = false;
+      for (const l of stickerListeners) l();
+      return true;
     case 'wa-level':
       level = x.level;
       for (const l of levelListeners) l(level);
@@ -245,6 +290,8 @@ export function handleLiveMessage(m: { type: string }): boolean {
 
 /** A janela foi recriada (ou fechou): volta ao "abrindo". */
 export function resetLive() {
+  stickerData = null;
+  stickerLoading = false;
   rows = [];
   chat = null;
   state = { logged: null, qr: '', chats: [], contacts: [], open: null };

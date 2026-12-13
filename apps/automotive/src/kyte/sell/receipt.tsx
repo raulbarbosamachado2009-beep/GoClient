@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, Switch, View } from 'react-native';
 import type { PairedDevice } from '../../../modules/bt-printer';
-import { useSystemInsets, useTabBarSpace } from '../../layout/form-factor';
+import { useTabBarSpace } from '../../layout/form-factor';
 import { Swap } from '../../ui/motion';
 import { Touchable } from '../../ui/primitives';
 import { Spinner } from '../../ui/spinner';
@@ -16,7 +16,7 @@ import {
   usePrinter,
 } from '../print/printer';
 import { saveReceiptPdf } from '../print/save-pdf';
-import { Header, type IconName, KIcon, KY, Text, useKySize } from '../ui';
+import { Header, type IconName, KIcon, KY, Text, useKySize, useKyteTop } from '../ui';
 import { KyteButton, OptionLine } from './parts';
 import { ReceiptShare } from './receipt-share';
 
@@ -68,7 +68,7 @@ function ReceiptView({
 }) {
   const s = useKySize();
   const tab = useTabBarSpace();
-  const top = useSystemInsets().top;
+  const top = useKyteTop();
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [printing, setPrinting] = useState(false);
   const [savingPdf, setSavingPdf] = useState(false);

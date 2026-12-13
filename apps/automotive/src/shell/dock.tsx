@@ -68,7 +68,10 @@ export function Dock() {
   const c = useColors();
   const pathname = usePathname();
   const router = useRouter();
-  const { covered } = usePrototype();
+  const { covered: typing, immersive } = usePrototype();
+  // Dentro de uma conversa do WhatsApp o menu some (a conversa fica em tela cheia). O WhatsApp
+  // fica aberto por trás nas outras abas: lá o menu volta.
+  const covered = typing || (immersive && pathname.startsWith('/whatsapp'));
   const hide = useSpring(covered ? 1 : 0, { damping: 26, stiffness: 240 });
   const tab = TABS.find((t) => pathname.startsWith(t.match));
   const settings = pathname.startsWith('/configuracoes');

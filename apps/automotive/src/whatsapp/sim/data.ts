@@ -25,7 +25,7 @@ export interface SimMessage {
   /** Quem mandou, nos grupos. */
   from?: string;
   /** Anexo de exemplo (foto, documento, ligação, áudio ou localização). */
-  kind?: 'photo' | 'doc' | 'call' | 'audio' | 'location';
+  kind?: 'photo' | 'doc' | 'call' | 'audio' | 'location' | 'sticker';
   /** Linha de baixo do anexo (ex.: "PDF · 1 página"). */
   meta?: string;
   /** Resposta: a mensagem citada (quem mandou e o texto). */
@@ -38,6 +38,8 @@ export interface SimMessage {
   deleted?: boolean;
   /** Encaminhada de outra conversa. */
   forwarded?: boolean;
+  /** Figurinha: emoji (Preview) e cor do fundo. */
+  sticker?: { emoji?: string; bg?: string };
   /** Foto pequena da imagem (WhatsApp de verdade). */
   image?: string;
   /** Situação da mensagem enviada (WhatsApp de verdade). */

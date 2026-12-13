@@ -10,6 +10,7 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
+import { miniBottom, useDevice } from '../layout/device';
 import { useCornerFooter, usePhone, useSystemInsets, useTabBarSpace } from '../layout/form-factor';
 import { FONT, layout } from '../theme';
 import { Touchable } from '../ui/primitives';
@@ -120,6 +121,16 @@ export function KIcon({
 }
 
 /** Cabeçalho: ☰ (menu das seções) | título, e ações à direita. */
+/**
+ * Topo do conteúdo do Kyte no celular (pedido de 13/12/2026): logo abaixo da ilha pequena, não
+ * do espaço reservado para a ilha média, que deixava um vão grande entre ela e o título.
+ */
+export function useKyteTop() {
+  const top = useSystemInsets().top;
+  const device = useDevice();
+  return Math.min(top, Math.round((miniBottom(device) + 6) * (720 / 393)));
+}
+
 export function Header({
   title,
   onMenu,
@@ -135,7 +146,7 @@ export function Header({
 }) {
   const s = useKySize();
   // Celular: o cabeçalho começa embaixo da câmera (a tela vai de ponta a ponta).
-  const top = useSystemInsets().top;
+  const top = useKyteTop();
   const ink = dark ? '#FFFFFF' : KY.ink;
   return (
     <View

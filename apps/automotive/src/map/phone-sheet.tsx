@@ -32,6 +32,7 @@ import { SavedRoutes } from './saved-routes';
 import {
   Favorites,
   NewFavorite,
+  PlacesBrowser,
   type QuickClient,
   QuickClients,
   RecentPlaces,
@@ -39,7 +40,7 @@ import {
 import { shareMyLocation } from './share-host';
 import { DraggedContext, REORDER_HANDLE, SheetLock, Tap } from './sheet-context';
 import { Situation } from './situation';
-import { type ExternalStop, isPlace, useStops } from './stops';
+import { type ExternalStop, isPlace, type SavedRoute, useStops } from './stops';
 
 /**
  * Aba puxável do Mapa no celular (referência: Apple Maps). Três alturas: recolhida (só a
@@ -550,7 +551,7 @@ export function ExploreSheet() {
   const sheet = useRef<SheetController | null>(null);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   // Busca livre ou lista de clientes (atalho "Clientes"), as duas dentro da própria aba.
-  const [mode, setMode] = useState<'search' | 'clients' | null>(null);
+  const [mode, setMode] = useState<'search' | 'clients' | 'places' | null>(null);
   const searching = mode !== null;
   const setSearching = (on: boolean) => setMode(on ? 'search' : null);
   const [query, setQuery] = useState('');
@@ -569,6 +570,7 @@ export function ExploreSheet() {
   // "Rotas": montar uma nova ou começar uma já montada.
   const [hub, setHub] = useState(false);
   const [hubPicked, setHubPicked] = useState(false);
+  const [hubPick, setHubPick] = useState<string | undefined>();
   // Trocar de conteúdo (atalhos → rota do dia / clientes) tem transição: o atual sai
   // deslizando e o novo entra pelo outro lado.
   const swap = useSwap();
@@ -589,6 +591,7 @@ export function ExploreSheet() {
     });
   };
   const closeHub = () => {
+    setHubPick(undefined);
     swap.run(-1, () => setHub(false));
     sheet.current?.snap(1);
   };
@@ -597,6 +600,15 @@ export function ExploreSheet() {
     swap.run(1, () => {
       setPlanning(false);
       setMode('clients');
+      setNotice(null);
+    });
+  };
+  // "Lugares": favoritos, recentes e o que há perto (pedido de 13/12/2026).
+  const openPlaces = () => {
+    sheet.current?.snap(2);
+    swap.run(1, () => {
+      setPlanning(false);
+      setMode('places');
       setNotice(null);
     });
   };
@@ -691,6 +703,13 @@ export function ExploreSheet() {
     sheet.current?.snap(0);
   };
   const q = normalize(query.trim());
+  const matchingRoutes = q ? stops.saved.filter((r) => normalize(r.name).includes(q)) : [];
+  // Rota achada na busca: abre "Começar rota?" dela.
+  const openRoute = (id: string) => {
+    Keyboard.dismiss();
+    setHubPick(id);
+    openHub();
+  };
   const results = CLIENTS.filter(
     (x) =>
       (!region || x.region === region) &&
@@ -721,7 +740,11 @@ export function ExploreSheet() {
               <TextInput
                 ref={input}
                 value={query}
-                onChangeText={setQuery}
+                onChangeText={(t) => {
+                  setQuery(t);
+                  // Digitou na tela "Lugares": vira a busca normal.
+                  if (mode === 'places' && t.trim() !== '') setMode('search');
+                }}
                 placeholder={
                   assign
                     ? assign === 'new'
@@ -823,6 +846,7 @@ export function ExploreSheet() {
               </View>
             )}
             <SavedRoutes
+              initialPick={hubPick}
               onPickChange={setHubPicked}
               onBuild={openPlanner}
               outerRadius={SHEET_RADIUS}
@@ -834,6 +858,15 @@ export function ExploreSheet() {
             query={query}
             notice={notice}
             onPick={pickQuick}
+            groupStyle={[styles.card, { backgroundColor: c.fill }]}
+          />
+        ) : mode === 'places' ? (
+          <PlacesBrowser
+            onGo={goSaved}
+            onPickPlace={(p) => {
+              Keyboard.dismiss();
+              stops.goPlace({ name: p.title, address: p.label });
+            }}
             groupStyle={[styles.card, { backgroundColor: c.fill }]}
           />
         ) : searching ? (
@@ -882,6 +915,8 @@ export function ExploreSheet() {
                 if (assign && x) saveFixed(assign, { address: fromClient(x).address, ref: x.id });
                 else goTo(id);
               }}
+              routes={matchingRoutes}
+              onPickRoute={openRoute}
               idle={
                 <RecentPlaces
                   onGo={goSaved}
@@ -915,6 +950,14 @@ export function ExploreSheet() {
                 onPress={openHub}
               />
             </View>
+            <DestCard
+              wide
+              icon="location"
+              color="#FF375F"
+              title="Lugares"
+              sub="Recentes e próximos"
+              onPress={openPlaces}
+            />
             <Favorites
               title="Favoritos"
               showRoute={false}
@@ -1009,8 +1052,13 @@ function SearchBody({
   recent,
   onPick,
   idle,
+  routes,
+  onPickRoute,
 }: {
   clientsMode?: boolean;
+  /** Rotas montadas que combinam com o texto digitado. */
+  routes: SavedRoute[];
+  onPickRoute: (id: string) => void;
   /** Nomes vindos do Kyte (app instalado e logado); `null` = clientes de exemplo. */
   kyteNames: string[] | null;
   kyteLoading: boolean;
@@ -1054,6 +1102,59 @@ function SearchBody({
           />
         ))}
       </ScrollView>
+
+      {/* Lugares (ruas, bairros, lojas...): tocar traça a rota até lá (01/12/2026). */}
+      {typed && !clientsMode && (
+        <>
+          <View style={styles.sectionRow}>
+            <Section title="Lugares" />
+          </View>
+          <View style={[styles.card, { backgroundColor: c.fill }]}>
+            {places.length === 0 ? (
+              <View style={styles.empty}>
+                <Text variant="callout" tone="secondary" style={TYPE.rowSub}>
+                  {placesLoading || query.trim().length < 3
+                    ? 'Procurando lugares…'
+                    : 'Nenhum lugar encontrado.'}
+                </Text>
+              </View>
+            ) : (
+              places.map((p, i) => (
+                <View key={p.label}>
+                  {i > 0 && <View style={[styles.sep, { backgroundColor: c.separator }]} />}
+                  <Tap
+                    accessibilityRole="button"
+                    accessibilityLabel={`Ir até ${p.title}`}
+                    onPress={() => onPickPlace(p)}
+                    scaleTo={0.98}
+                    style={styles.recent}
+                  >
+                    <View style={[styles.pin, { backgroundColor: '#FF375F' }]}>
+                      <Icon name="location-sharp" size={32} color="#FFFFFF" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text variant="headline" style={TYPE.rowTitle} numberOfLines={1}>
+                        {p.title}
+                      </Text>
+                      <Text
+                        variant="callout"
+                        tone="secondary"
+                        style={TYPE.rowSub}
+                        numberOfLines={1}
+                      >
+                        {[p.distance, p.sub].filter(Boolean).join(' · ')}
+                      </Text>
+                    </View>
+                    <View style={ARROW}>
+                      <Icon name="arrow-up-outline" size={32} color={c.textTertiary} />
+                    </View>
+                  </Tap>
+                </View>
+              ))
+            )}
+          </View>
+        </>
+      )}
 
       {!filtering && idle ? (
         idle
@@ -1174,38 +1275,36 @@ function SearchBody({
         </>
       )}
 
-      {/* Lugares (ruas, bairros, lojas...): tocar traça a rota até lá (01/12/2026). */}
+      {/* Rotas montadas que combinam com o texto (13/12/2026): Lugares, Clientes e Rotas. */}
       {typed && !clientsMode && (
         <>
           <View style={styles.sectionRow}>
-            <Section title="Lugares" />
+            <Section title="Rotas" />
           </View>
           <View style={[styles.card, { backgroundColor: c.fill }]}>
-            {places.length === 0 ? (
+            {routes.length === 0 ? (
               <View style={styles.empty}>
                 <Text variant="callout" tone="secondary" style={TYPE.rowSub}>
-                  {placesLoading || query.trim().length < 3
-                    ? 'Procurando lugares…'
-                    : 'Nenhum lugar encontrado.'}
+                  Nenhuma rota encontrada.
                 </Text>
               </View>
             ) : (
-              places.map((p, i) => (
-                <View key={p.label}>
+              routes.map((r, i) => (
+                <View key={r.id}>
                   {i > 0 && <View style={[styles.sep, { backgroundColor: c.separator }]} />}
                   <Tap
                     accessibilityRole="button"
-                    accessibilityLabel={`Ir até ${p.title}`}
-                    onPress={() => onPickPlace(p)}
+                    accessibilityLabel={`Abrir a rota ${r.name}`}
+                    onPress={() => onPickRoute(r.id)}
                     scaleTo={0.98}
                     style={styles.recent}
                   >
-                    <View style={[styles.pin, { backgroundColor: '#FF375F' }]}>
-                      <Icon name="location-sharp" size={32} color="#FFFFFF" />
+                    <View style={[styles.pin, { backgroundColor: c.success }]}>
+                      <Icon name="map" size={32} color="#FFFFFF" />
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text variant="headline" style={TYPE.rowTitle} numberOfLines={1}>
-                        {p.title}
+                        {r.name}
                       </Text>
                       <Text
                         variant="callout"
@@ -1213,11 +1312,12 @@ function SearchBody({
                         style={TYPE.rowSub}
                         numberOfLines={1}
                       >
-                        {[p.distance, p.sub].filter(Boolean).join(' · ')}
+                        {r.ids.length + r.stops.length}{' '}
+                        {r.ids.length + r.stops.length === 1 ? 'parada' : 'paradas'} · {r.when}
                       </Text>
                     </View>
                     <View style={ARROW}>
-                      <Icon name="arrow-up-outline" size={32} color={c.textTertiary} />
+                      <Icon name="chevron-forward" size={32} color={c.textTertiary} />
                     </View>
                   </Tap>
                 </View>
@@ -1494,7 +1594,9 @@ function DestCard({
   title,
   sub,
   onPress,
+  wide = false,
 }: {
+  wide?: boolean;
   icon: IconName;
   color: string;
   title: string;
@@ -1508,7 +1610,7 @@ function DestCard({
       accessibilityLabel={`${title}, ${sub}`}
       onPress={onPress}
       scaleTo={0.97}
-      style={[styles.dest, { backgroundColor: c.fill }]}
+      style={[styles.dest, wide && styles.destWide, { backgroundColor: c.fill }]}
     >
       <View style={[styles.destIcon, { backgroundColor: color }]}>
         <Icon name={icon} size={36} color="#FFFFFF" />
@@ -1791,6 +1893,16 @@ const styles = StyleSheet.create({
     borderRadius: SHEET_INNER,
     padding: spacing[5],
     gap: spacing[5],
+  },
+  destWide: {
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: 'auto',
+    marginTop: spacing[3],
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[5],
+    paddingVertical: spacing[4],
   },
   destIcon: {
     width: 68,

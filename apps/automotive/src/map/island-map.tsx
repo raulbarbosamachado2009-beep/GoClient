@@ -36,7 +36,12 @@ import { Stagger, Swap } from '../ui/motion';
 import { WhatsAppLogo } from '../whatsapp/brand';
 import { useMapNav } from './map-nav';
 import { useKyteNames } from './phone-sheet';
-import { usePlaceSearch } from './place-search';
+import {
+  PLACE_CATEGORIES,
+  type PlaceCategoryId,
+  useNearbyPlaces,
+  usePlaceSearch,
+} from './place-search';
 import { FIXED_LABEL, fromClient, noteRecent, places, usePlaces } from './places';
 import { type FixedSlot, isFixedId, type SavedPlace } from './places-model';
 import { RouteQueue } from './route-queue';
@@ -65,21 +70,35 @@ const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 /* ---------------- Para onde vamos? ---------------- */
 
 export function DestinationIsland({ onDone }: { onDone: () => void }) {
-  const [view, setView] = useState<'home' | 'clients' | 'routes'>('home');
+  const [view, setView] = useState<'home' | 'clients' | 'routes' | 'places'>('home');
   return (
     <Swap id={view} dir={view === 'home' ? -1 : 1}>
       {view === 'clients' ? (
         <ClientPick onBack={() => setView('home')} />
       ) : view === 'routes' ? (
         <RoutePick onBack={() => setView('home')} onStart={onDone} />
+      ) : view === 'places' ? (
+        <PlacesPick onBack={() => setView('home')} />
       ) : (
-        <DestinationHome onClients={() => setView('clients')} onRoutes={() => setView('routes')} />
+        <DestinationHome
+          onClients={() => setView('clients')}
+          onRoutes={() => setView('routes')}
+          onPlaces={() => setView('places')}
+        />
       )}
     </Swap>
   );
 }
 
-function DestinationHome({ onClients, onRoutes }: { onClients: () => void; onRoutes: () => void }) {
+function DestinationHome({
+  onClients,
+  onRoutes,
+  onPlaces,
+}: {
+  onClients: () => void;
+  onRoutes: () => void;
+  onPlaces: () => void;
+}) {
   const stops = useStops();
   const count = stops.saved.length;
   // Busca de lugares (rodada 5, 02/12/2026): tocar na barra tira os cartões Cliente e Rotas e
@@ -147,7 +166,7 @@ function DestinationHome({ onClients, onRoutes }: { onClients: () => void; onRou
         </View>
       </Stagger>
       {searching ? (
-        <PlaceSearchView query={query} onClear={() => setQuery('')} />
+        <PlaceSearchView query={query} onClear={() => setQuery('')} onRoutes={onRoutes} />
       ) : (
         <Stagger delay={110}>
           <View style={styles.tiles}>
@@ -171,6 +190,13 @@ function DestinationHome({ onClients, onRoutes }: { onClients: () => void; onRou
               }
               onPress={onRoutes}
             />
+            <Tile
+              icon="location"
+              tint={IOS.red}
+              title="Lugares"
+              sub="Recentes e próximos"
+              onPress={onPlaces}
+            />
           </View>
         </Stagger>
       )}
@@ -190,7 +216,15 @@ const FIXED: { slot: FixedSlot; icon: 'home' | 'school' | 'briefcase' }[] = [
  * Mapa). Casa, Escola e Trabalho sem endereço pedem um (o próximo lugar escolhido vira o
  * endereço deles); segurar troca o endereço.
  */
-function PlaceSearchView({ query, onClear }: { query: string; onClear: () => void }) {
+function PlaceSearchView({
+  query,
+  onClear,
+  onRoutes,
+}: {
+  query: string;
+  onClear: () => void;
+  onRoutes: () => void;
+}) {
   const stops = useStops();
   const mapNav = useMapNav();
   const saved = usePlaces();
@@ -200,6 +234,7 @@ function PlaceSearchView({ query, onClear }: { query: string; onClear: () => voi
   const q = norm(text);
   const kyte = useKyteNames(text, !!text);
   const found = usePlaceSearch(query);
+  const matchingRoutes = q ? stops.saved.filter((r) => norm(r.name).includes(q)) : [];
   const clients = q
     ? CLIENTS.filter((x) =>
         norm(`${x.tradeName} ${x.name} ${x.address} ${x.district}`).includes(q),
@@ -316,6 +351,42 @@ function PlaceSearchView({ query, onClear }: { query: string; onClear: () => voi
         {!text && saved.recent.length === 0 && (
           <Text style={T.footnote}>Os lugares e clientes que você visitar aparecem aqui.</Text>
         )}
+        {!!text && <Text style={T.footnoteStrong}>LUGARES</Text>}
+        {!!text && (
+          <Group>
+            {found.places.map((x, i) => (
+              <ListRow
+                key={x.label}
+                first={i === 0}
+                title={x.title}
+                subtitle={[x.distance, x.sub].filter(Boolean).join(' · ')}
+                leading={<RowIcon icon="location" tint={IOS.red} />}
+                accessory={<Ionicons name="navigate" size={pt(20)} color={IOS.blue} />}
+                onPress={() => goPlace(x.title, x.label)}
+              />
+            ))}
+            {found.places.length === 0 && (
+              <ListRow
+                first
+                title={
+                  found.loading
+                    ? 'Procurando…'
+                    : text.length < 3
+                      ? 'Continue digitando…'
+                      : 'Nenhum lugar encontrado'
+                }
+                leading={
+                  found.loading ? (
+                    <ActivityIndicator color={IOS.secondary} />
+                  ) : (
+                    <RowIcon icon="search" tint={IOS.fill} />
+                  )
+                }
+                accessory={<View />}
+              />
+            )}
+          </Group>
+        )}
         {!!text && (kyte.names ? kyte.names.length > 0 : clients.length > 0) && (
           <Text style={T.footnoteStrong}>CLIENTES</Text>
         )}
@@ -348,37 +419,27 @@ function PlaceSearchView({ query, onClear }: { query: string; onClear: () => voi
                 ))}
           </Group>
         )}
-        {!!text && <Text style={T.footnoteStrong}>LUGARES</Text>}
+        {!!text && <Text style={T.footnoteStrong}>ROTAS</Text>}
         {!!text && (
           <Group>
-            {found.places.map((x, i) => (
+            {matchingRoutes.map((r, i) => (
               <ListRow
-                key={x.label}
+                key={r.id}
                 first={i === 0}
-                title={x.title}
-                subtitle={[x.distance, x.sub].filter(Boolean).join(' · ')}
-                leading={<RowIcon icon="location" tint={IOS.red} />}
-                accessory={<Ionicons name="navigate" size={pt(20)} color={IOS.blue} />}
-                onPress={() => goPlace(x.title, x.label)}
+                title={r.name}
+                subtitle={`${r.ids.length + r.stops.length} ${
+                  r.ids.length + r.stops.length === 1 ? 'parada' : 'paradas'
+                } · ${r.when}`}
+                leading={<RowIcon icon="map" tint={IOS.green} />}
+                accessory={<Ionicons name="chevron-forward" size={pt(20)} color={IOS.secondary} />}
+                onPress={onRoutes}
               />
             ))}
-            {found.places.length === 0 && (
+            {matchingRoutes.length === 0 && (
               <ListRow
                 first
-                title={
-                  found.loading
-                    ? 'Procurando…'
-                    : text.length < 3
-                      ? 'Continue digitando…'
-                      : 'Nenhum lugar encontrado'
-                }
-                leading={
-                  found.loading ? (
-                    <ActivityIndicator color={IOS.secondary} />
-                  ) : (
-                    <RowIcon icon="search" tint={IOS.fill} />
-                  )
-                }
+                title="Nenhuma rota encontrada"
+                leading={<RowIcon icon="search" tint={IOS.fill} />}
                 accessory={<View />}
               />
             )}
@@ -420,7 +481,7 @@ function Tile({
   sub,
   onPress,
 }: {
-  icon: 'person-crop' | 'map';
+  icon: 'person-crop' | 'map' | 'location';
   tint: string;
   title: string;
   sub: string;
@@ -435,11 +496,7 @@ function Tile({
         style={({ pressed }) => [styles.tile, pressed && { backgroundColor: '#2C2C2E' }]}
       >
         <View style={[styles.tileIcon, { backgroundColor: tint }]}>
-          <Ionicons
-            name={icon === 'person-crop' ? 'person' : 'map'}
-            size={pt(24)}
-            color="#FFFFFF"
-          />
+          <Ionicons name={icon === 'person-crop' ? 'person' : icon} size={pt(24)} color="#FFFFFF" />
         </View>
         <Text style={[T.title3, { marginTop: pt(10) }]}>{title}</Text>
         <Text numberOfLines={1} style={T.subhead}>
@@ -552,6 +609,116 @@ function ClientPick({ onBack }: { onBack: () => void }) {
               {kyte.loading ? 'Carregando os clientes do Kyte…' : 'Nenhum cliente encontrado.'}
             </Text>
           )}
+        </ScrollView>
+      </Stagger>
+    </View>
+  );
+}
+
+/** Lugares (13/12/2026): favoritos, recentes e o que há perto, por categoria. */
+function PlacesPick({ onBack }: { onBack: () => void }) {
+  const stops = useStops();
+  const mapNav = useMapNav();
+  const saved = usePlaces();
+  const [cat, setCat] = useState<PlaceCategoryId>('fuel');
+  const near = useNearbyPlaces(cat);
+  const favs = [saved.home, saved.school, saved.work, ...(saved.favorites ?? [])].filter(
+    (p): p is SavedPlace => !!p,
+  );
+  const go = (sp: SavedPlace) => {
+    if (sp.ref && CLIENTS.some((k) => k.id === sp.ref)) {
+      noteRecent(sp);
+      mapNav({ rota: 'cliente', id: sp.ref });
+    } else if (sp.kind === 'client')
+      stops.goNow({ name: sp.title, address: sp.address, phone: sp.phone });
+    else stops.goPlace({ name: sp.title, address: sp.address }, { remember: !isFixedId(sp.id) });
+  };
+  return (
+    <View style={{ gap: pt(12), maxHeight: CONTENT_MAX }}>
+      <Stagger>
+        <IslandHeader title="Lugares" onBack={onBack} />
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          showsHorizontalScrollIndicator={false}
+          style={{ flexShrink: 1 }}
+          contentContainerStyle={{ gap: pt(12), paddingBottom: pt(4) }}
+          keyboardShouldPersistTaps="handled"
+        >
+          {favs.length > 0 && <Text style={T.footnoteStrong}>FAVORITOS</Text>}
+          {favs.length > 0 && (
+            <Group>
+              {favs.map((p, i) => (
+                <ListRow
+                  key={p.id}
+                  first={i === 0}
+                  title={p.title}
+                  subtitle={p.address}
+                  leading={<RowIcon icon="star" tint={IOS.blue} />}
+                  accessory={<Ionicons name="navigate" size={pt(20)} color={IOS.blue} />}
+                  onPress={() => go(p)}
+                />
+              ))}
+            </Group>
+          )}
+          {saved.recent.length > 0 && <Text style={T.footnoteStrong}>RECENTES</Text>}
+          {saved.recent.length > 0 && (
+            <Group>
+              {saved.recent.map((r, i) => (
+                <ListRow
+                  key={r.id}
+                  first={i === 0}
+                  title={r.title}
+                  subtitle={r.address}
+                  leading={
+                    <RowIcon
+                      icon={r.kind === 'client' ? 'storefront' : 'location'}
+                      tint={r.kind === 'client' ? IOS.blue : IOS.red}
+                    />
+                  }
+                  accessory={<Ionicons name="navigate" size={pt(20)} color={IOS.blue} />}
+                  onPress={() => go(r)}
+                />
+              ))}
+            </Group>
+          )}
+          <Text style={T.footnoteStrong}>PRÓXIMOS</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ flexGrow: 0, flexShrink: 0 }}
+            contentContainerStyle={{ gap: pt(8) }}
+          >
+            {PLACE_CATEGORIES.map((x) => (
+              <Capsule
+                key={x.id}
+                label={x.label}
+                height={pt(34)}
+                tint={cat === x.id ? IOS.blue : IOS.fill}
+                onPress={() => setCat(x.id)}
+              />
+            ))}
+          </ScrollView>
+          <Group>
+            {near.places.map((x, i) => (
+              <ListRow
+                key={x.label}
+                first={i === 0}
+                title={x.title}
+                subtitle={[x.distance, x.sub].filter(Boolean).join(' · ')}
+                leading={<RowIcon icon="location" tint={IOS.red} />}
+                accessory={<Ionicons name="navigate" size={pt(20)} color={IOS.blue} />}
+                onPress={() => stops.goPlace({ name: x.title, address: x.label })}
+              />
+            ))}
+            {near.places.length === 0 && (
+              <ListRow
+                first
+                title={near.loading ? 'Procurando…' : 'Nenhum lugar encontrado perto'}
+                leading={<RowIcon icon="search" tint={IOS.fill} />}
+                accessory={<View />}
+              />
+            )}
+          </Group>
         </ScrollView>
       </Stagger>
     </View>

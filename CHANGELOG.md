@@ -41,6 +41,15 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 
 ## Mudanças
 
+### 2026-12-13 11:10 — Rodada 16 (Lugares, busca dividida, figurinhas, WhatsApp sem menu, Kyte mais alto)
+
+- **Lugares:** novo cartão na grade (celular e multimídia) com favoritos, recentes e "Próximos" (combustível, restaurantes, cafés, farmácias, mercados, estacionamento). No Preview os próximos são de exemplo; no app, vêm da busca de lugares.
+- **Busca dividida:** os resultados saem em seções, de cima para baixo: Lugares, Clientes e Rotas.
+- **Favoritos:** Casa, Escola e Trabalho agora têm o lápis de editar (endereço, ou trocar pela busca), além do "−" de apagar.
+- **Figurinhas (WhatsApp):** o ícone do campo abre o painel (GIF / IA / figurinhas, "Criar figurinha", Recentes, Favoritas, pacotes e "Gerenciar"); no Preview são figurinhas de exemplo. No app instalado o comando `stickers` lê as figurinhas do WhatsApp Web, ainda não testado com a conta real.
+- **WhatsApp:** o menu de navegação some dentro das conversas.
+- **Kyte (celular):** o cabeçalho de todas as telas sobe até logo abaixo da ilha (`useKyteTop`).
+
 ### 2026-12-08 21:00 — Rodada 15 (favoritos, destino por endereço, voz do Lucas, desfoque no Android)
 
 - **Favoritos:** ao lado de Casa/Trabalho há o botão "Criar" (+): escolhe o lugar, dá o nome e salva. Em "Editar" (celular e multimídia) cada favorito criado pode ser renomeado, trocado de endereço ou apagado. Até 12 criados (`places-model.ts`, `places.ts`, `search-parts.tsx`), com testes.

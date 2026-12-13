@@ -4,6 +4,7 @@ import {
   Easing,
   Image,
   Pressable,
+  Text as RNText,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -11,7 +12,7 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { miniBottom, useDevice } from '../../layout/device';
-import { useSystemInsets, useTabBarSpace } from '../../layout/form-factor';
+import { useSystemInsets } from '../../layout/form-factor';
 import { usePrototype } from '../../prototype/state';
 import { FONT } from '../../theme';
 import { Blur, Touchable } from '../../ui/primitives';
@@ -36,6 +37,7 @@ import {
 import type { AttachKind } from './outbox';
 import { Avatar, Icon, type IconName, type Palette, Text, u } from './phone-kit';
 import { QuickReplies } from './quick-replies';
+import { SAMPLE_GROUPS, type StickerGroup, type StickerItem, StickerPanel } from './stickers';
 import { RecordingStrip, useVoiceRecorder, type VoiceClip } from './voice';
 import { Wallpaper } from './wallpaper';
 
@@ -156,6 +158,8 @@ export function ChatScreen({
   onSend,
   onAttach,
   onVoice,
+  onSticker,
+  liveStickers,
   onReact,
   onDelete,
   onEdit,
@@ -180,6 +184,16 @@ export function ChatScreen({
   onAttach: (kind: AttachKind) => void;
   /** Mensagem de voz gravada no microfone. */
   onVoice: (clip: VoiceClip) => void;
+  /** Manda uma figurinha escolhida no painel. */
+  onSticker: (s: StickerItem) => void;
+  /** App instalado: figurinhas de verdade (lidas do WhatsApp Web) e o pedido para lê-las. */
+  liveStickers?: {
+    groups: StickerGroup[];
+    recent: StickerItem[];
+    favorites: StickerItem[];
+    loading: boolean;
+    load: () => void;
+  };
   onReact: (msg: SimMessage, emoji: string) => void;
   onDelete: (msg: SimMessage, everyone: boolean) => void;
   onEdit: (msg: SimMessage, text: string) => void;
@@ -208,16 +222,21 @@ export function ChatScreen({
   const nameOf = (m: SimMessage) => (m.out ? 'Você' : (m.from ?? contact.name));
   const [attach, setAttach] = useState(false);
   const insets = useSystemInsets();
-  // A barra de mensagem fica acima do menu de baixo (antes ficava atrás dele).
-  const tabSpace = useTabBarSpace();
-  // Escrevendo: o menu de baixo sai (volta ao sair do campo) e a barra desce até o teclado.
-  const [focused, setFocused] = useState(false);
-  const { setCovered } = usePrototype();
+  // Dentro da conversa o menu de baixo some (pedido de 13/12/2026) e a barra de mensagem
+  // desce até a borda; ao voltar para a lista de conversas, o menu volta.
+  const [, setFocused] = useState(false);
+  const { setImmersive } = usePrototype();
   useEffect(() => {
-    setCovered(focused);
-    return () => setCovered(false);
-  }, [focused, setCovered]);
-  const composerBottom = Math.max(insets.bottom, u(20), focused ? 0 : tabSpace) + u(6);
+    setImmersive(true);
+    return () => setImmersive(false);
+  }, [setImmersive]);
+  const baseBottom = Math.max(insets.bottom, u(20)) + u(6);
+  // Painel de figurinhas: ocupa o lugar do teclado e empurra o campo para cima.
+  const [panel, setPanel] = useState(false);
+  const panelH = u(330);
+  const [favs, setFavs] = useState<StickerItem[]>([]);
+  const [recent, setRecent] = useState<StickerItem[]>([]);
+  const composerBottom = panel ? panelH + u(6) : baseBottom;
   // Altura real da barra (mensagens rápidas + campo de várias linhas): as mensagens param acima dela.
   const [composerH, setComposerH] = useState(0);
   const listBottom = Math.max(composerH, composerBottom + u(100)) + u(10);
@@ -407,6 +426,10 @@ export function ChatScreen({
         onSend={send}
         onAttach={() => !blocked && setAttach(true)}
         onCamera={() => !blocked && onAttach('photo')}
+        onSticker={() => {
+          setPanel((p) => !p);
+          if (!panel) liveStickers?.load();
+        }}
         onVoice={onVoice}
         onFocusChange={setFocused}
         onHeight={setComposerH}
@@ -429,6 +452,28 @@ export function ChatScreen({
           ) : null
         }
       />
+      {panel && (
+        <StickerPanel
+          P={P}
+          height={panelH}
+          bottomInset={Math.max(insets.bottom, u(14))}
+          groups={liveStickers ? liveStickers.groups : SAMPLE_GROUPS}
+          recent={liveStickers ? liveStickers.recent : recent}
+          favorites={liveStickers ? liveStickers.favorites : favs}
+          loading={liveStickers?.loading}
+          onPick={(st) => {
+            onSticker(st);
+            setRecent((cur) => [st, ...cur.filter((x) => x.id !== st.id)].slice(0, 24));
+            setPanel(false);
+          }}
+          onFavorite={(st) =>
+            setFavs((cur) =>
+              cur.some((x) => x.id === st.id) ? cur.filter((x) => x.id !== st.id) : [st, ...cur],
+            )
+          }
+          onClose={() => setPanel(false)}
+        />
+      )}
       {attach && (
         <AttachMenu
           C={P}
@@ -497,6 +542,7 @@ function Composer({
   onSend,
   onAttach,
   onCamera,
+  onSticker,
   onVoice,
   onFocusChange,
   onHeight,
@@ -512,6 +558,8 @@ function Composer({
   onAttach: () => void;
   /** Câmera ao lado do campo: manda uma foto (no Preview, a de exemplo). */
   onCamera: () => void;
+  /** Abre o painel de figurinhas. */
+  onSticker: () => void;
   onVoice: (clip: VoiceClip) => void;
   onFocusChange: (focused: boolean) => void;
   onHeight: (h: number) => void;
@@ -618,9 +666,14 @@ function Composer({
           accessibilityLabel="Mensagem"
           style={[styles.input, { color: P.ink, height: text ? inputH : u(36) }]}
         />
-        <View style={{ height: u(36), justifyContent: 'center' }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Figurinhas"
+          onPress={() => !blocked && onSticker()}
+          style={{ height: u(36), justifyContent: 'center', paddingLeft: u(6) }}
+        >
           <Sticker color={P.ink} />
-        </View>
+        </Pressable>
       </View>
       {/* A câmera recolhe ao digitar (a largura anda junto, o campo cresce). */}
       <Animated.View
@@ -754,7 +807,8 @@ function Bubble({
 }) {
   const C = chatColors(P);
   const R = u(18);
-  const bg = msg.out ? P.out : P.in;
+  const isSticker = msg.kind === 'sticker';
+  const bg = isSticker ? 'transparent' : msg.out ? P.out : P.in;
   const small = u(5);
   return (
     <View
@@ -782,7 +836,7 @@ function Bubble({
           shadowOffset: { width: 0, height: 1 },
         }}
       >
-        {tail && <Tail color={bg} out={msg.out} />}
+        {tail && !isSticker && <Tail color={bg} out={msg.out} />}
         {group && !msg.out && msg.from && first && (
           <Text pt={14} weight="semibold" color={P.groupInk}>
             {msg.from}
@@ -829,7 +883,33 @@ function Bubble({
             </View>
           )
         )}
-        {!!msg.kind && msg.kind !== 'photo' && <AttachBody msg={msg} C={P} px={u} />}
+        {msg.kind === 'sticker' &&
+          (msg.image ? (
+            <Image
+              accessibilityLabel="Figurinha"
+              source={{ uri: msg.image }}
+              style={{ width: u(120), height: u(120) }}
+              resizeMode="contain"
+            />
+          ) : (
+            <View
+              accessibilityLabel="Figurinha"
+              style={[
+                styles.center,
+                {
+                  width: u(110),
+                  height: u(110),
+                  borderRadius: u(18),
+                  backgroundColor: msg.sticker?.bg ?? '#FFF1C9',
+                },
+              ]}
+            >
+              <RNText style={{ fontSize: u(60) }}>{msg.sticker?.emoji ?? '🙂'}</RNText>
+            </View>
+          ))}
+        {!!msg.kind && msg.kind !== 'photo' && msg.kind !== 'sticker' && (
+          <AttachBody msg={msg} C={P} px={u} />
+        )}
         <View
           style={{
             flexDirection: 'row',

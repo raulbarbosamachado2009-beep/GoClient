@@ -5,7 +5,14 @@ import { PHONE_SCROLL_END, useSystemInsets } from '../../layout/form-factor';
 import { usePrototype } from '../../prototype/state';
 import { FONT, nativeDriver } from '../../theme';
 import { Touchable } from '../../ui/primitives';
-import { liveCmd, liveForward, setRawWhatsApp, useLive } from '../live/store';
+import {
+  liveCmd,
+  liveForward,
+  loadLiveStickers,
+  setRawWhatsApp,
+  useLive,
+  useLiveStickers,
+} from '../live/store';
 import { setViewingChat } from '../notify';
 import { previewOf } from './attach';
 import { startCall } from './call';
@@ -70,6 +77,7 @@ export function PhoneWhatsApp() {
   const [simChats, setChats] = useState<SimChat[]>(CHATS);
   // App instalado: as conversas reais (WhatsApp Web escondido); Preview: as fictícias.
   const live = useLive();
+  const stickers = useLiveStickers();
   const contacts = live ? live.contacts : simContacts;
   const chats = live ? live.chats : simChats;
   const [blocked, setBlocked] = useState<Set<string>>(new Set());
@@ -278,6 +286,38 @@ export function PhoneWhatsApp() {
           })}
         onAttach={(kind) => (live ? setRawWhatsApp(true) : sendOut(top.id, [attachMessage(kind)]))}
         onVoice={(clip) => sendOut(top.id, [voiceMessage(clip)])}
+        onSticker={(st) => {
+          if (live) {
+            void liveCmd({ cmd: 'sendSticker', id: st.id });
+            return;
+          }
+          sendOut(top.id, [
+            {
+              id: `s${Date.now()}`,
+              out: true,
+              text: '',
+              time: now(),
+              day: 'Hoje',
+              kind: 'sticker',
+              sticker: { emoji: st.emoji, bg: st.bg },
+            },
+          ]);
+        }}
+        liveStickers={
+          live
+            ? {
+                groups: (stickers.data?.packs ?? []).map((p) => ({
+                  id: p.id,
+                  title: p.title,
+                  items: p.items,
+                })),
+                recent: stickers.data?.recent ?? [],
+                favorites: stickers.data?.favorites ?? [],
+                loading: stickers.loading,
+                load: () => void loadLiveStickers(),
+              }
+            : undefined
+        }
       />
     );
   } else if (top.kind === 'profile') {
