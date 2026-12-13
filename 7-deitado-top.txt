@@ -1,0 +1,14 @@
+200%cpu   7%user   7%nice  86%sys  25%idle   0%iow   0%irq   0%sirq  75%host
+  TID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ THREAD          PROCESS
+ 3170 u0_a192      10 -10  34G 274M 158M R 39.2  11.0   4:22.64 RenderThread    com.goclient.automotive
+ 3662 u0_a192      16  -4  34G 274M 158M R  3.5  11.0   0:17.35 Chrome_InProcGp com.goclient.automotive
+ 3074 u0_a192      10 -10  34G 274M 158M S  3.5  11.0   0:06.03 ient.automotive com.goclient.automotive
+ 7608 u0_a192      20   0  34G 274M 158M R  0.0  11.0   0:00.02 Thread-13       com.goclient.automotive
+ 7605 u0_a192       4 -16  34G 274M 158M S  0.0  11.0   0:00.00 AudioRecord     com.goclient.automotive
+ 7267 u0_a192      30  10  34G 274M 158M S  0.0  11.0   0:00.00 FrescoDecodeExe com.goclient.automotive
+ 7092 u0_a192      20   0  34G 274M 158M S  0.0  11.0   0:00.00 ThreadPoolForeg com.goclient.automotive
+ 4737 u0_a192      20   0  34G 274M 158M S  0.0  11.0   0:00.18 binder:3074_10  com.goclient.automotive
+ 4498 u0_a192      20   0  34G 274M 158M S  0.0  11.0   0:00.14 binder:3074_F   com.goclient.automotive
+ 4451 u0_a192      20   0  34G 274M 158M S  0.0  11.0   0:00.02 binder:3074_E   com.goclient.automotive
+ 4434 u0_a192      20   0  34G 274M 158M S  0.0  11.0   0:00.01 binder:3074_D   com.goclient.automotive
+ 4353 u0_a192      20   0  34G 274M 158M S  0.0  11.0   0:00.13 binder:3074_C   com.goclient.automotive
