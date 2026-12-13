@@ -24,7 +24,7 @@ import {
   type LatLng,
 } from '../map/routing';
 import { ShareHost } from '../map/share-host';
-import { useStops } from '../map/stops';
+import { isPlace, useStops } from '../map/stops';
 import { districtOf, publishTrip } from '../map/trip';
 import { useCarPosition, useClientPlaces, useLiveRoute } from '../map/use-live-map';
 import { CLIENT_FOCUS, DAY_FOCUS, type MapMode, USER } from '../map/world';
@@ -367,8 +367,14 @@ export default function MapScreen() {
           </Presence>
           {/* Com destino ou rota: o cartão do cliente é uma aba puxável presa embaixo (como a do
               Google Maps, pedido de 03/12/2026). A ilha continua abrindo o cartão completo. */}
-          <Presence show={!!client} distance={60} style={StyleSheet.absoluteFill}>
-            {client && (
+          {/* Lugar solto (rua, posto, loja do mapa): sem aba, o destino já está na ilha
+              (pedido de 13/12/2026). Cliente e rota continuam com a aba. */}
+          <Presence
+            show={!!client && !isPlace(client.id)}
+            distance={60}
+            style={StyleSheet.absoluteFill}
+          >
+            {client && !isPlace(client.id) && (
               <ClientSheet
                 client={client}
                 onStart={startTrip}

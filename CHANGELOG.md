@@ -41,6 +41,11 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 
 ## Mudanças
 
+### 2026-12-13 11:50 — Rodada 17 (lugar sem aba, ilha ajustada à câmera do Android)
+
+- **Lugar solto:** ao escolher um lugar (rua, posto, loja do mapa) a aba puxável não aparece mais; o destino fica só na ilha. Cliente e rota continuam com a aba.
+- **Câmera do Android:** novo módulo `display-cutout` lê onde fica a câmera. Furo no meio do topo: a ilha do app fica no mesmo lugar, um pouco mais larga, com um vão do tamanho da câmera e as informações dos lados (como no iPhone). Entalhe largo: como entalhe. Furo no canto: ilha flutuante de sempre. Teste em `layout/device.test.ts`. Precisa de APK novo (código nativo); não testado em aparelho.
+
 ### 2026-12-13 11:10 — Rodada 16 (Lugares, busca dividida, figurinhas, WhatsApp sem menu, Kyte mais alto)
 
 - **Lugares:** novo cartão na mesma linha de Clientes e Rotas (celular: a linha rola para o lado; multimídia) com favoritos, recentes e "Próximos" (combustível, restaurantes, cafés, farmácias, mercados, estacionamento). No Preview os próximos são de exemplo; no app, vêm da busca de lugares.

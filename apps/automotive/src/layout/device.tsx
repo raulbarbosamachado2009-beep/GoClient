@@ -52,6 +52,37 @@ export function detectDevice(os: string, insetTopPt: number, param?: string | nu
   return deviceFor('plain', insetTopPt);
 }
 
+/**
+ * Android: a câmera de verdade do aparelho (módulo `display-cutout`). Câmera de furo no meio
+ * do topo (a maioria dos Android, inclusive Xiaomi/Poco): a ilha do app fica no mesmo lugar, só
+ * mais larga, com um vão exatamente do tamanho da câmera no meio e as informações dos lados
+ * (o mesmo encaixe do iPhone com ilha). Entalhe largo: como o entalhe do iPhone. Câmera no
+ * canto, ou sem câmera: ilha flutuante de sempre (não encosta na câmera).
+ */
+export type CutoutRect = { left: number; top: number; right: number; bottom: number };
+export function deviceFromCutout(
+  rects: CutoutRect[],
+  widthDp: number,
+  insetTopPt: number,
+): Device | null {
+  const mid = widthDp / 2;
+  const top = rects.filter((r) => r.top < 80 && r.right > r.left && r.bottom > r.top);
+  const centered = top.find((r) => Math.abs((r.left + r.right) / 2 - mid) < widthDp * 0.2);
+  if (!centered) return top.length ? deviceFor('plain', insetTopPt) : null;
+  const w = centered.right - centered.left;
+  const h = centered.bottom - centered.top;
+  if (w > 100 || h > 40) return deviceFor('notch', Math.max(insetTopPt, centered.bottom));
+  const pillH = Math.min(Math.max(h + 10, 34), 48);
+  const pillTop = Math.max(centered.top + h / 2 - pillH / 2, 4);
+  return {
+    kind: 'island',
+    pillTop,
+    pillW: Math.min(Math.max(w + 16, 36), 140),
+    pillH,
+    statusH: Math.max(insetTopPt, pillTop + pillH),
+  };
+}
+
 const DeviceContext = createContext<Device>(deviceFor('plain', 24));
 export const DeviceProvider = DeviceContext.Provider;
 export const useDevice = () => useContext(DeviceContext);

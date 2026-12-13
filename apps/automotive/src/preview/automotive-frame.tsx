@@ -1,8 +1,17 @@
 import { automotive } from '@goclient/design-tokens';
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Platform, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DeviceProvider, detectDevice, mediumBottom } from '../layout/device';
+import { DisplayCutout, type DisplayInfo } from '../../modules/display-cutout';
+import { DeviceProvider, detectDevice, deviceFromCutout, mediumBottom } from '../layout/device';
 import { FormFactorProvider, PHONE_WIDTH, SystemInsetsProvider } from '../layout/form-factor';
 import { preventWebZoom } from './no-zoom';
 
@@ -63,12 +72,33 @@ export function AutomotiveFrame({
   scaleRef.current = scale;
   useEffect(() => (web ? preventWebZoom(() => scaleRef.current) : undefined), [web]);
   const height = availH / scale;
+  // O Android só entrega o recorte da tela depois que a janela existe: lê ao montar e de novo
+  // logo em seguida (e quando a área de cima muda, ao girar).
+  const [cutout, setCutout] = useState<DisplayInfo | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a área de cima mudou (girou): lê de novo.
+  useEffect(() => {
+    const native = DisplayCutout;
+    if (!native) return;
+    const read = () => {
+      try {
+        setCutout(native.info());
+      } catch {}
+    };
+    read();
+    const t = setTimeout(read, 600);
+    return () => clearTimeout(t);
+  }, [insets.top]);
   // Aparelho (ilha, entalhe ou comum): ver layout/device.tsx. No navegador é simulado.
   const device = useMemo(() => {
     const search = web ? (globalThis as { location?: { search: string } }).location?.search : '';
     const param = search ? new URLSearchParams(search).get('aparelho') : null;
+    // Android: mede a câmera de verdade (a ilha do app não pode ficar atrás dela).
+    if (cutout) {
+      const measured = deviceFromCutout(cutout.rects, cutout.widthDp, insets.top);
+      if (measured) return measured;
+    }
     return detectDevice(Platform.OS, insets.top, param);
-  }, [web, insets.top]);
+  }, [web, insets.top, cutout]);
   const system = useMemo(
     () => ({
       // Em pé, o navegador simula a área de status do aparelho (a ilha fica nela).
