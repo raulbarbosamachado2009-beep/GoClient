@@ -40,6 +40,14 @@ const envSchema = z
         ctx.addIssue({ code: 'custom', message: 'DATABASE_URL é obrigatório em produção.' });
       }
     }
+    // Esquecer GOCLIENT_ENV=production não pode deixar a API aberta: com banco de verdade, o modo
+    // de desenvolvimento (qualquer um entra, e o cabeçalho escolhe o usuário) é recusado.
+    if (env.GOCLIENT_ENV !== 'test' && env.DATABASE_URL && env.GOCLIENT_AUTH_MODE === 'dev') {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'GOCLIENT_AUTH_MODE=dev não pode ser usado com DATABASE_URL (banco de verdade).',
+      });
+    }
     if (env.GOCLIENT_AUTH_MODE === 'jwt' && !env.AUTH_JWKS_URL) {
       ctx.addIssue({
         code: 'custom',

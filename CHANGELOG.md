@@ -41,6 +41,20 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 
 ## Mudanças
 
+### 2026-12-13 15:20 — Rodada 19 (auditoria de segurança)
+
+- Banco: o cadastro de novas contas está fechado (só a conta do GoClient entra); funções internas
+  do banco não podem mais ser chamadas de fora.
+- Kyte e WhatsApp: os WebViews só abrem os próprios sites (HTTPS); qualquer outro link abre no
+  navegador do celular, e o app ignora mensagens de páginas fora da lista (`auth/webview-guard.ts`).
+- Android: backup do app desligado (`allowBackup: false`), para não copiar as sessões do
+  WhatsApp/Kyte.
+- API: recusa o modo de desenvolvimento (sem senha) quando há banco de verdade configurado.
+- Pacotes: versões corrigidas de cross-spawn, minimatch, node-forge, css-what e terser;
+  `pnpm audit` sem vulnerabilidades.
+- Pendente (precisa de decisão): chave de assinatura própria do APK, chaves de mapa/IA dentro do
+  APK, e trocar o login local pelo do Supabase.
+
 ### 2026-12-13 12:10 — Rodada 18 (avisos da navegação em níveis)
 
 - **Avisos da navegação:** o liga/desliga virou uma barra de 5 níveis em Ajustes: Desligado, Mínimo (só a chegada), Reduzido (na hora de virar), Normal (+ ~150 m antes) e Completo (+ ~400 m antes). Padrão: Completo (antes da curva, na curva, retornos e rotatórias, conforme a rota). Regras em `settings/prefs.ts`, com testes.

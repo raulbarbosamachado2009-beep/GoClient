@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { guardNavigation, isTrustedUrl } from '../auth/webview-guard';
 import { Spinner } from '../ui/spinner';
 import {
   type HomeData,
@@ -81,12 +82,14 @@ export const KyteWindow = forwardRef<
       sharedCookiesEnabled
       thirdPartyCookiesEnabled
       setSupportMultipleWindows={false}
+      onShouldStartLoadWithRequest={guardNavigation('kyte')}
       injectedJavaScript={script}
       // Repete o script quando o tema muda.
       key={`${script.length}:${gen}`}
       cacheEnabled
       onRenderProcessGone={() => setGen((g) => g + 1)}
       onMessage={(e) => {
+        if (!isTrustedUrl('kyte', e.nativeEvent.url)) return;
         try {
           onMessage?.(JSON.parse(e.nativeEvent.data) as KyteMessage);
         } catch {

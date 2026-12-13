@@ -3,6 +3,7 @@ import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { guardNavigation, isTrustedUrl } from '../auth/webview-guard';
 import { mic } from '../havena/mic';
 import { DESKTOP_USER_AGENT } from '../kyte/config';
 import { perfRecord } from '../perf';
@@ -87,6 +88,7 @@ export function WhatsAppWindow({
       sharedCookiesEnabled
       thirdPartyCookiesEnabled
       setSupportMultipleWindows={false}
+      onShouldStartLoadWithRequest={guardNavigation('whatsapp')}
       // Áudios recebidos tocam ao toque, sem pedir mais nada.
       mediaPlaybackRequiresUserAction={false}
       // Microfone (gravar áudio) e câmera: o pedido da página passa pelo do sistema.
@@ -98,6 +100,7 @@ export function WhatsAppWindow({
           web.current?.injectJavaScript('window.__gcWatchSend && window.__gcWatchSend(); true;');
       }}
       onMessage={(e) => {
+        if (!isTrustedUrl('whatsapp', e.nativeEvent.url)) return;
         try {
           const m = JSON.parse(e.nativeEvent.data) as WhatsAppMessage;
           if (handleLiveMessage(m)) return;

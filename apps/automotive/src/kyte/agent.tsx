@@ -2,6 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { guardNavigation, isTrustedUrl } from '../auth/webview-guard';
 import { perfRecord } from '../perf';
 import { AGENT_HELPERS, JOBS, type SalePlan } from './agent-page';
 import { KYTE_HOME, kyteScript } from './bridge';
@@ -246,6 +247,7 @@ function AgentWindow() {
         thirdPartyCookiesEnabled
         cacheEnabled
         setSupportMultipleWindows={false}
+        onShouldStartLoadWithRequest={guardNavigation('kyte')}
         onRenderProcessGone={() => {
           ready = false;
           routeSeen = false;
@@ -259,6 +261,7 @@ function AgentWindow() {
           checkReady();
         }}
         onMessage={(e) => {
+          if (!isTrustedUrl('kyte', e.nativeEvent.url)) return;
           try {
             const m = JSON.parse(e.nativeEvent.data) as {
               type: string;
