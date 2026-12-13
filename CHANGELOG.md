@@ -60,6 +60,7 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 - A chave do OpenRouteService deixou de ir dentro do APK: o app logado pede ao servidor
   (função `maps` do Supabase), que guarda a chave, confere o login e só repassa pedidos de
   endereço, rota e ordem de paradas. Só as compilações de teste (debug/**) ainda embutem a chave.
+- O mesmo para a IA da Havena (função `brain`, só os dois modelos permitidos).
 - Chaves ficam numa tabela privada do banco (`private.app_secrets`), sem acesso pela internet.
 
 ### 2026-12-13 15:40 — Rodada 20 (login pelo Supabase)

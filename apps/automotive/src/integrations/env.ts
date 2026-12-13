@@ -18,11 +18,14 @@ export const ORS_API_KEY = process.env.EXPO_PUBLIC_ORS_API_KEY ?? '';
  * compilações de teste (debug/**, nunca publicadas) ainda embutem a chave, porque não têm login.
  */
 export const MAPS_VIA_SERVER = ORS_API_KEY.length === 0;
+export const BRAIN_VIA_SERVER = NVIDIA_API_KEY.length === 0;
 
 /** As integrações reais só existem no app Android (o Preview continua de demonstração). */
 const android = Platform.OS === 'android';
 /** Mapa real: OpenFreeMap (desenho, sem chave) + OpenRouteService (rotas, pelo servidor). */
 export const MAPS_ENABLED = android;
+/** A IA da Havena: pelo servidor no app Android (com login) ou com a chave embutida no teste. */
+export const BRAIN_ENABLED = android ? true : NVIDIA_API_KEY.length > 0;
 
 /** Compilação do APK (Ajustes → Sobre); vazio fora do GitHub Actions. */
 export const BUILD_NUMBER = process.env.EXPO_PUBLIC_BUILD_NUMBER ?? '';

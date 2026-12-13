@@ -1,4 +1,6 @@
-import { NVIDIA_API_KEY } from '../integrations/env';
+import { getAccessToken } from '../auth/session';
+import { SUPABASE_KEY, SUPABASE_URL } from '../auth/supabase';
+import { BRAIN_VIA_SERVER, NVIDIA_API_KEY } from '../integrations/env';
 
 /**
  * Cérebro da Havena: um modelo de linguagem na nuvem (NVIDIA, plano gratuito) que entende o
@@ -12,7 +14,7 @@ import { NVIDIA_API_KEY } from '../integrations/env';
 const BASE = 'https://integrate.api.nvidia.com/v1';
 const MODELS = ['nvidia/nemotron-3.5-super-vl-120b-a12b', 'mistralai/mistral-large-4-1t-a52b'];
 
-export const BRAIN_ENABLED = NVIDIA_API_KEY.length > 0;
+export { BRAIN_ENABLED } from '../integrations/env';
 
 export interface ToolSpec {
   name: string;
@@ -45,19 +47,44 @@ export async function ask(messages: Message[], tools: ToolSpec[]): Promise<Model
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 25000);
-      const res = await fetch(`${BASE}/chat/completions`, {
-        method: 'POST',
-        signal: ctrl.signal,
-        headers: { Authorization: `Bearer ${NVIDIA_API_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model,
-          temperature: 0.2,
-          max_tokens: 500,
-          messages,
-          tools: tools.map((t) => ({ type: 'function', function: t })),
-          tool_choice: 'auto',
-        }),
-      }).finally(() => clearTimeout(timer));
+      const payload = JSON.stringify({
+        model,
+        temperature: 0.2,
+        max_tokens: 500,
+        messages,
+        tools: tools.map((t) => ({ type: 'function', function: t })),
+        tool_choice: 'auto',
+      });
+      let call: Promise<Response>;
+      if (BRAIN_VIA_SERVER) {
+        // Pelo servidor: ele acrescenta a chave (guardada lá) e repassa para a NVIDIA.
+        const token = await getAccessToken();
+        if (!token) {
+          clearTimeout(timer);
+          throw new Error('IA: entre na sua conta de novo.');
+        }
+        call = fetch(`${SUPABASE_URL}/functions/v1/brain`, {
+          method: 'POST',
+          signal: ctrl.signal,
+          headers: {
+            apikey: SUPABASE_KEY,
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: payload,
+        });
+      } else {
+        call = fetch(`${BASE}/chat/completions`, {
+          method: 'POST',
+          signal: ctrl.signal,
+          headers: {
+            Authorization: `Bearer ${NVIDIA_API_KEY}`,
+            'Content-Type': 'application/json',
+          },
+          body: payload,
+        });
+      }
+      const res = await call.finally(() => clearTimeout(timer));
       if (!res.ok) throw new Error(`IA: erro ${res.status}`);
       const json = (await res.json()) as {
         choices?: {
