@@ -91,6 +91,7 @@ export function markOnboarded(): void {
 
 function accept(r: AuthResult): 'ok' | 'invalid' | 'offline' | 'blocked' {
   if (!r.ok) return r.reason;
+  access = { token: r.session.accessToken, exp: r.session.expiresAt };
   set({ email: r.session.email, refreshToken: r.session.refreshToken, onboarded: true });
   return 'ok';
 }
@@ -115,6 +116,30 @@ export function rememberRefreshToken(refreshToken: string): void {
   set({ refreshToken });
 }
 
+let access = { token: '', exp: 0 };
+let refreshing: Promise<string | null> | null = null;
+
+/**
+ * Token de acesso do Supabase para falar com o servidor (mapa, IA). Renova sozinho quando
+ * vence; chamadas ao mesmo tempo dividem uma só renovação (o Supabase troca o refresh token).
+ */
+export function getAccessToken(): Promise<string | null> {
+  if (access.token && Date.now() < access.exp - 30_000) return Promise.resolve(access.token);
+  if (!state.refreshToken) return Promise.resolve(null);
+  refreshing ??= refreshSession(state.refreshToken)
+    .then((r) => {
+      if (!r.ok) return null;
+      access = { token: r.session.accessToken, exp: r.session.expiresAt };
+      set({ refreshToken: r.session.refreshToken });
+      return r.session.accessToken;
+    })
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
 export function signOut(): void {
+  access = { token: '', exp: 0 };
   set({ email: '', refreshToken: '' });
 }

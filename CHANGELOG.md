@@ -55,6 +55,13 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 - Pendente (precisa de decisão): chave de assinatura própria do APK, chaves de mapa/IA dentro do
   APK, e trocar o login local pelo do Supabase.
 
+### 2026-12-13 16:05 — Rodada 21 (chave do mapa fora do app)
+
+- A chave do OpenRouteService deixou de ir dentro do APK: o app logado pede ao servidor
+  (função `maps` do Supabase), que guarda a chave, confere o login e só repassa pedidos de
+  endereço, rota e ordem de paradas. Só as compilações de teste (debug/**) ainda embutem a chave.
+- Chaves ficam numa tabela privada do banco (`private.app_secrets`), sem acesso pela internet.
+
 ### 2026-12-13 15:40 — Rodada 20 (login pelo Supabase)
 
 - O login agora é conferido pelo Supabase (`auth/supabase.ts`); o hash local no código foi removido.

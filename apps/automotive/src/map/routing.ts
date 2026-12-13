@@ -1,5 +1,7 @@
+import { getAccessToken } from '../auth/session';
+import { SUPABASE_KEY, SUPABASE_URL } from '../auth/supabase';
 import { isOnline } from '../havena/connectivity';
-import { ORS_API_KEY } from '../integrations/env';
+import { MAPS_VIA_SERVER, ORS_API_KEY } from '../integrations/env';
 import { loadGeoCache, savedPlace, savePlace } from './geo-cache';
 import type { EngineRoute } from './offline/engine-core';
 import { engineCall } from './offline/engine-host';
@@ -40,16 +42,37 @@ const offlineFirst = () => !isOnline() && !!offlinePack();
 async function request<T>(url: string, body?: object): Promise<T> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-  const res = await fetch(url, {
-    signal: ctrl.signal,
-    method: body ? 'POST' : 'GET',
-    headers: {
-      Authorization: ORS_API_KEY,
-      Accept: 'application/json',
-      ...(body ? { 'Content-Type': 'application/json' } : null),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  }).finally(() => clearTimeout(timer));
+  let call: Promise<Response>;
+  if (MAPS_VIA_SERVER) {
+    // Pelo servidor: ele acrescenta a chave (guardada lá) e repassa para o OpenRouteService.
+    const token = await getAccessToken();
+    if (!token) {
+      clearTimeout(timer);
+      throw new Error('Mapa indisponível: entre na sua conta de novo.');
+    }
+    call = fetch(`${SUPABASE_URL}/functions/v1/maps`, {
+      signal: ctrl.signal,
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ path: url.slice(BASE.length), body }),
+    });
+  } else {
+    call = fetch(url, {
+      signal: ctrl.signal,
+      method: body ? 'POST' : 'GET',
+      headers: {
+        Authorization: ORS_API_KEY,
+        Accept: 'application/json',
+        ...(body ? { 'Content-Type': 'application/json' } : null),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  }
+  const res = await call.finally(() => clearTimeout(timer));
   const json = (await res.json().catch(() => ({}))) as T & {
     error?: { message?: string } | string;
   };

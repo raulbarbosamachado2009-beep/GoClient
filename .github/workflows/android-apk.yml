@@ -37,8 +37,10 @@ jobs:
     # Sem elas o APK sai com o mapa em modo de demonstração e o Lucas só com comandos fixos.
     env:
       ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-      EXPO_PUBLIC_ORS_API_KEY: ${{ secrets.ORS_API_KEY }}
-      EXPO_PUBLIC_NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      # Chaves dentro do app só nas compilações de teste (sem login). No APK de verdade elas ficam
+      # no servidor (Supabase) e o app logado pede por lá.
+      EXPO_PUBLIC_ORS_API_KEY: ${{ (startsWith(github.ref, 'refs/heads/debug/') || inputs.smoke) && secrets.ORS_API_KEY || '' }}
+      EXPO_PUBLIC_NVIDIA_API_KEY: ${{ (startsWith(github.ref, 'refs/heads/debug/') || inputs.smoke) && secrets.NVIDIA_API_KEY || '' }}
       # Só nas compilações de teste (debug/**, nunca publicadas): o app abre já com a conta
       # aberta, para o teste no emulador chegar ao Mapa sem digitar e-mail e senha.
       EXPO_PUBLIC_SMOKE: ${{ (startsWith(github.ref, 'refs/heads/debug/') || inputs.smoke) && '1' || '' }}
@@ -91,7 +93,7 @@ jobs:
 
       - name: Integrações nesta compilação
         run: |
-          [ -n "$EXPO_PUBLIC_ORS_API_KEY" ] && echo "Mapa (OpenRouteService): com chave" || echo "Mapa: demonstração (sem segredo ORS_API_KEY)"
+          [ -n "$EXPO_PUBLIC_ORS_API_KEY" ] && echo "Mapa (OpenRouteService): chave embutida (compilação de teste)" || echo "Mapa: pelo servidor (Supabase), sem chave no app"
           [ -n "$EXPO_PUBLIC_NVIDIA_API_KEY" ] && echo "Havena (NVIDIA): com chave" || echo "Havena: só comandos fixos (sem segredo NVIDIA_API_KEY)"
 
       # Tenta até 3 vezes: às vezes o portal de plugins do Gradle falha no download.
