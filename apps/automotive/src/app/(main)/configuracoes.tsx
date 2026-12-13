@@ -16,6 +16,7 @@ import { useOfflineVoice } from '../../havena/offline-voice';
 import { useWakeEnabled } from '../../havena/settings';
 import { usePhone, useTabBarSpace } from '../../layout/form-factor';
 import { OfflineMapSection } from '../../map/offline/settings-section';
+import { LevelBar } from '../../settings/level-bar';
 import {
   AccountAvatar,
   PAGE_TITLE,
@@ -25,7 +26,12 @@ import {
   useKyteConnected,
   useKyteLogout,
 } from '../../settings/pages';
-import { forceOfflinePref, navVoicePref, usePref, voiceRepliesPref } from '../../settings/prefs';
+import {
+  forceOfflinePref,
+  useNavVoiceLevel,
+  usePref,
+  voiceRepliesPref,
+} from '../../settings/prefs';
 import { useTabLabels } from '../../shell/tab-labels';
 import { layout, spacing, type ThemePreference, useColors, useTheme } from '../../theme';
 import { useEdgeFade } from '../../ui/edge-fade';
@@ -142,7 +148,7 @@ function SettingsList({ open, toEnd }: { open: (p: SettingsPage) => void; toEnd:
   const ms = model.state.status;
   const busy = ms === 'downloading' || ms === 'verifying';
   const [voiceReplies, setVoiceReplies] = usePref(voiceRepliesPref);
-  const [navVoice, setNavVoice] = usePref(navVoicePref);
+  const [navLevel, setNavLevel] = useNavVoiceLevel();
   const [offline, setOffline] = usePref(forceOfflinePref);
   const [waBanner, setWaBanner] = usePref(waBannerPref);
   const [confirmExit, setConfirmExit] = useState(false);
@@ -308,10 +314,10 @@ function SettingsList({ open, toEnd }: { open: (p: SettingsPage) => void; toEnd:
       <Group inset={inset}>
         <Row
           leading={<AppIcon icon="navigate" color="#30D158" size={ic} />}
-          title="Navegação com voz"
-          subtitle={navVoice ? 'Avisa antes de cada curva' : 'Só as setas na tela'}
-          trailing={<Switch value={navVoice} onChange={setNavVoice} />}
+          title="Avisos da navegação"
+          subtitle="Do desligado ao completo (curvas, retornos, rotatórias)"
         />
+        <LevelBar value={navLevel} onChange={setNavLevel} />
       </Group>
     </View>,
 

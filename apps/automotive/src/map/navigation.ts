@@ -1,6 +1,6 @@
 import * as Speech from 'expo-speech';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { navVoicePref } from '../settings/prefs';
+import { type NavPhase, navAnnounces, navVoiceLevelPref } from '../settings/prefs';
 import type { LatLng, LiveRoute, RouteStep } from './routing';
 
 /**
@@ -76,7 +76,7 @@ export function useTurnByTurn({
       const k = steps.slice(0, nextIdx).filter((s) => s.type === 10).length;
       if (!arrived.current.has(k)) {
         arrived.current.add(k);
-        say(next.instruction || 'Você chegou ao destino');
+        say(next.instruction || 'Você chegou ao destino', 'arrive');
         onArrive?.(k);
       }
       return;
@@ -85,22 +85,22 @@ export function useTurnByTurn({
     const key = (phase: string) => `${nextIdx}:${phase}`;
     if (toNext <= 40 && !spoken.current.has(key('now'))) {
       spoken.current.add(key('now'));
-      say(next.instruction);
+      say(next.instruction, 'now');
     } else if (toNext <= 170 && toNext > 60 && !spoken.current.has(key('150'))) {
       spoken.current.add(key('150'));
-      say(`Em ${roundSpeech(toNext)}, ${lower(next.instruction)}`);
+      say(`Em ${roundSpeech(toNext)}, ${lower(next.instruction)}`, 'near');
     } else if (toNext <= 450 && toNext > 250 && !spoken.current.has(key('400'))) {
       spoken.current.add(key('400'));
-      say(`Em ${roundSpeech(toNext)}, ${lower(next.instruction)}`);
+      say(`Em ${roundSpeech(toNext)}, ${lower(next.instruction)}`, 'far');
     }
   }, [active, route, position, cum, onArrive]);
 
   return g;
 }
 
-function say(text: string) {
-  // Ajustes → "Navegação com voz" desligado: só as setas e a distância na tela.
-  if (!text || !navVoicePref.get()) return;
+function say(text: string, phase: NavPhase) {
+  // Ajustes → "Avisos da navegação" (barra de níveis): o nível decide o que é falado.
+  if (!text || !navAnnounces(navVoiceLevelPref.get(), phase)) return;
   Speech.stop();
   Speech.speak(text, { language: 'pt-BR', rate: 1.0 });
 }

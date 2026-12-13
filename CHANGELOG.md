@@ -41,6 +41,10 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 
 ## Mudanças
 
+### 2026-12-13 12:10 — Rodada 18 (avisos da navegação em níveis)
+
+- **Avisos da navegação:** o liga/desliga virou uma barra de 5 níveis em Ajustes: Desligado, Mínimo (só a chegada), Reduzido (na hora de virar), Normal (+ ~150 m antes) e Completo (+ ~400 m antes). Padrão: Completo (antes da curva, na curva, retornos e rotatórias, conforme a rota). Regras em `settings/prefs.ts`, com testes.
+
 ### 2026-12-13 11:50 — Rodada 17 (lugar sem aba, ilha ajustada à câmera do Android)
 
 - **Lugar solto:** ao escolher um lugar (rua, posto, loja do mapa) a aba puxável não aparece mais; o destino fica só na ilha. Cliente e rota continuam com a aba.
