@@ -1,9 +1,10 @@
 # Gera o APK do GoClient Automotive a cada envio para a main e publica na página de Releases
 # do repositório (versão "automotive-latest"), sempre com o mesmo nome de arquivo.
 #
-# Uso familiar: o APK é assinado com a chave de depuração padrão do modelo do Expo. Ela é a
-# mesma em todas as compilações, então cada versão nova instala por cima da anterior sem
-# perder dados. Não serve para publicar na Play Store.
+# O APK é assinado com a chave própria do GoClient (segredos ANDROID_KEYSTORE_B64 e
+# ANDROID_KEY_PASSWORD). Ela é a mesma em todas as compilações, então cada versão nova instala
+# por cima da anterior sem perder dados. Sem os segredos, cai na chave de depuração pública do
+# Expo (só serve para teste). Não serve para publicar na Play Store.
 name: Android APK
 
 on:
