@@ -55,6 +55,14 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 - Pendente (precisa de decisão): chave de assinatura própria do APK, chaves de mapa/IA dentro do
   APK, e trocar o login local pelo do Supabase.
 
+### 2026-12-13 15:40 — Rodada 20 (login pelo Supabase)
+
+- O login agora é conferido pelo Supabase (`auth/supabase.ts`); o hash local no código foi removido.
+  O app guarda só a sessão renovável, nunca a senha.
+- Entrar com o celular: o celular pede ao Supabase um código de uso único (função `pair-device`) e
+  manda cifrado pelo ntfy; a multimídia troca o código por uma sessão própria. Antes só ia o e-mail.
+- Senha da conta trocada por uma forte (gerada fora do código).
+
 ### 2026-12-13 12:10 — Rodada 18 (avisos da navegação em níveis)
 
 - **Avisos da navegação:** o liga/desliga virou uma barra de 5 níveis em Ajustes: Desligado, Mínimo (só a chegada), Reduzido (na hora de virar), Normal (+ ~150 m antes) e Completo (+ ~400 m antes). Padrão: Completo (antes da curva, na curva, retornos e rotatórias, conforme a rota). Regras em `settings/prefs.ts`, com testes.

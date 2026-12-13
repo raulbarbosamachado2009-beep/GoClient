@@ -4,7 +4,8 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { spacing, useColors } from '../theme';
 import { Icon, Text, Touchable } from '../ui/primitives';
 import { sendPairing } from './pairing';
-import { useSession } from './session';
+import { getSession, rememberRefreshToken } from './session';
+import { requestPairingCode } from './supabase';
 
 type Status = 'idle' | 'sending' | 'ok' | 'invalid' | 'offline';
 
@@ -20,7 +21,6 @@ const MESSAGE: Record<Exclude<Status, 'idle' | 'sending'>, string> = {
  */
 export function ScanPairing() {
   const c = useColors();
-  const session = useSession();
   const [perm, ask] = useCameraPermissions();
   const [status, setStatus] = useState<Status>('idle');
   const busy = useRef(false);
@@ -29,7 +29,8 @@ export function ScanPairing() {
     if (busy.current || status === 'ok') return;
     busy.current = true;
     setStatus('sending');
-    const r = await sendPairing(data, session.email);
+    const code = await requestPairingCode(getSession().refreshToken, rememberRefreshToken);
+    const r = code.ok ? await sendPairing(data, code.tokenHash) : code.reason;
     setStatus(r);
     // Código errado ou sem internet: libera para ler de novo depois de um instante.
     if (r !== 'ok') setTimeout(() => (busy.current = false), 1500);

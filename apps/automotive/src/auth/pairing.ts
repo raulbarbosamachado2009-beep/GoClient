@@ -7,7 +7,8 @@ import { bytesToHex, hexToBytes, randomBytes } from '@noble/hashes/utils';
  *
  * Como os dois aparelhos se falam sem servidor próprio (a `apps/api` ainda não tem deploy): pelo
  * ntfy.sh (https://ntfy.sh, serviço público e gratuito de mensagens por HTTPS). O código QR
- * leva um canal aleatório e uma chave; o celular manda a conta cifrada (XChaCha20-Poly1305) com
+ * leva um canal aleatório e uma chave; o celular manda um código de uso único do Supabase (nunca a
+ * senha nem a sessão dele), cifrado (XChaCha20-Poly1305) com
  * essa chave. O ntfy só vê texto cifrado, e quem não leu o QR na tela do carro não tem a chave
  * nem consegue mandar algo que a multimídia aceite. A mensagem vale 15 minutos.
  */
@@ -50,9 +51,9 @@ function fromB64(s: string): Uint8Array {
   return out;
 }
 
-export function sealAccount(key: string, email: string, now = Date.now()): string {
+export function sealAccount(key: string, tokenHash: string, now = Date.now()): string {
   const nonce = randomBytes(24);
-  const body = new TextEncoder().encode(JSON.stringify({ email, at: now }));
+  const body = new TextEncoder().encode(JSON.stringify({ token: tokenHash, at: now }));
   const box = xchacha20poly1305(hexToBytes(key), nonce).encrypt(body);
   const all = new Uint8Array(nonce.length + box.length);
   all.set(nonce);
@@ -65,26 +66,26 @@ export function openAccount(key: string, sealed: string, now = Date.now()): stri
   try {
     const all = fromB64(sealed.trim());
     const plain = xchacha20poly1305(hexToBytes(key), all.slice(0, 24)).decrypt(all.slice(24));
-    const msg = JSON.parse(new TextDecoder().decode(plain)) as { email?: unknown; at?: unknown };
-    if (typeof msg.email !== 'string' || typeof msg.at !== 'number') return null;
+    const msg = JSON.parse(new TextDecoder().decode(plain)) as { token?: unknown; at?: unknown };
+    if (typeof msg.token !== 'string' || typeof msg.at !== 'number') return null;
     if (Math.abs(now - msg.at) > PAIR_TTL_MS) return null;
-    return msg.email;
+    return msg.token;
   } catch {
     return null;
   }
 }
 
-/** Celular: manda a conta para a multimídia que mostrou o código. */
+/** Celular: manda o código de uso único para a multimídia que mostrou o QR. */
 export async function sendPairing(
   qr: string,
-  email: string,
+  tokenHash: string,
 ): Promise<'ok' | 'invalid' | 'offline'> {
   const p = parsePairing(qr);
   if (!p) return 'invalid';
   try {
     const r = await fetch(`${RELAY}/${topic(p.channel)}`, {
       method: 'POST',
-      body: sealAccount(p.key, email),
+      body: sealAccount(p.key, tokenHash),
     });
     return r.ok ? 'ok' : 'offline';
   } catch {
@@ -94,9 +95,9 @@ export async function sendPairing(
 
 /**
  * Multimídia: espera o celular (pergunta ao ntfy a cada 2,5 s). Chama `onAccount` com o
- * e-mail quando chegar uma mensagem válida; devolve a função para parar.
+ * código quando chegar uma mensagem válida; devolve a função para parar.
  */
-export function waitForPairing(p: Pairing, onAccount: (email: string) => void): () => void {
+export function waitForPairing(p: Pairing, onAccount: (tokenHash: string) => void): () => void {
   let stopped = false;
   const tick = async () => {
     if (stopped) return;
@@ -106,10 +107,10 @@ export function waitForPairing(p: Pairing, onAccount: (email: string) => void): 
       for (const line of lines) {
         const ev = JSON.parse(line) as { event?: string; message?: string };
         if (ev.event !== 'message' || !ev.message) continue;
-        const email = openAccount(p.key, ev.message);
-        if (email && !stopped) {
+        const code = openAccount(p.key, ev.message);
+        if (code && !stopped) {
           stopped = true;
-          onAccount(email);
+          onAccount(code);
           return;
         }
       }

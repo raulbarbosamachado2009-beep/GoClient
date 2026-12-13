@@ -21,7 +21,7 @@ import { QrCode } from '../../ui/qr-code';
  * o campo de e-mail (o preto vira o campo claro e os cantos se ajustam) e o campo de senha,
  * o Entrar e os links entram abrindo espaço. "Voltar" desfaz o mesmo caminho.
  * Na multimídia há ainda "Entrar com o celular" (código QR).
- * Entrar confere a conta única do GoClient (`auth/account.ts`) e abre o Mapa.
+ * Entrar confere a conta única do GoClient no Supabase (`auth/supabase.ts`) e abre o Mapa.
  */
 type Stage = 'start' | 'email' | 'qr';
 
@@ -90,10 +90,17 @@ function MorphLogin({
     }
     setBusy(true);
     setError('');
-    const ok = await signIn(emailText, password);
+    const r = await signIn(emailText, password);
     setBusy(false);
-    if (ok) enter();
-    else setError('E-mail ou senha incorretos. Confira e tente de novo.');
+    if (r === 'ok') enter();
+    else
+      setError(
+        r === 'offline'
+          ? 'Sem conexão com o servidor. Verifique a internet e tente de novo.'
+          : r === 'blocked'
+            ? 'Muitas tentativas. Espere alguns minutos e tente de novo.'
+            : 'E-mail ou senha incorretos. Confira e tente de novo.',
+      );
   };
 
   return (
@@ -419,9 +426,8 @@ function QrStage({ back, enter }: { back: () => void; enter: () => void }) {
   const enterRef = useRef(enter);
   enterRef.current = enter;
   useEffect(() => {
-    const stop = waitForPairing(pairing, (email) => {
-      signInPaired(email);
-      enterRef.current();
+    const stop = waitForPairing(pairing, (code) => {
+      void signInPaired(code).then((r) => r === 'ok' && enterRef.current());
     });
     const renew = setTimeout(() => setPairing(createPairing()), 4 * 60_000);
     return () => {
