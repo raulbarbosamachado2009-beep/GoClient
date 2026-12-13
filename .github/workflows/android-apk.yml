@@ -35,6 +35,7 @@ jobs:
     # Chaves das integrações (Settings → Secrets and variables → Actions → Secrets).
     # Sem elas o APK sai com o mapa em modo de demonstração e o Lucas só com comandos fixos.
     env:
+      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
       EXPO_PUBLIC_ORS_API_KEY: ${{ secrets.ORS_API_KEY }}
       EXPO_PUBLIC_NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
       # Só nas compilações de teste (debug/**, nunca publicadas): o app abre já com a conta
@@ -70,6 +71,18 @@ jobs:
       - name: Gerar projeto Android (Expo prebuild)
         working-directory: apps/automotive
         run: pnpm exec expo prebuild --platform android --no-install --clean
+
+      # Chave própria do GoClient (segredos ANDROID_KEYSTORE_B64 e ANDROID_KEY_PASSWORD). Sem os
+      # segredos, o APK continua saindo com a chave de debug (só para teste).
+      - name: Assinar com a chave do GoClient
+        if: env.ANDROID_KEYSTORE_B64 != ''
+        env:
+          GC_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/goclient-release.jks"
+          GC_KEYSTORE="$RUNNER_TEMP/goclient-release.jks" python3 .github/scripts/android-signing.py
+          echo "GC_KEYSTORE=$RUNNER_TEMP/goclient-release.jks" >> "$GITHUB_ENV"
+          echo "GC_KEY_PASSWORD=$GC_KEY_PASSWORD" >> "$GITHUB_ENV"
 
       - name: Número da versão = número desta execução
         working-directory: apps/automotive/android
