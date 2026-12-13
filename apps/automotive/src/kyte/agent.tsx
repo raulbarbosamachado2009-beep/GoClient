@@ -4,6 +4,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { guardNavigation, isTrustedUrl } from '../auth/webview-guard';
 import { perfRecord } from '../perf';
+import { IS_APP } from '../platform';
 import { AGENT_HELPERS, JOBS, type SalePlan } from './agent-page';
 import { KYTE_HOME, kyteScript } from './bridge';
 import { DESKTOP_USER_AGENT } from './config';
@@ -86,7 +87,7 @@ const LOGGED_KEY = 'kyte.logged.v2';
 // Lembra entre aberturas do app se a pessoa entrou no Kyte (a janela invisível só abre
 // quando a Havena precisa, então não dá para perguntar a ela antes).
 let remembered = false;
-if (Platform.OS === 'android') {
+if (IS_APP) {
   SecureStore.getItemAsync(LOGGED_KEY)
     .then((v) => {
       remembered = v === '1';
@@ -114,7 +115,7 @@ let seq = 0;
 // Uma ação por vez: a janela é uma só.
 let queue: Promise<unknown> = Promise.resolve();
 
-export const kyteAgentAvailable = () => Platform.OS === 'android' && hosted;
+export const kyteAgentAvailable = () => IS_APP && hosted;
 export const kyteLogged = () => logged || remembered;
 
 function run<T>(body: string, timeout = 25000): Promise<T> {
@@ -198,7 +199,7 @@ export const kyteAgent = {
 export function KyteAgentHost() {
   const [open, setOpenState] = useState(false);
   useEffect(() => {
-    if (Platform.OS !== 'android') return;
+    if (!IS_APP) return;
     hosted = true;
     setOpen = setOpenState;
     // Já entrou no Kyte antes: abre a janela logo, para o primeiro pedido não esperar a
@@ -215,7 +216,7 @@ export function KyteAgentHost() {
       setOpen = null;
     };
   }, []);
-  if (Platform.OS !== 'android' || !open) return null;
+  if (!IS_APP || !open) return null;
   return <AgentWindow />;
 }
 

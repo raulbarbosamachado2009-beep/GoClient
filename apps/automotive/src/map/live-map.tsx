@@ -147,6 +147,7 @@ export function LiveMap({
           allowFileAccess={!!meta}
           allowFileAccessFromFileURLs={!!meta}
           allowUniversalAccessFromFileURLs={!!meta}
+          allowingReadAccessToURL={meta ? packDir() : undefined}
           onRenderProcessGone={() => {
             ready.current = false;
             setGen((g) => g + 1);

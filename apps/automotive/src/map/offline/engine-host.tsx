@@ -1,6 +1,7 @@
 import { type ComponentRef, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { IS_APP } from '../../platform';
 import { ENGINE_JS } from '../vendor/engine.generated';
 import { packDir } from './pack';
 
@@ -56,7 +57,7 @@ export function engineCall<T>(
   payload: object,
   progress?: (done: number, total: number) => void,
 ): Promise<T> {
-  if (Platform.OS !== 'android') return Promise.reject(new Error('Só no app instalado'));
+  if (!IS_APP) return Promise.reject(new Error('Só no app instalado'));
   touch();
   const id = nextId++;
   return new Promise<T>((resolve, reject) => {
@@ -158,7 +159,7 @@ export function OfflineEngineHost() {
     },
     () => mounted,
   );
-  if (Platform.OS !== 'android' || !on) return null;
+  if (!IS_APP || !on) return null;
   return <Engine />;
 }
 
@@ -184,6 +185,7 @@ function Engine() {
         allowFileAccess
         allowFileAccessFromFileURLs
         allowUniversalAccessFromFileURLs
+        allowingReadAccessToURL={dir}
         onRenderProcessGone={() => {
           ready = false;
           setGen((g) => g + 1);

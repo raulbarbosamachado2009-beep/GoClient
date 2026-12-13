@@ -43,7 +43,9 @@ module.exports = ({ config }) => {
         {
           cameraPermission:
             'O GoClient usa a câmera para ler o código QR e entrar na multimídia do carro.',
-          microphonePermission: false,
+          // iPhone: o WhatsApp Web (WebView) e o Lucas usam o microfone; o texto vem daqui.
+          microphonePermission:
+            'O GoClient usa o microfone para você falar com o Lucas e gravar áudios no WhatsApp.',
           recordAudioAndroid: false,
         },
       ],

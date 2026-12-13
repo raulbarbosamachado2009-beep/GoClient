@@ -55,6 +55,16 @@ _Última atualização: 2026-12-02 18:15 — **Multimídia, rodada 5 (só no Pre
 - Pendente (precisa de decisão): chave de assinatura própria do APK, chaves de mapa/IA dentro do
   APK, e trocar o login local pelo do Supabase.
 
+### 2026-12-13 17:00 — Rodada 22 (versão para iPhone)
+
+- Plataforma iOS ligada (`app.json`): identificador, textos de permissão (câmera, microfone,
+  localização, voz) e áudio em segundo plano para a voz da navegação.
+- Funções que valiam só no Android passam a valer no app instalado (Android ou iPhone):
+  mapa, Kyte, mapa offline, ajustes (`src/platform.ts`); WebView do mapa offline lê os arquivos no iOS.
+- Novo workflow `iOS IPA` (servidor Mac do GitHub) gera `GoClient-Automotive-iPhone.ipa`
+  sem assinatura; como instalar em `docs/ios.md`.
+- Ficam de fora no iPhone: impressora Bluetooth (usa AirPrint), IA offline do Lucas e voz offline.
+
 ### 2026-12-13 16:05 — Rodada 21 (chave do mapa fora do app)
 
 - A chave do OpenRouteService deixou de ir dentro do APK: o app logado pede ao servidor

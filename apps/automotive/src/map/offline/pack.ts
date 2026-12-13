@@ -2,6 +2,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as Location from 'expo-location';
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
+import { IS_APP } from '../../platform';
 import { regionTiles, tileName } from './tiles';
 
 /**
@@ -54,7 +55,7 @@ export const RADII = [25, 50, 100] as const;
 /** Tamanho aproximado do download por raio (blocos de cidade pesam mais que os de campo). */
 export const RADIUS_MB: Record<number, number> = { 25: 45, 50: 150, 100: 450 };
 
-const supported = Platform.OS === 'android';
+const supported = IS_APP;
 const root = () => new Directory(Paths.document, 'mapa-offline');
 const sub = (name: string) => new Directory(root(), name);
 const slash = (u: string) => (u.endsWith('/') ? u : `${u}/`);

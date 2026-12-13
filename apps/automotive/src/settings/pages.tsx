@@ -15,6 +15,7 @@ import { usePrinter } from '../kyte/print/printer';
 import { clearKyteData, PREVIEW, useKyteStore } from '../kyte/store';
 import { usePhone } from '../layout/form-factor';
 import { perfEntries } from '../perf';
+import { IS_APP } from '../platform';
 import { usePrototype } from '../prototype/state';
 import { useColors } from '../theme';
 import { KyteLogo } from '../ui/brand';
@@ -271,7 +272,7 @@ function PermissionsPage() {
           );
         })}
       </Group>
-      {Platform.OS === 'android' && (
+      {IS_APP && (
         <Group>
           <Row
             title="Abrir os ajustes do aparelho"
@@ -296,9 +297,11 @@ function AboutPage() {
   const device =
     Platform.OS === 'android'
       ? `Android (API ${Platform.Version})`
-      : Platform.OS === 'web'
-        ? 'Preview no navegador'
-        : Platform.OS;
+      : Platform.OS === 'ios'
+        ? `iPhone (iOS ${Platform.Version})`
+        : Platform.OS === 'web'
+          ? 'Preview no navegador'
+          : Platform.OS;
   const last = new Map<string, number>();
   for (const e of perfEntries()) last.set(e.name, e.ms);
 

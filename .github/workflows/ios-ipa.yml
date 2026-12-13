@@ -1,0 +1,85 @@
+# Gera o app do iPhone (IPA) do GoClient Automotive e anexa à Release "automotive-latest", ao
+# lado do APK. O IPA sai SEM assinatura: quem instala no iPhone assina com o próprio Apple ID
+# (Xtool, Sideloadly ou AltStore). Ver docs/ios.md.
+name: iOS IPA
+
+on:
+  push:
+    branches: [main, "ios/**"]
+    paths:
+      - "apps/automotive/**"
+      - "packages/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/ios-ipa.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      # As chaves de mapa e IA não vão dentro do app: ele (logado) pede ao servidor.
+      EXPO_PUBLIC_BUILD_NUMBER: ${{ github.run_number }}
+      EXPO_PUBLIC_BUILD_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Gerar projeto iOS (Expo prebuild)
+        working-directory: apps/automotive
+        run: pnpm exec expo prebuild --platform ios --clean
+
+      - name: Número da versão = número desta execução
+        working-directory: apps/automotive/ios
+        run: |
+          PLIST=$(ls */Info.plist | head -1)
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}" "$PLIST"
+
+      - name: Compilar (sem assinatura)
+        working-directory: apps/automotive/ios
+        run: |
+          WS=$(ls -d *.xcworkspace | head -1)
+          SCHEME="${WS%.xcworkspace}"
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            archive | tail -n 40
+          test -d "$RUNNER_TEMP/app.xcarchive/Products/Applications"
+
+      - name: Montar o IPA
+        run: |
+          mkdir -p out Payload
+          cp -R "$RUNNER_TEMP"/app.xcarchive/Products/Applications/*.app Payload/
+          zip -qry out/GoClient-Automotive-iPhone.ipa Payload
+          echo "Tamanho do IPA: $(( $(stat -f %z out/GoClient-Automotive-iPhone.ipa) / 1048576 )) MB"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GoClient-iPhone-${{ github.run_number }}
+          path: out/GoClient-Automotive-iPhone.ipa
+
+      # Só anexa à Release (a etiqueta e o texto são do workflow do APK).
+      - uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main'
+        with:
+          tag_name: automotive-latest
+          files: out/GoClient-Automotive-iPhone.ipa

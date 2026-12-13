@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Platform, View } from 'react-native';
+import { IS_APP } from '../../platform';
 import { useColors } from '../../theme';
 import { AppIcon, Group, ProgressBar, Row, SectionHeader, Segmented } from '../../ui/primitives';
 import {
@@ -51,7 +52,7 @@ export function OfflineMapSection({ ic, inset }: { ic: number; inset: number }) 
   const c = useColors();
   const s = useOfflinePack();
   const [radius, setRadius] = useState<number>(s.meta?.radiusKm ?? 50);
-  const installed = Platform.OS === 'android';
+  const installed = IS_APP;
   const busy = s.status === 'downloading' || s.status === 'indexing';
   const start = () => void downloadPack(radius);
 
